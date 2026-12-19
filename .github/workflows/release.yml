@@ -47,6 +47,10 @@ jobs:
       - id: rp
         uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
+          # A PR or merge made with github.token starts no workflows, so the
+          # release PR would get no CI. RELEASE_PLEASE_TOKEN (constitution,
+          # Secrets and CI Permissions) avoids that; without it, github.token.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
@@ -87,7 +91,7 @@ jobs:
       - name: Archive
         shell: bash
         run: |
-          name="ledger-lsp-$TAG-$TARGET"
+          name="ledger-lsp-${TAG#ledger-lsp-}-$TARGET"  # the tag already starts with ledger-lsp-
           mkdir -p dist "$name"
           cp "target/$TARGET/release/ledger-lsp$EXE" README.md "$name/"
           if [ "$RUNNER_OS" = Windows ]; then 7z a "dist/$name.zip" "$name" >/dev/null; else tar czf "dist/$name.tar.gz" "$name"; fi
@@ -128,8 +132,9 @@ jobs:
       - name: Report
         run: |
           mkdir -p dist
-          cp bench-results/bench.json "dist/bench-$TAG.json"
-          scripts/bench-report.sh "$TAG" >"dist/bench-$TAG.md"
+          v=${TAG#ledger-lsp-}
+          cp bench-results/bench.json "dist/bench-$v.json"
+          scripts/bench-report.sh "$v" >"dist/bench-$v.md"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dist-bench
@@ -162,7 +167,7 @@ jobs:
         # benchmark section of an earlier run, so a re-run appends it once.
         run: |
           gh release view "$TAG" --json body -q .body >notes.md
-          python3 - notes.md "dist/bench-$TAG.md" <<'PY'
+          python3 - notes.md "dist/bench-${TAG#ledger-lsp-}.md" <<'PY'
           import re, sys
           notes, bench = sys.argv[1], sys.argv[2]
           body = open(notes).read().replace("\r\n", "\n").split("<!-- benchmarks -->")[0]
