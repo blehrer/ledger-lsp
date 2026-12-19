@@ -465,7 +465,7 @@ fn scan_refs(out: &mut Parsed, no: u32, line: &str, taken: &[(usize, usize)]) {
         let id_start = c.name("ns").map_or(whole.start(), |n| n.end() + 1);
         // grammar: id-context
         // `US-021-001` is one larger id, not US21 followed by text.
-        if line[whole.end()..].as_bytes().starts_with(b"-")
+        if line.as_bytes()[whole.end()..].starts_with(b"-")
             && line[whole.end() + 1..].starts_with(|c: char| c.is_ascii_digit())
         {
             continue;
