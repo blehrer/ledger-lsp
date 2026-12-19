@@ -128,6 +128,7 @@ SpecKit markdown with no further setup.
 - **FR-014**: The project MUST define its tool versions in `mise.toml` and its tasks as mise file tasks in `mise-tasks/`, named `verb[:target]`.
 - **FR-015**: The project MUST keep its docs and the VHS recording in the repository (`docs/`). CI MUST publish benchmark results in the job summary of each `main` build, and attach them to each release, as assets and in its notes.
 - **FR-016**: Tests MUST assert observable behavior, and each test layer MUST be shown to fail when that behavior breaks (a broken server for the editor tests, mutation testing for the parser and resolver), following pstack's test principles.
+- **FR-017**: `ledger-lsp check` MUST print every diagnostic and exit non-zero when any is an error; with `--strict` it MUST also exit non-zero on a warning. The project MUST run it with `--strict` on its own `specs/`.
 
 ### Non-Functional Requirements
 

@@ -60,3 +60,4 @@ description: "Tasks for Ledger LSP"
 - [x] T025 Docs in `docs/`; `scripts/bench-report.sh` for CI job summaries and release notes (FR-015)
 - [x] T026 Mutation testing task and tests for every surviving mutant that was not dead code (FR-016)
 - [x] T027 Neovim e2e on every version in `editors/nvim/test/versions.txt` in CI (FR-012)
+- [x] T028 `ledger-lsp check --strict`, used by `lint:specs` (FR-017)

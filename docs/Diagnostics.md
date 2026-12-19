@@ -8,4 +8,6 @@
 | `ambiguous` | warning | The id has two definitions in its feature, or a file at the top of `specs/` cites an id that several features define. |
 
 `ledger-lsp check [DIR]` prints the same diagnostics and exits 1 on any error,
-for CI. This repository runs it on its own `specs/` (`mise run lint:specs`).
+for CI. `--strict` makes it exit 1 on warnings too, so `undefined` and
+same-feature `ambiguous` references also fail the build. This repository runs
+`check --strict` on its own `specs/` (`mise run lint:specs`).

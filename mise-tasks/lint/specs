@@ -2,4 +2,4 @@
 #MISE description="Dogfood: this repo's own specs must have no broken references"
 #MISE depends=["build:server"]
 set -euo pipefail
-"$LEDGER_LSP" check specs
+"$LEDGER_LSP" check --strict specs

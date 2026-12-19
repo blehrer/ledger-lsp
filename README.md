@@ -37,7 +37,7 @@ The plugin enables `ledger_lsp` for markdown.
 **VS Code:** install the `.vsix` for your platform. `ledger.serverPath`
 overrides the bundled binary.
 
-**CI:** `ledger-lsp check [DIR]` prints every diagnostic and exits 1 on errors.
+**CI:** `ledger-lsp check [DIR]` prints every diagnostic and exits 1 on errors; add `--strict` to fail on warnings too.
 
 ## Develop
 

@@ -43,6 +43,8 @@ pub fn report(roots: &[PathBuf]) -> (Vec<String>, Summary) {
             };
             if d.severity == Some(DiagnosticSeverity::ERROR) {
                 summary.errors += 1;
+            } else if d.severity == Some(DiagnosticSeverity::WARNING) {
+                summary.warnings += 1;
             }
             *summary.diagnostics.entry(code.clone()).or_default() += 1;
             lines.push(format!(
@@ -64,6 +66,7 @@ pub struct Summary {
     pub files: usize,
     pub features: usize,
     pub errors: usize,
+    pub warnings: usize,
     pub defs: BTreeMap<String, usize>,
     pub refs: BTreeMap<String, usize>,
     pub diagnostics: BTreeMap<String, usize>,
@@ -86,13 +89,14 @@ impl std::fmt::Display for Summary {
     }
 }
 
-pub fn run(roots: &[PathBuf]) -> ExitCode {
+/// Prints the report; fails on any error, and on any warning with `strict`.
+pub fn run(roots: &[PathBuf], strict: bool) -> ExitCode {
     let (lines, summary) = report(roots);
     for l in &lines {
         println!("{l}");
     }
     eprint!("{summary}");
-    if summary.errors > 0 {
+    if summary.errors > 0 || (strict && summary.warnings > 0) {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS

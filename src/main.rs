@@ -9,17 +9,22 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some("check") => {
-            let roots: Vec<PathBuf> = args[1..].iter().map(PathBuf::from).collect();
+            let strict = args[1..].iter().any(|a| a == "--strict");
+            let roots: Vec<PathBuf> = args[1..]
+                .iter()
+                .filter(|a| *a != "--strict")
+                .map(PathBuf::from)
+                .collect();
             let roots = if roots.is_empty() {
                 vec![PathBuf::from(".")]
             } else {
                 roots
             };
-            ledger_lsp::check::run(&roots)
+            ledger_lsp::check::run(&roots, strict)
         }
         Some("--help" | "-h") => {
             println!(
-                "usage: ledger-lsp            language server on stdio\n       ledger-lsp check [DIR]...  print diagnostics, exit 1 on errors"
+                "usage: ledger-lsp            language server on stdio\n       ledger-lsp check [--strict] [DIR]...\n                             print diagnostics, exit 1 on errors (and on warnings with --strict)"
             );
             ExitCode::SUCCESS
         }
