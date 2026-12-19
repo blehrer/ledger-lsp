@@ -30,7 +30,8 @@ pub struct Feature {
     pub dir: Arc<Path>,
     pub root: Arc<Path>,
     pub name: Box<str>,
-    pub number: u64,
+    /// Leading feature number, if the directory name has one.
+    pub number: Option<u64>,
     pub title: Option<Box<str>>,
     files: BTreeSet<PathBuf>,
     defs: HashMap<Key, Vec<DefLoc>>,
@@ -97,14 +98,8 @@ pub fn classify(path: &Path) -> Option<Loc> {
                     role: FileRole::Other,
                 });
             };
-            let name = child.file_name()?.to_str()?;
-            if feature_number(name).is_none() {
-                return Some(Loc {
-                    root,
-                    feature: None,
-                    role: FileRole::Other,
-                });
-            }
+            // Any directory directly under specs/ is a feature; most are
+            // numbered, some use other names (`OGC-68-...`, `amr`).
             let rel = path.strip_prefix(child).ok()?;
             let parts: Vec<_> = rel.components().collect();
             let role = match parts.as_slice() {
@@ -180,7 +175,7 @@ impl Workspace {
             let f = self.features.entry(dir.clone()).or_insert_with(|| {
                 let name: Box<str> = dir.file_name().and_then(|n| n.to_str()).unwrap_or_default().into();
                 Feature {
-                    number: feature_number(&name).unwrap_or_default(),
+                    number: feature_number(&name),
                     name,
                     dir: dir.clone(),
                     root: loc.root.clone(),
@@ -359,7 +354,7 @@ impl Workspace {
         let mut v: Vec<_> = self
             .features
             .values()
-            .filter(|f| &*f.root == root && (number.map_or(&*f.name == ns, |n| f.number == n)))
+            .filter(|f| &*f.root == root && (number.map_or(&*f.name == ns, |n| f.number == Some(n))))
             .collect();
         v.sort_by(|a, b| a.name.cmp(&b.name));
         v

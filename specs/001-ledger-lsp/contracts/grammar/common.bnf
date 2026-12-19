@@ -21,7 +21,7 @@ heading-text    ::= [^\n]*
 
 list-item       ::= ws* bullet ws+ checkbox? list-text eol
 bullet          ::= "-" | "*" | "+" | [0-9]+ "."
-checkbox        ::= "[" (" " | "x" | "X") "]" ws+
+checkbox        ::= "[" [^\]] "]" ws+   /* " ", "x", "X", or a custom state like "~" */
 list-text       ::= [^\n]*
 
 ws              ::= " " | "\t"

@@ -55,8 +55,8 @@ impl Key {
     pub fn display(&self) -> String {
         let n = &self.name;
         let padded = |w: usize| {
-            let digits = n.trim_end_matches(|c: char| c.is_ascii_alphabetic());
-            format!("{digits:0>w$}{}", &n[digits.len()..])
+            let end = n.find(|c: char| !c.is_ascii_digit()).unwrap_or(n.len());
+            format!("{:0>w$}{}", &n[..end], &n[end..])
         };
         match self.kind {
             Kind::Fr => format!("FR-{}", padded(3)),
@@ -140,9 +140,9 @@ impl Parsed {
 static REF: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"\b(?:(?P<ns>[0-9]{3,}(?:-[a-z0-9]+)*):)?",
-        r"(?:(?P<req>N?FR|SC)-(?P<reqn>[0-9]+[a-z]?)",
-        r"|US-?(?P<us>P?[0-9]+[A-Za-z]?)",
-        r"|User Story[ \t]+(?P<phrase>P?[0-9]+[A-Za-z]?)",
+        r"(?:(?P<req>N?FR|SC)-(?P<reqn>[0-9]+(?:\.[0-9]+)*[a-z]?)",
+        r"|US-?(?P<us>P?[0-9]{1,3}[A-Za-z]?)",
+        r"|User Story[ \t]+(?P<phrase>P?[0-9]{1,3}[A-Za-z]?)",
         r"|T(?P<task>[0-9]{3,}[a-z]?)",
         r"|CHK(?P<chk>[0-9]{3,})",
         r"|(?P<ent>[A-Z][A-Za-z0-9_]*))\b",
@@ -169,8 +169,13 @@ static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ {0,3}(#{1,6})[
 // grammar: bold-open
 // grammar: bold-close
 static ITEM_ID: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[ \t]*(?:[-*+]|[0-9]+\.)[ \t]+(?:\[[ xX]\][ \t]+)?(?:\*\*)?(?P<id>(?:N?FR|SC)-[0-9]+[a-z]?|T[0-9]{3,}[a-z]?|CHK[0-9]{3,})\b(?:\*\*)?[ \t]*:?[ \t]*")
-        .unwrap()
+    Regex::new(concat!(
+        r"^(?:[ \t]*(?:[-*+]|[0-9]+\.)[ \t]+(?:\[[^\]]\][ \t]+)?(?:\*\*)?",
+        r"| {0,3}#{2,6}[ \t]+(?:\*\*)?",
+        r"|[ \t]*\*\*)",
+        r"(?P<id>(?:N?FR|SC)-[0-9]+(?:\.[0-9]+)*[a-z]?|T[0-9]{3,}[a-z]?|CHK[0-9]{3,})\b(?:\*\*)?[ \t]*:?[ \t]*",
+    ))
+    .unwrap()
 });
 
 // grammar: entity-item
@@ -235,7 +240,7 @@ pub fn key_of_id(id: &str) -> Option<Key> {
 pub fn file_role(file_name: &str, in_checklists: bool) -> FileRole {
     match file_name {
         _ if in_checklists => FileRole::Checklist,
-        "spec.md" => FileRole::Spec,
+        _ if file_name == "spec.md" || file_name.ends_with(".spec.md") => FileRole::Spec,
         "tasks.md" => FileRole::Tasks,
         "data-model.md" => FileRole::DataModel,
         _ => FileRole::Other,
@@ -377,12 +382,17 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                 }
                 _ => {}
             }
-        } else {
+        }
+        let is_heading = HEADING.is_match(line);
+        {
             // grammar: requirement-item
             // grammar: criterion-item
             // grammar: task-item
             // grammar: check-item
-            if let Some(c) = ITEM_ID.captures(line) {
+            // grammar: id-lead
+            if taken.is_empty()
+                && let Some(c) = ITEM_ID.captures(line)
+            {
                 let id = c.name("id").unwrap();
                 let key = key_of_id(id.as_str());
                 let wanted = match (&key, role) {
@@ -404,12 +414,13 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                     out.defs.push(Def {
                         key: key.unwrap(),
                         range: text::range(no, line, id.start(), id.end()),
-                        text: line[rest..].trim().into(),
+                        text: line[rest..].trim().trim_end_matches(['*', '#', ' ']).into(),
                         tentative: false,
                     });
                     taken.push((id.start(), id.end()));
                 }
-            } else if entities_level.is_some()
+            } else if !is_heading
+                && entities_level.is_some()
                 && let Some(c) = ENTITY_ITEM.captures(line)
             {
                 let label = c.name("label").unwrap();
@@ -452,6 +463,21 @@ fn scan_refs(out: &mut Parsed, no: u32, line: &str, taken: &[(usize, usize)]) {
         let whole = c.get(0).unwrap();
         let Some(key) = key_of(&c) else { continue };
         let id_start = c.name("ns").map_or(whole.start(), |n| n.end() + 1);
+        // grammar: id-context
+        // `US-021-001` is one larger id, not US21 followed by text.
+        if line[whole.end()..].as_bytes().starts_with(b"-")
+            && line[whole.end() + 1..].starts_with(|c: char| c.is_ascii_digit())
+        {
+            continue;
+        }
+        // grammar: ns-context
+        // `cdm:position:22214:IBM` and `host:8080:T001` are keys, not namespaces.
+        if c.name("ns").is_some()
+            && whole.start() > 0
+            && matches!(line.as_bytes()[whole.start() - 1], b':' | b'/' | b'.' | b'#' | b'-')
+        {
+            continue;
+        }
         if taken.iter().any(|&(s, e)| s <= id_start && id_start < e) {
             continue;
         }
@@ -571,10 +597,23 @@ mod tests {
     }
 
     #[test]
+    fn headings_and_bold_paragraphs_define_ids() {
+        let p = parse(
+            "### FR-001: Spec validation\n**FR-002: Box Creation**\nFR-003 in prose\n- **FR-01.1**: Dotted\n",
+            FileRole::Spec,
+        );
+        assert_eq!(keys(&p), ["FR-001", "FR-002", "FR-001.1"]);
+        assert_eq!(&*p.defs[1].text, "Box Creation");
+        assert_eq!(p.refs.len(), 1);
+    }
+
+    #[test]
     fn ids_normalize_by_value() {
         assert_eq!(key_of_id("FR-1"), key_of_id("FR-001"));
         assert_eq!(key_of_id("US-1"), key_of_id("US1"));
         assert_eq!(key_of_id("T0012a").unwrap().display(), "T012a");
+        assert_eq!(key_of_id("FR-01.1"), key_of_id("FR-1.1"));
+        assert_ne!(key_of_id("FR-01.1"), key_of_id("FR-1"));
     }
 
     #[test]

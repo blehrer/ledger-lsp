@@ -14,7 +14,7 @@
 
 A spec author reading `tasks.md` sees `FR-007` and jumps to the line in
 `spec.md` that defines it. From another feature's plan they write
-`002:SC-003` and jump into feature 002's success criteria.
+`NNN:SC-003` and jump into feature NNN's success criteria.
 
 **Why this priority**: Navigation is the reason to have a language server.
 Every other capability reuses the resolution it needs.
@@ -25,7 +25,7 @@ go-to-definition on a requirement id, and land on its definition line.
 **Acceptance Scenarios**:
 
 1. **Given** `FR-007` defined in `specs/001-x/spec.md`, **When** the author asks for the definition of `FR-007` in `specs/001-x/tasks.md`, **Then** the editor opens `spec.md` at the `FR-007` line.
-2. **Given** features `001-x` and `002-y`, **When** the author asks for the definition of `002:SC-003` written in `001-x/plan.md`, **Then** the editor opens `002-y/spec.md` at `SC-003`.
+2. **Given** features `001-x` and `NNN-y`, **When** the author asks for the definition of `NNN:SC-003` written in `001-x/plan.md`, **Then** the editor opens `NNN-y/spec.md` at `SC-003`.
 3. **Given** a task line `- [ ] T012 [US1] ...`, **When** the author asks for the definition of `US1`, **Then** the editor opens the `User Story 1` heading.
 
 ---
@@ -68,13 +68,13 @@ at more than one thing.
 
 **Why this priority**: Spec drift is silent today; `/speckit-analyze` finds it late.
 
-**Independent Test**: Write `FR-999` in a task, and `099:FR-001` in a plan,
+**Independent Test**: Write `FR-NNN` in a task, and `NNN:FR-001` in a plan,
 and see one diagnostic on each.
 
 **Acceptance Scenarios**:
 
-1. **Given** no `FR-999` in the feature, **When** a document cites `FR-999`, **Then** an `undefined` warning covers the reference.
-2. **Given** no feature numbered 099, **When** a document cites `099:FR-001`, **Then** an `undefined-parent` error covers the namespace.
+1. **Given** no `FR-NNN` in the feature, **When** a document cites `FR-NNN`, **Then** an `undefined` warning covers the reference.
+2. **Given** no feature numbered NNN, **When** a document cites `NNN:FR-001`, **Then** an `undefined-parent` error covers the namespace.
 3. **Given** a task `- [ ] T010 [US4] ...` and no User Story 4, **When** tasks.md is open, **Then** an `undefined-parent` error covers `US4`.
 4. **Given** two directories `001-a` and `001-b`, **When** a document cites `001:FR-001`, **Then** an `ambiguous` error lists both features.
 5. **Given** `FR-003` defined twice in one spec, **When** a document cites `FR-003`, **Then** an `ambiguous` warning lists both definitions.
@@ -100,6 +100,9 @@ SpecKit markdown with no further setup.
 - References inside fenced ```` ```mermaid ```` blocks are ignored, while references in other fences and inline code still count.
 - Ids compare by value: `FR-1`, `FR-01` and `FR-001` are one entity, as are `US1` and `US-1`.
 - Sequential (`001-`) and timestamp (`20260101-120000-`) feature prefixes both work as namespaces.
+- Feature directories without a number (`OGC-68-storage`, `amr`) are features too; only numbered ones can be named by a qualified reference.
+- A spec may be named `<slug>.spec.md` instead of `spec.md`.
+- `cdm:position:22214:IBM` is a key, not a namespace: a namespace right after `:`, `/`, `.`, `#` or `-` does not start a reference.
 - Several `specs/` roots in one workspace (for example fixtures) do not see each other's features.
 - Files at the top of `specs/`, outside any feature, resolve local ids across every feature of that root and report ambiguity when more than one feature defines them.
 - An unsaved buffer wins over the file on disk.
@@ -110,7 +113,7 @@ SpecKit markdown with no further setup.
 ### Functional Requirements
 
 - **FR-001**: The server MUST recognize the entity definitions in [contracts/grammar](./contracts/grammar/README.md): `FR-`, `NFR-`, `SC-`, user stories and key entities in `spec.md`, tasks in `tasks.md`, `CHK` items in `checklists/*.md`, and entities in `data-model.md`.
-- **FR-002**: The server MUST recognize local references (`FR-001`, `US1`, `User Story 1`) and qualified references (`002:FR-001`, `002-slug:FR-001`, `002:Album`) anywhere in an indexed document, as `references.bnf` defines.
+- **FR-002**: The server MUST recognize local references (`FR-001`, `US1`, `User Story 1`) and qualified references (`NNN:FR-001`, `NNN-slug:FR-001`, `NNN:Album`) anywhere in an indexed document, as `references.bnf` defines.
 - **FR-003**: The server MUST resolve a local reference within the feature that contains the document, and a qualified reference within the feature its namespace names, in the same `specs/` root.
 - **FR-004**: The server MUST answer `textDocument/definition` with every definition the reference resolves to, and with the feature's `spec.md` when the cursor is on a namespace.
 - **FR-005**: The server MUST answer `textDocument/references` with every reference that resolves to the entity under the cursor, from a reference or a definition, honoring `includeDeclaration`.
@@ -131,7 +134,7 @@ SpecKit markdown with no further setup.
 
 ### Key Entities *(include if feature involves data)*
 
-- **Feature**: A directory `specs/NNN-slug/` that namespaces every entity defined inside it.
+- **Feature**: A directory directly under `specs/` (usually `NNN-slug/`) that namespaces every entity defined inside it.
 - **Entity**: Something a feature defines once and other documents cite: a requirement, criterion, user story, task, checklist item or key entity.
 - **Reference**: A citation of an entity, local or qualified by a namespace.
 - **Diagnostic**: A finding on a reference: undefined, undefined parent, or ambiguous.

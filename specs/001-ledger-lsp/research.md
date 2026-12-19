@@ -2,7 +2,7 @@
 
 ## Reference syntax for namespaces
 
-- **Decision**: `NNN:ID` or `NNN-slug:ID`, for example `002:FR-003`.
+- **Decision**: `NNN:ID` or `NNN-slug:ID`, for example `NNN:FR-003`.
 - **Rationale**: A survey of five SpecKit repositories (about 1,360 spec files) found no existing cross-feature syntax and no `NNN:` token in prose. `FR-002/FR-003` already appears as a list of two ids, so `/` is taken. The colon reads as "in".
 - **Alternatives considered**: `002/FR-003` (collides with id lists), `[[002#FR-003]]` (wiki links, heavier to type), Markdown links to `spec.md#fr-003` (anchors are renderer-specific).
 

@@ -1,0 +1,6 @@
+# name                url                                                     revision
+traderx              https://github.com/finos/traderX                         33ba853c403a41790eeeb8541fe2d4604193a61b
+openelis             https://github.com/DIGI-UW/OpenELIS-Global-2             2139c68be3dfd6b3c1abeb2a61d6c678eb4acc42
+speckit-companion    https://github.com/alfredoperez/speckit-companion        363ebbb8aef10f90ebf5339033e98d55d5dbbbd3
+skills-viewer        https://github.com/SpillwaveSolutions/skills_viewer      7ca0262e65d12b5880f07d34f91e2e435de86bd8
+spring-react-demo    https://github.com/mnriem/spec-kit-spring-react-demo     8ec8841a66c80b284d0053ba5f236154471bf5e2

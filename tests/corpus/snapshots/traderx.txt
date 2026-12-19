@@ -1,0 +1,27 @@
+files 272
+features 16
+defs Entity 74
+defs Fr 210
+defs Nfr 192
+defs Sc 142
+defs Story 8
+defs Task 260
+refs Entity 45
+refs Fr 160
+refs Nfr 83
+refs Sc 2
+refs Story 66
+refs Task 10
+diagnostics undefined 11
+
+specs/001-baseline-uncontainerized-parity/conformance/account-service.md:12:4: undefined US9 is not defined in 001-baseline-uncontainerized-parity
+specs/001-baseline-uncontainerized-parity/conformance/trade-service.md:9:4: undefined US9 is not defined in 001-baseline-uncontainerized-parity
+specs/001-baseline-uncontainerized-parity/system/user-stories.md:11:4: undefined US9 is not defined in 001-baseline-uncontainerized-parity
+specs/001-baseline-uncontainerized-parity/system/user-stories.md:12:4: undefined US10 is not defined in 001-baseline-uncontainerized-parity
+specs/001-baseline-uncontainerized-parity/system/user-stories.md:13:4: undefined US11 is not defined in 001-baseline-uncontainerized-parity
+specs/001-baseline-uncontainerized-parity/system/user-stories.md:14:4: undefined US12 is not defined in 001-baseline-uncontainerized-parity
+specs/001-baseline-uncontainerized-parity/system/user-stories.md:15:4: undefined US13 is not defined in 001-baseline-uncontainerized-parity
+specs/001-baseline-uncontainerized-parity/system/user-stories.md:16:4: undefined US14 is not defined in 001-baseline-uncontainerized-parity
+specs/001-baseline-uncontainerized-parity/system/user-stories.md:17:4: undefined US15 is not defined in 001-baseline-uncontainerized-parity
+specs/009-order-management-matcher/spec.md:90:24: undefined FR-740 is not defined in 009-order-management-matcher
+specs/009-order-management-matcher/spec.md:90:9: undefined FR-340 is not defined in 009-order-management-matcher

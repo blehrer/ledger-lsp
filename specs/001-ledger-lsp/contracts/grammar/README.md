@@ -13,7 +13,7 @@ anything but `fence-body`.
 | --- | --- | --- |
 | [`common.bnf`](common.bnf) | every indexed `.md` file | lines, fences, layout |
 | [`references.bnf`](references.bnf) | every indexed `.md` file | entity ids and references |
-| [`spec.bnf`](spec.bnf) | `specs/<feature>/spec.md` | FR, NFR, SC, user stories, key entities |
+| [`spec.bnf`](spec.bnf) | `specs/<feature>/spec.md` or `*.spec.md` | FR, NFR, SC, user stories, key entities |
 | [`tasks.bnf`](tasks.bnf) | `specs/<feature>/tasks.md` | tasks and their parent stories |
 | [`checklist.bnf`](checklist.bnf) | `specs/<feature>/checklists/*.md` | checklist items |
 | [`data-model.bnf`](data-model.bnf) | `specs/<feature>/data-model.md` | entities |

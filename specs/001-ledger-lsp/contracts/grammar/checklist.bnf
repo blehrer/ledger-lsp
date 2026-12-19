@@ -1,5 +1,5 @@
 /* specs/<feature>/checklists/*.md  (templates/checklist-template.md)        */
 
 checklist-document ::= (check-item | line)*
-check-item         ::= ws* bullet ws+ checkbox? bold-open? check-id
+check-item         ::= id-lead check-id
                        bold-close? definition-text eol

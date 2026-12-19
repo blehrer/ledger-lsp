@@ -4,7 +4,7 @@ tasks-document  ::= (task-item | line)*
 
 /* "- [ ] T012 [P] [US1] Create Album model" defines T012 and names US1 as   */
 /* its parent story. A parent that does not resolve is undefined parentage.  */
-task-item       ::= ws* bullet ws+ checkbox? bold-open? task-id bold-close?
+task-item       ::= id-lead task-id bold-close?
                     task-marker* definition-text eol
 task-marker     ::= ws+ (parallel-marker | story-marker)
 parallel-marker ::= "[P" digit* "]"
