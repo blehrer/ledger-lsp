@@ -22,7 +22,7 @@ Default keys work: `K` hovers, `Ctrl-]` jumps to a definition, `grr` lists
 references, `]d` moves between diagnostics.
 
 **Test:** `mise run test:nvim` (headless), or `mise run test:nvim --container`,
-which runs the same test inside the VHS image and records the GIF in [the docs index](README.md).
+which runs the same test inside the VHS image and records the GIF in [the docs index](README.md). The container needs an x86_64 Linux host, since it runs the host's server build; elsewhere, use the headless test.
 
 ## VS Code
 

@@ -10,7 +10,7 @@ namespaced under a feature: `002:FR-003`.
 
 The recording is made inside the same container that runs the Neovim
 integration test ([Editor Setup](Editor-Setup.md)): every CI run uploads a fresh
-one as the `nvim-demo` artifact, and `mise run test:nvim --container` refreshes
+one as the `nvim-demo` artifact, and `mise run test:nvim --container` (on an x86_64 Linux host) refreshes
 this copy.
 
 | Page | What it covers |
