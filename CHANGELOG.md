@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.1.0...ledger-lsp-v0.1.0) (2026-12-19)
+## [0.1.0](https://github.com/blehrer/ledger-lsp/commits/ledger-lsp-v0.1.0) (2026-12-19)
 
 
 ### Features
@@ -17,11 +17,11 @@
 
 * **ci:** fetch neovim with ADD instead of apt in the e2e image ([d0cdfc0](https://github.com/blehrer/ledger-lsp/commit/d0cdfc04f716afb44ddadd9ad34c11df9cfdca10))
 * **ci:** give the changes job read access to contents ([ec578e1](https://github.com/blehrer/ledger-lsp/commit/ec578e15a7d51645a6d9347901feec9ccd5b0590))
-* **ci:** keep .env, .secrets and .vars out of local act runsact loads ./.env, ./.secrets, ./.vars and ./.input into job containers by ([9fa1928](https://github.com/blehrer/ledger-lsp/commit/9fa192822254ee0ef2989fa85902286eafbdea8e))
+* **ci:** keep .env, .secrets and .vars out of local act runs ([9fa1928](https://github.com/blehrer/ledger-lsp/commit/9fa192822254ee0ef2989fa85902286eafbdea8e))
 * **nvim:** use specs/ as a root marker ([1a91e9b](https://github.com/blehrer/ledger-lsp/commit/1a91e9b8f13374a250745eb327f03c4d0cf7dccd))
-* **server:** keep file changes that arrive during the first scaninitialized() builds a fresh index off-lock and swaps it in; watched-file ([1a2d98c](https://github.com/blehrer/ledger-lsp/commit/1a2d98c6db1a381625b4bea877fd1c69945d8c3e))
+* **server:** keep file changes that arrive during the first scan ([1a2d98c](https://github.com/blehrer/ledger-lsp/commit/1a2d98c6db1a381625b4bea877fd1c69945d8c3e))
 * **syntax:** inline triple backticks no longer open a fence ([cc63d17](https://github.com/blehrer/ledger-lsp/commit/cc63d172b249f023c43125fb948b7456726ef778))
-* **test:** fail clearly when test:nvim --container runs off x86_64 LinuxThe image copies in the host's server build and installs x86_64 Neovim, so ([bac0738](https://github.com/blehrer/ledger-lsp/commit/bac0738a00a05f73d1b36abc139b818683b90d5b))
+* **test:** fail clearly when test:nvim --container runs off x86_64 Linux ([bac0738](https://github.com/blehrer/ledger-lsp/commit/bac0738a00a05f73d1b36abc139b818683b90d5b))
 
 
 ### Documentation
