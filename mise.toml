@@ -3,7 +3,9 @@
 [tools]
 rust = { version = "1.97", components = "rustfmt,clippy" }
 node = "22"
-neovim = "0.13.0"  # e2e also covers older lines: editors/nvim/test/versions.txt
+# aqua downloads the release directly; the vfox plugin calls the GitHub API.
+# The e2e also covers older lines: editors/nvim/test/versions.txt
+"aqua:neovim/neovim" = "0.13.0"
 "cargo:cargo-mutants" = "27.1.0"
 uv = "0.11.32"
 # Spec Kit CLI, from PyPI (an official channel). Needed for init, upgrades and
