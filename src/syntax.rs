@@ -237,9 +237,8 @@ pub fn key_of_id(id: &str) -> Option<Key> {
     (caps.get(0)?.as_str() == id).then(|| key_of(&caps)).flatten()
 }
 
-pub fn file_role(file_name: &str, in_checklists: bool) -> FileRole {
+pub fn file_role(file_name: &str) -> FileRole {
     match file_name {
-        _ if in_checklists => FileRole::Checklist,
         _ if file_name == "spec.md" || file_name.ends_with(".spec.md") => FileRole::Spec,
         "tasks.md" => FileRole::Tasks,
         "data-model.md" => FileRole::DataModel,
@@ -368,7 +367,7 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                         // grammar: pascal-name
                         // grammar: known-entity
                         let tentative = !ok_explicit && !is_pascal_name(n);
-                        if !n.is_empty() && !n.contains('`') {
+                        if !n.is_empty() {
                             let s = body.start() + name.start();
                             out.defs.push(Def {
                                 key: Key::new(Kind::Entity, n),
@@ -462,7 +461,7 @@ fn scan_refs(out: &mut Parsed, no: u32, line: &str, taken: &[(usize, usize)]) {
     for c in REF.captures_iter(line) {
         let whole = c.get(0).unwrap();
         let Some(key) = key_of(&c) else { continue };
-        let id_start = c.name("ns").map_or(whole.start(), |n| n.end() + 1);
+
         // grammar: id-context
         // `US-021-001` is one larger id, not US21 followed by text.
         if line.as_bytes()[whole.end()..].starts_with(b"-")
@@ -478,7 +477,8 @@ fn scan_refs(out: &mut Parsed, no: u32, line: &str, taken: &[(usize, usize)]) {
         {
             continue;
         }
-        if taken.iter().any(|&(s, e)| s <= id_start && id_start < e) {
+        // A qualified reference starts with its namespace, which no definition covers.
+        if taken.iter().any(|&(s, e)| s <= whole.start() && whole.start() < e) {
             continue;
         }
         out.refs.push(Ref {
@@ -568,6 +568,8 @@ mod tests {
         let got: Vec<_> = p.refs.iter().map(|r| r.key.display()).collect();
         assert_eq!(got, ["FR-002", "FR-004"]);
         assert!(p.is_skipped(1) && p.is_skipped(7) && !p.is_skipped(4));
+        // The line after a closing mermaid fence is not skipped.
+        assert!(!p.is_skipped(9));
     }
 
     #[test]
@@ -605,6 +607,48 @@ mod tests {
         assert_eq!(keys(&p), ["FR-001", "FR-002", "FR-001.1"]);
         assert_eq!(&*p.defs[1].text, "Box Creation");
         assert_eq!(p.refs.len(), 1);
+    }
+
+    #[test]
+    fn definition_ranges_cover_the_id_or_name() {
+        let src = "### User Story 2 - Reorder\n### Key Entities\n- **Storage Box**: shelf\n- [ ] T001 x\n";
+        let p = parse(src, FileRole::Spec);
+        let cols: Vec<_> = p
+            .defs
+            .iter()
+            .map(|d| (d.key.display(), d.range.start.character, d.range.end.character))
+            .collect();
+        assert_eq!(cols, [("US2".into(), 4, 16), ("Storage Box".into(), 4, 15)]);
+        let p = parse("## Entity: Album\n", FileRole::DataModel);
+        assert_eq!(
+            (p.defs[0].range.start.character, p.defs[0].range.end.character),
+            (11, 16)
+        );
+    }
+
+    #[test]
+    fn qualified_reference_at_line_start() {
+        let p = parse("001:FR-001 opens the line\n", FileRole::Other);
+        assert_eq!(p.refs.len(), 1);
+        assert_eq!(p.refs[0].range.start.character, 0);
+    }
+
+    #[test]
+    fn data_model_entity_names_are_identifiers() {
+        // A backticked heading must be one identifier; a prefixed one may be words.
+        let p = parse(
+            "### `two words`\n### `lower`\n## Entity: Storage Box\n",
+            FileRole::DataModel,
+        );
+        let got: Vec<_> = p.defs.iter().map(|d| (d.key.display(), d.tentative)).collect();
+        assert_eq!(
+            got,
+            [
+                ("two words".into(), true),
+                ("lower".into(), true),
+                ("Storage Box".into(), false)
+            ]
+        );
     }
 
     #[test]

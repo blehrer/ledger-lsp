@@ -103,7 +103,7 @@ pub fn classify(path: &Path) -> Option<Loc> {
             let rel = path.strip_prefix(child).ok()?;
             let parts: Vec<_> = rel.components().collect();
             let role = match parts.as_slice() {
-                [f] => syntax::file_role(f.as_os_str().to_str()?, false),
+                [f] => syntax::file_role(f.as_os_str().to_str()?),
                 [d, _] if d.as_os_str() == "checklists" => FileRole::Checklist,
                 _ => FileRole::Other,
             };
@@ -220,13 +220,7 @@ impl Workspace {
             let f = &self.files[p];
             if f.loc.role == FileRole::Spec {
                 title = title.or(f.parsed.title.clone());
-                spec_entities.extend(
-                    f.parsed
-                        .defs
-                        .iter()
-                        .filter(|d| d.key.kind == Kind::Entity)
-                        .map(|d| d.key.clone()),
-                );
+                spec_entities.extend(f.parsed.defs.iter().map(|d| d.key.clone()));
             }
         }
         for p in &feature.files {
@@ -250,8 +244,7 @@ impl Workspace {
             n.sort();
             n
         };
-        let entities_changed = feature.entities.as_ref().map(|(n, _)| n.as_slice()) != Some(names.as_slice())
-            && !(feature.entities.is_none() && names.is_empty());
+        let entities_changed = feature.entities.as_ref().map_or(&[][..], |(n, _)| n.as_slice()) != names.as_slice();
         let feature = self.features.get_mut(dir).unwrap();
         feature.defs = defs;
         feature.title = title;
@@ -641,5 +634,61 @@ impl Workspace {
             out.push(d);
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn feature_numbers_need_three_digits_and_a_dash() {
+        assert_eq!(feature_number("001-photo"), Some(1));
+        assert_eq!(feature_number("20260101-120000-x"), Some(20260101));
+        assert_eq!(feature_number("12-short"), None);
+        assert_eq!(feature_number("1234abc"), None);
+        assert_eq!(feature_number("amr"), None);
+    }
+
+    #[test]
+    fn roles_follow_the_template_file_names() {
+        let role = |p: &str| classify(Path::new(p)).map(|l| (l.role, l.feature.is_some()));
+        assert_eq!(role("/r/specs/001-a/spec.md"), Some((FileRole::Spec, true)));
+        assert_eq!(
+            role("/r/specs/001-a/checklists/ux.md"),
+            Some((FileRole::Checklist, true))
+        );
+        assert_eq!(role("/r/specs/001-a/contracts/api.md"), Some((FileRole::Other, true)));
+        assert_eq!(role("/r/specs/001-a/contracts/spec.md"), Some((FileRole::Other, true)));
+        assert_eq!(role("/r/specs/README.md"), Some((FileRole::Other, false)));
+        assert_eq!(role("/r/docs/spec.md"), None);
+        assert_eq!(role("/r/specs/001-a/spec.txt"), None);
+    }
+
+    #[test]
+    fn removing_a_file_drops_its_definitions() {
+        let mut ws = Workspace::new();
+        let spec = Path::new("/r/specs/001-a/spec.md");
+        let tasks = Path::new("/r/specs/001-a/tasks.md");
+        ws.update(spec, "- **FR-001**: x\n");
+        ws.update(tasks, "- [ ] T001 implements FR-001\n");
+        assert!(ws.diagnostics(tasks).is_empty());
+        ws.remove(spec);
+        assert_eq!(ws.diagnostics(tasks).len(), 1);
+        ws.remove(tasks);
+        assert_eq!(ws.file_count(), 0);
+        assert_eq!(ws.features().count(), 0);
+    }
+
+    #[test]
+    fn replacing_a_file_replaces_its_definitions() {
+        let mut ws = Workspace::new();
+        let spec = Path::new("/r/specs/001-a/spec.md");
+        let tasks = Path::new("/r/specs/001-a/tasks.md");
+        ws.update(tasks, "- [ ] T001 implements FR-001 and FR-002\n");
+        ws.update(spec, "- **FR-001**: x\n");
+        ws.update(spec, "- **FR-002**: y\n");
+        let msgs: Vec<_> = ws.diagnostics(tasks).into_iter().map(|d| d.message).collect();
+        assert_eq!(msgs, ["FR-001 is not defined in 001-a"]);
     }
 }

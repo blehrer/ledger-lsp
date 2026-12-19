@@ -246,3 +246,46 @@ fn edits_update_diagnostics_across_files() {
     assert!(after.iter().all(|d| !d["message"].as_str().unwrap().contains("FR-999")));
     c.shutdown();
 }
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let dest = to.join(e.file_name());
+        if e.file_type().unwrap().is_dir() {
+            copy_dir(&e.path(), &dest);
+        } else {
+            std::fs::copy(e.path(), dest).unwrap();
+        }
+    }
+}
+
+#[test]
+fn watched_file_events_reindex_closed_files() {
+    let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("watched");
+    let _ = std::fs::remove_dir_all(&root);
+    copy_dir(&fixture_root(), &root);
+    let mut c = Client::start(&root);
+    c.settle(Duration::from_millis(200));
+    let tasks = root.join("specs/001-photo-albums/tasks.md");
+    let before = codes(&c.diagnostics[&uri(&tasks)]);
+
+    // Deleting 002-sharing makes `002:SC-001` lose its parent feature.
+    let gone = root.join("specs/002-sharing/spec.md");
+    std::fs::remove_file(&gone).unwrap();
+    c.notify(
+        "workspace/didChangeWatchedFiles",
+        serde_json::json!({ "changes": [{ "uri": uri(&gone), "type": 3 }] }),
+    );
+    let after = codes(&c.wait_diagnostics(&uri(&tasks)));
+    assert_eq!(after.len(), before.len() + 1, "{after:?}");
+
+    // Creating it again restores the original set.
+    std::fs::write(&gone, "- **SC-001**: back\n").unwrap();
+    c.notify(
+        "workspace/didChangeWatchedFiles",
+        serde_json::json!({ "changes": [{ "uri": uri(&gone), "type": 1 }] }),
+    );
+    assert_eq!(codes(&c.wait_diagnostics(&uri(&tasks))), before);
+    c.shutdown();
+}
