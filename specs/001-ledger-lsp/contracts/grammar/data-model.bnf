@@ -1,0 +1,16 @@
+/* specs/<feature>/data-model.md. Spec Kit ships no template for this file   */
+/* (/speckit.plan writes it freely), so the grammar accepts only headings    */
+/* that cannot be ordinary section titles.                                   */
+
+data-model-document ::= (entity-heading | line)*
+
+/* "## Entity: Album", "### 2. `PhotoAlbum`" and "### PhotoAlbum" define an  */
+/* entity. A bare word like "### Relationships" does not, unless the same    */
+/* feature's spec.md lists it as a key entity.                               */
+entity-heading      ::= indent ("##" | "###" | "####") ws+ ordinal?
+                        (entity-prefix entity-label | entity-title) ws* eol
+ordinal             ::= digit+ "." ws+
+entity-prefix       ::= "Entity:" ws*
+entity-title        ::= "`" entity-name "`" | pascal-name | known-entity
+pascal-name         ::= entity-name   /* with two or more capitals and a lower-case letter */
+known-entity        ::= entity-label  /* a key entity of this feature's spec.md */

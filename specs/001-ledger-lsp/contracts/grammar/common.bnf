@@ -1,0 +1,27 @@
+/* Layout shared by every indexed document.                                  */
+
+document        ::= line*
+line            ::= fence | heading | list-item | other-line
+other-line      ::= [^\n]* eol
+eol             ::= "\n" | "\r\n" | EOF
+
+/* Fenced code. Only mermaid fences are skipped; references inside other    */
+/* fences still count, since tasks and plans often quote ids in code.         */
+fence           ::= fence-open fence-body* fence-close?
+fence-open      ::= indent fence-marker info-string eol
+fence-marker    ::= "```" "`"* | "~~~" "~"*
+info-string     ::= ws* [^\n]*
+fence-body      ::= [^\n]* eol
+fence-close     ::= indent fence-marker ws* eol   /* same char, length >= open */
+indent          ::= " "? " "? " "?
+
+heading         ::= indent heading-marker ws+ heading-text eol
+heading-marker  ::= "#" | "##" | "###" | "####" | "#####" | "######"
+heading-text    ::= [^\n]*
+
+list-item       ::= ws* bullet ws+ checkbox? list-text eol
+bullet          ::= "-" | "*" | "+" | [0-9]+ "."
+checkbox        ::= "[" (" " | "x" | "X") "]" ws+
+list-text       ::= [^\n]*
+
+ws              ::= " " | "\t"

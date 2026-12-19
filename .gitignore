@@ -1,0 +1,6 @@
+/target
+/.corpus/
+/bench-results/
+node_modules/
+/editors/vscode/out/
+*.vsix
