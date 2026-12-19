@@ -5,10 +5,21 @@
   "version": "0.1.0",
   "publisher": "blehrer",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/blehrer/ledger-lsp" },
-  "engines": { "vscode": "^1.90.0" },
-  "categories": ["Programming Languages", "Linters"],
-  "activationEvents": ["onLanguage:markdown", "workspaceContains:**/specs/*/spec.md"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/blehrer/ledger-lsp"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "activationEvents": [
+    "onLanguage:markdown",
+    "workspaceContains:**/specs/*/spec.md"
+  ],
   "main": "./out/extension.js",
   "contributes": {
     "configuration": {
