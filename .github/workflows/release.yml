@@ -1,6 +1,8 @@
 # SemVer releases from Conventional Commits. release-please keeps a release PR
 # open on main; merging it tags vX.Y.Z, and this workflow then attaches
 # binaries, .vsix packages and that version's benchmarks (assets and notes).
+# A manual run (workflow_dispatch) does the same for a tag that already has a
+# release, e.g. to finish one whose build failed.
 #
 # Permissions (constitution, Secrets and CI Permissions): read-only by default.
 # Only release-please and publish can write, and neither runs third-party
@@ -11,6 +13,12 @@ name: release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and publish, e.g. ledger-lsp-v0.1.0
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -27,6 +35,7 @@ env:
 jobs:
   release-please:
     name: release-please
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write       # tags and releases
@@ -44,7 +53,7 @@ jobs:
   build:
     name: build (${{ matrix.target }})
     needs: release-please
-    if: needs.release-please.outputs.created == 'true'
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.created == 'true') }}
     strategy:
       fail-fast: false
       matrix:
@@ -55,14 +64,20 @@ jobs:
           - { os: macos-latest, target: aarch64-apple-darwin, vsce: darwin-arm64 }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, vsce: win32-x64, exe: .exe }
     runs-on: ${{ matrix.os }}
+    # Windows would otherwise run steps in PowerShell, where "$TARGET" is an
+    # unset PowerShell variable, not the environment variable.
+    defaults:
+      run:
+        shell: bash
     env:
-      TAG: ${{ needs.release-please.outputs.tag }}
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
       TARGET: ${{ matrix.target }}
       EXE: ${{ matrix.exe }}
       VSCE_TARGET: ${{ matrix.vsce }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ inputs.tag }}  # empty on push: the pushed commit, which is what was tagged
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
@@ -97,13 +112,14 @@ jobs:
   bench:
     name: benchmarks
     needs: release-please
-    if: needs.release-please.outputs.created == 'true'
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.created == 'true') }}
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ needs.release-please.outputs.tag }}
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ inputs.tag }}  # empty on push: the pushed commit, which is what was tagged
           persist-credentials: false
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
         with:
@@ -125,11 +141,12 @@ jobs:
   publish:
     name: publish to the release
     needs: [release-please, build, bench]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.bench.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write  # upload release assets, edit release notes
     env:
-      TAG: ${{ needs.release-please.outputs.tag }}
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -141,6 +158,15 @@ jobs:
       - name: Upload assets
         run: gh release upload "$TAG" dist/* --clobber
       - name: Append benchmarks to the release notes
+        # Drops release-please's PR footer if it leaked into the notes, and the
+        # benchmark section of an earlier run, so a re-run appends it once.
         run: |
-          body=$(gh release view "$TAG" --json body -q .body)
-          gh release edit "$TAG" --notes "$(printf '%s\n\n---\n%s\n' "$body" "$(cat "dist/bench-$TAG.md")")"
+          gh release view "$TAG" --json body -q .body >notes.md
+          python3 - notes.md "dist/bench-$TAG.md" <<'PY'
+          import re, sys
+          notes, bench = sys.argv[1], sys.argv[2]
+          body = open(notes).read().replace("\r\n", "\n").split("<!-- benchmarks -->")[0]
+          body = re.sub(r"\n---\nThis PR was generated with \[Release Please\].*\Z", "", body, flags=re.S)
+          open(notes, "w").write(body.rstrip() + "\n\n<!-- benchmarks -->\n---\n" + open(bench).read())
+          PY
+          gh release edit "$TAG" --notes-file notes.md
