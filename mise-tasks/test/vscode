@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="VS Code extension-host e2e (xvfb when there is no display)"
+#MISE depends=["build:server", "build:vscode"]
+set -euo pipefail
+cd editors/vscode
+if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then
+  exec xvfb-run -a node out/test/run.js
+fi
+exec node out/test/run.js

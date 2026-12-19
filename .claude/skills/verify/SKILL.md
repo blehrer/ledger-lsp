@@ -16,13 +16,13 @@ evidence; quote the failing line, not the command, when one fails.
 2. **Real specs.** `mise run test:corpus` fetches the pinned corpus
    (`tests/corpus/repos.txt`) and compares every diagnostic to
    `tests/corpus/snapshots/`. A diff is a change in behavior: read it, decide
-   whether each line is a fix or a regression, then `mise run corpus:accept`
+   whether each line is a fix or a regression, then `mise run accept:corpus`
    and commit the snapshot with the code.
 3. **Neovim.** `mise run test:nvim` (headless, needs `nvim` 0.11+), or
-   `mise run test:nvim:container` to run it in the VHS image and re-record
+   `mise run test:nvim --container` to run it in the VHS image and re-record
    `docs/media/nvim-demo.gif`. Open a few frames of the GIF to confirm what it
    shows: `ffmpeg -i docs/media/nvim-demo.gif -vf "select='not(mod(n\,60))'" -vsync vfr /tmp/f%02d.png`.
-4. **VS Code.** `mise run vscode:test` launches VS Code with a fresh profile on
+4. **VS Code.** `mise run test:vscode` launches VS Code with a fresh profile on
    `tests/fixtures`. Where VS Code cannot be downloaded, install it from
    packages.microsoft.com and set `VSCODE_EXECUTABLE=/usr/share/code/code`.
 5. **Latency**, when the change touches indexing or resolution:

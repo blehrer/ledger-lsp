@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Neovim e2e against tests/fixtures: headless on the host, or in the VHS container"
+#MISE depends=["build:server"]
+#USAGE flag "--container" help="Run in the VHS container on NVIM_VERSION (from editors/nvim/test/versions.txt, default newest); the newest also records docs/media/nvim-demo.gif"
+set -euo pipefail
+if [ "${usage_container:-false}" != true ]; then
+  exec nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
+fi
+list=editors/nvim/test/versions.txt
+newest=$(grep -v '^#' "$list" | tail -n1 | cut -d' ' -f1)
+version=${NVIM_VERSION:-$newest}
+sha=$(awk -v v="$version" '$1 == v {print $2}' "$list")
+[ -n "$sha" ] || { echo "Neovim $version is not in $list" >&2; exit 1; }
+record=${LEDGER_RECORD:-$([ "$version" = "$newest" ] && echo 1 || echo 0)}
+docker build -f editors/nvim/test/Dockerfile -t "ledger-lsp-nvim:$version" \
+  --build-arg NVIM_VERSION="$version" --build-arg NVIM_SHA256="$sha" .
+docker run --rm -e LEDGER_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "ledger-lsp-nvim:$version"

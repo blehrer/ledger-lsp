@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+#MISE description="Fast gate before every commit: lints, server tests, own specs. Editors and corpus run in CI."
+#MISE depends=["lint", "test:server"]

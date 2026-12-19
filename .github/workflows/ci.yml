@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
       - uses: Swatinem/rust-cache@v2
-      - run: mise run test:nvim:container
+      - run: mise run test:nvim --container
       - if: matrix.nvim == needs.nvim-versions.outputs.newest
         uses: actions/upload-artifact@v4
         with:
@@ -95,7 +95,7 @@ jobs:
       - uses: jdx/mise-action@v2
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y xvfb
-      - run: mise run vscode:test
+      - run: mise run test:vscode
 
   bench:
     name: benchmarks

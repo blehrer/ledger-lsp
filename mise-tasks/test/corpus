@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Corpus eval: snapshots and gold checks on real SpecKit repos"
+#MISE depends=["fetch:corpus"]
+set -euo pipefail
+LEDGER_REQUIRE_CORPUS=1 cargo test --release --locked --test corpus

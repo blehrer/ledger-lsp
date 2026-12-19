@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Mutation testing of the parser and resolver (slow; not part of check)"
+set -euo pipefail
+cargo mutants -f src/syntax.rs -f src/workspace.rs -f src/text.rs

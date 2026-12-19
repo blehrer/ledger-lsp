@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Install and compile the VS Code extension"
+set -euo pipefail
+cd editors/vscode
+npm ci --no-audit --no-fund
+npm run compile

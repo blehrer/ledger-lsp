@@ -21,7 +21,7 @@ Or add `editors/nvim` to `runtimepath` any other way. The plugin calls
 Default keys work: `K` hovers, `Ctrl-]` jumps to a definition, `grr` lists
 references, `]d` moves between diagnostics.
 
-**Test:** `mise run test:nvim` (headless), or `mise run test:nvim:container`,
+**Test:** `mise run test:nvim` (headless), or `mise run test:nvim --container`,
 which runs the same test inside the VHS image and records the GIF in [the docs index](README.md).
 
 ## VS Code
@@ -29,5 +29,5 @@ which runs the same test inside the VHS image and records the GIF in [the docs i
 Install the `.vsix` for your platform from the release. It bundles the
 server. To use another binary, set `ledger.serverPath`.
 
-**Test:** `mise run vscode:test` launches VS Code on `tests/fixtures` with a
+**Test:** `mise run test:vscode` launches VS Code on `tests/fixtures` with a
 fresh profile and checks diagnostics, definition, hover and references.

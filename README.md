@@ -41,14 +41,14 @@ overrides the bundled binary.
 
 ## Develop
 
-Tools and tasks are in [`mise.toml`](mise.toml); `mise tasks` lists them.
+Tools are in [`mise.toml`](mise.toml), tasks in [`mise-tasks/`](mise-tasks) (`test/nvim` is `test:nvim`); `mise tasks` lists them.
 
 ```sh
 mise install
 mise run check            # fmt, clippy, unit + stdio e2e, this repo's own specs
 mise run test:corpus      # eval on pinned real Spec Kit repositories
 mise run test:nvim        # headless Neovim e2e
-mise run vscode:test      # VS Code e2e
+mise run test:vscode      # VS Code e2e
 mise run bench            # p50/p95 per LSP operation
 ```
 

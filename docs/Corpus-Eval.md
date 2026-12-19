@@ -18,7 +18,7 @@ All checks are deterministic. There is no model judge.
 - **Snapshots.** Every diagnostic and the count of definitions and references
   per kind, per repository, are committed in `tests/corpus/snapshots/`. Any
   change in what the server recognizes shows up as a diff in review.
-  `mise run corpus:accept` updates them once the diff is understood.
+  `mise run accept:corpus` updates them once the diff is understood.
 - **Gold checks.** Hand-verified facts about specific lines of those
   repositories (for example, skills_viewer's `001` matches exactly three
   features, and `T045` on line 120 of its tasks.md is defined despite its `[~]`

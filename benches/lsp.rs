@@ -177,7 +177,7 @@ fn main() {
     let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join(".corpus");
     let repos: Vec<String> = if o.repos.is_empty() {
         let mut v: Vec<_> = std::fs::read_dir(&corpus)
-            .expect(".corpus missing: run mise run corpus:fetch")
+            .expect(".corpus missing: run mise run fetch:corpus")
             .flatten()
             .filter(|e| e.path().join("specs").is_dir())
             .map(|e| e.file_name().to_string_lossy().into_owned())

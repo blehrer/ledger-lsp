@@ -1,4 +1,4 @@
-//! Corpus eval over pinned SpecKit repositories (`mise run corpus:fetch`).
+//! Corpus eval over pinned SpecKit repositories (`mise run fetch:corpus`).
 //!
 //! Two kinds of check, both deterministic:
 //! - gold: hand-verified facts about specific lines of real specs;
@@ -21,7 +21,7 @@ fn corpus(name: &str) -> Option<PathBuf> {
     }
     assert!(
         std::env::var_os("LEDGER_REQUIRE_CORPUS").is_none(),
-        "corpus {name} missing; run mise run corpus:fetch"
+        "corpus {name} missing; run mise run fetch:corpus"
     );
     eprintln!("skipping: corpus {name} not fetched");
     None

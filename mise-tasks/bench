@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="p50/p95 per LSP operation over stdio on the corpus"
+#MISE depends=["fetch:corpus"]
+set -euo pipefail
+mkdir -p bench-results
+cargo bench --locked --bench lsp -- --json bench-results | tee bench-results/bench.md

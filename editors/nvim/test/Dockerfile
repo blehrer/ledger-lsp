@@ -1,5 +1,5 @@
 # Neovim integration test and VHS recording in one container.
-#   NVIM_VERSION=v0.12.7 mise run test:nvim:container   (default: newest)
+#   NVIM_VERSION=v0.12.7 mise run test:nvim --container   (default: newest)
 # Expects target/release/ledger-lsp (a Linux x86_64 build) in the context.
 FROM ghcr.io/charmbracelet/vhs:v0.10.0
 

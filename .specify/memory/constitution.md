@@ -12,7 +12,7 @@ recognition starts as a grammar change.
 ### II. Prove It on Real Specs
 Unit fixtures are necessary but not sufficient. Every change to parsing or
 resolution runs against pinned clones of real SpecKit repositories
-(`mise run corpus:fetch`, `mise run test:corpus`). A regression on the corpus
+(`mise run fetch:corpus`, `mise run test:corpus`). A regression on the corpus
 blocks the change the same way a failing unit test does.
 
 ### III. Test Behavior, Not Implementation

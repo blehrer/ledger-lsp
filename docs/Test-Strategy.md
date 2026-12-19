@@ -23,7 +23,7 @@ this is checked:
   and must fail. Running it that way caught a real fault: VS Code kept a
   `ledger.serverPath` from an earlier run in its profile, so the test passed
   against a broken server. Each run now uses a fresh profile.
-- **Mutation testing.** `mise run mutants` (cargo-mutants) changes the parser
+- **Mutation testing.** `mise run eval:mutants` (cargo-mutants) changes the parser
   and resolver one operator at a time and runs the suite. The first run over
   `syntax.rs`, `workspace.rs` and `text.rs` left these behaviors untested:
   deleting a file, definition columns, a qualified reference at column 0, and
@@ -45,7 +45,7 @@ input can reach) or the dead code described above.
 The corpus eval is the eval: deterministic checks only, with no model judge,
 and the committed snapshot is the control arm. A change to recognition
 shows up as a snapshot diff that names each line gained or lost. A line
-is only accepted (`mise run corpus:accept`) once someone has read it in the
+is only accepted (`mise run accept:corpus`) once someone has read it in the
 source repository and decided whether it is a fix or a regression. See
 [Corpus Eval](Corpus-Eval.md) for how the first run's false positives turned
 into grammar rules.

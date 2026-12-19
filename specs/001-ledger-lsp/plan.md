@@ -73,7 +73,8 @@ benches/lsp.rs       # p50/p95 per operation
 editors/nvim/        # Neovim plugin + headless test
 editors/vscode/      # VS Code extension + e2e test
 scripts/corpus.sh    # fetch pinned corpus
-mise.toml            # tools and tasks
+mise.toml            # tools and env
+mise-tasks/          # tasks: <verb>/<target> is verb:target
 .github/workflows/   # ci.yml, release.yml (release-please)
 ```
 
