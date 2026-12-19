@@ -5,18 +5,47 @@ Download `ledger-lsp` for your platform from the
 
 ## Neovim (0.11+)
 
+ledger-lsp uses Neovim's built-in LSP client (`vim.lsp.config` and
+`vim.lsp.enable`); no plugin manager or nvim-lspconfig is needed. Pick one:
+
+**1. Config only, no clone.** In `init.lua`:
+
+```lua
+vim.lsp.config('ledger_lsp', {
+  cmd = { 'ledger-lsp' },
+  filetypes = { 'markdown' },
+  root_markers = { '.specify', 'specs', '.git' },
+})
+vim.lsp.enable('ledger_lsp')
+```
+
+Or copy [`editors/nvim/lsp/ledger_lsp.lua`](../editors/nvim/lsp/ledger_lsp.lua)
+into `~/.config/nvim/lsp/` and keep only the `vim.lsp.enable('ledger_lsp')`
+line: Neovim reads configs from `lsp/` on `runtimepath`.
+
+**2. Clone the repo onto `runtimepath`.** In `init.lua`:
+
+```lua
+vim.opt.rtp:append('/path/to/ledger-lsp/editors/nvim')
+```
+
+At startup Neovim sources `plugin/ledger_lsp.lua`, which calls
+`vim.lsp.enable('ledger_lsp')`, and finds the config in `lsp/`. This is the
+setup the e2e test uses. Set `vim.g.ledger_lsp_cmd` if the binary is not on
+`PATH`, and `vim.g.ledger_lsp_autostart = false` to call `vim.lsp.enable`
+yourself.
+
+**3. A plugin manager.** The runtime files are in `editors/nvim`, not at the
+repo root, so add that folder to `runtimepath` and call `vim.lsp.enable`
+yourself: a manager may source `plugin/` before your config adds the folder.
 With lazy.nvim:
 
 ```lua
 { 'blehrer/ledger-lsp', config = function(plugin)
     vim.opt.rtp:append(plugin.dir .. '/editors/nvim')
+    vim.lsp.enable('ledger_lsp')
   end }
 ```
-
-Or add `editors/nvim` to `runtimepath` any other way. The plugin calls
-`vim.lsp.enable('ledger_lsp')` for markdown buffers. Set
-`vim.g.ledger_lsp_cmd` if the binary is not on `PATH`, and
-`vim.g.ledger_lsp_autostart = false` to enable it yourself.
 
 Default keys work: `K` hovers, `Ctrl-]` jumps to a definition, `grr` lists
 references, `]d` moves between diagnostics.
