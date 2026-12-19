@@ -1,0 +1,102 @@
+# Tools and tasks. CI runs these same tasks. `mise tasks` lists them.
+
+[tools]
+rust = { version = "1.97", components = "rustfmt,clippy" }
+node = "22"
+neovim = "0.11.5"
+"cargo:cargo-mutants" = "27.1.0"
+
+[env]
+LEDGER_LSP = "{{config_root}}/target/release/ledger-lsp"
+
+[tasks.build]
+description = "Release build of the server"
+run = "cargo build --release --locked"
+sources = ["Cargo.toml", "Cargo.lock", "src/**/*.rs"]
+outputs = ["target/release/ledger-lsp"]
+
+[tasks.fmt]
+description = "Format Rust sources"
+run = "cargo fmt"
+
+[tasks.lint]
+description = "rustfmt and clippy, warnings as errors"
+run = ["cargo fmt --check", "cargo clippy --all-targets --locked -- -D warnings"]
+
+[tasks.test]
+description = "Unit tests, grammar coverage, stdio e2e"
+run = "cargo test --locked"
+
+[tasks."lint:specs"]
+description = "Dogfood: this repo's own specs must have no broken references"
+depends = ["build"]
+run = "$LEDGER_LSP check specs"
+
+[tasks.check]
+description = "Everything that must pass before a commit"
+depends = ["lint", "test", "lint:specs"]
+
+[tasks."corpus:fetch"]
+description = "Clone the pinned SpecKit corpus into .corpus/"
+run = "scripts/corpus.sh"
+
+[tasks."test:corpus"]
+description = "Corpus eval: snapshots and gold checks on real SpecKit repos"
+depends = ["corpus:fetch"]
+env = { LEDGER_REQUIRE_CORPUS = "1" }
+run = "cargo test --release --locked --test corpus"
+
+[tasks."corpus:accept"]
+description = "Accept corpus snapshot changes (review the diff first)"
+depends = ["corpus:fetch"]
+env = { UPDATE_SNAPSHOTS = "1" }
+run = "cargo test --release --locked --test corpus snapshots"
+
+[tasks.bench]
+description = "p50/p95 per LSP operation over stdio on the corpus"
+depends = ["corpus:fetch"]
+run = "mkdir -p bench-results && cargo bench --locked --bench lsp -- --json bench-results | tee bench-results/bench.md"
+
+[tasks."test:nvim"]
+description = "Headless Neovim e2e against tests/fixtures"
+depends = ["build"]
+run = "nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua"
+
+[tasks."test:nvim:container"]
+description = "Neovim e2e in the VHS container; records docs/media/nvim-demo.gif"
+depends = ["build"]
+run = [
+  "docker build -f editors/nvim/test/Dockerfile -t ledger-lsp-nvim .",
+  "docker run --rm -v \"$PWD/docs/media:/work/docs/media\" ledger-lsp-nvim",
+]
+
+[tasks."vscode:build"]
+description = "Install and compile the VS Code extension"
+dir = "editors/vscode"
+run = ["npm ci --no-audit --no-fund", "npm run compile"]
+
+[tasks."vscode:test"]
+description = "VS Code extension-host e2e (xvfb when there is no display)"
+depends = ["build", "vscode:build"]
+dir = "editors/vscode"
+run = '''
+if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then
+  xvfb-run -a node out/test/run.js
+else
+  node out/test/run.js
+fi
+'''
+
+[tasks."vscode:package"]
+description = "Package a .vsix (bundles server/ledger-lsp when present)"
+depends = ["vscode:build"]
+dir = "editors/vscode"
+run = "npx vsce package ${VSCE_TARGET:+--target $VSCE_TARGET}"
+
+[tasks.mutants]
+description = "Mutation testing of the parser and resolver"
+run = "cargo mutants -f src/syntax.rs -f src/workspace.rs -f src/text.rs"
+
+[tasks."wiki:build"]
+description = "Assemble wiki pages, media and benchmark results into target/wiki"
+run = "scripts/wiki.sh build target/wiki"

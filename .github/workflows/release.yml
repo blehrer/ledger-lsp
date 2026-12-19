@@ -1,0 +1,105 @@
+# SemVer releases from Conventional Commits. release-please keeps a release PR
+# open on main; merging it tags vX.Y.Z, and this workflow then attaches
+# binaries and .vsix packages and publishes that version's benchmarks to the wiki.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      created: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, vsce: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, vsce: linux-arm64 }
+          - { os: macos-13, target: x86_64-apple-darwin, vsce: darwin-x64 }
+          - { os: macos-latest, target: aarch64-apple-darwin, vsce: darwin-arm64 }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, vsce: win32-x64, exe: .exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Archive
+        shell: bash
+        run: |
+          name=ledger-lsp-${{ needs.release-please.outputs.tag }}-${{ matrix.target }}
+          mkdir -p dist "$name"
+          cp target/${{ matrix.target }}/release/ledger-lsp${{ matrix.exe }} README.md "$name/"
+          if [ "${{ runner.os }}" = Windows ]; then 7z a "dist/$name.zip" "$name" >/dev/null; else tar czf "dist/$name.tar.gz" "$name"; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Package .vsix with the server bundled
+        shell: bash
+        working-directory: editors/vscode
+        run: |
+          mkdir -p server
+          cp ../../target/${{ matrix.target }}/release/ledger-lsp${{ matrix.exe }} server/
+          npm ci --no-audit --no-fund
+          npm run compile
+          npx vsce package --target ${{ matrix.vsce }} -o ../../dist/
+      - name: Upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.release-please.outputs.tag }}" dist/* --clobber
+
+  bench:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: mise run bench
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: bench-results/
+
+  wiki:
+    needs: [release-please, bench]
+    uses: ./.github/workflows/wiki.yml
+    with:
+      label: ${{ needs.release-please.outputs.tag }}
+    permissions:
+      contents: write
+
+  link-wiki:
+    needs: [release-please, wiki]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Link the release notes to this version's wiki pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+        run: |
+          wiki="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/wiki"
+          anchor=$(echo "$TAG" | tr -cd '[:alnum:]-' | tr '[:upper:]' '[:lower:]')
+          body=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body)
+          extra=$(printf '\n\n---\n**Benchmarks**: [%s](%s/Benchmarks-History#%s) · **Demo**: [Neovim](%s) · **Corpus eval**: [method](%s/Corpus-Eval)' "$TAG" "$wiki" "$anchor" "$wiki" "$wiki")
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "${body}${extra}"

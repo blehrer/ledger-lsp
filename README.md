@@ -1,1 +1,59 @@
 # ledger-lsp
+
+A language server for [Spec Kit](https://github.com/github/spec-kit) entity
+references: definitions, references, hover and diagnostics for `FR-001`,
+`SC-002`, `US1`, `T012`, `CHK003` and key entities, within a feature or
+namespaced under another one (`002:FR-003`, `002-sharing:FR-003`).
+
+![ledger-lsp in Neovim](docs/media/nvim-demo.gif)
+
+**Docs, demo and benchmarks:** [wiki](https://github.com/blehrer/ledger-lsp/wiki).
+
+## Diagnostics
+
+| Code | Example |
+| --- | --- |
+| `undefined` | `FR-999` where the feature defines no FR-999 |
+| `undefined-parent` | `099:FR-001` with no feature 099; `- [ ] T010 [US4]` with no User Story 4 |
+| `ambiguous` | `001:FR-001` when `001-a/` and `001-b/` both exist; an id defined twice |
+
+References inside ```` ```mermaid ```` fences are ignored.
+
+## Install
+
+Download a binary, or a `.vsix` with the binary bundled, from
+[Releases](https://github.com/blehrer/ledger-lsp/releases), or build it:
+
+```sh
+cargo install --git https://github.com/blehrer/ledger-lsp
+```
+
+**Neovim 0.11+:** add `editors/nvim` to `runtimepath` (with lazy.nvim:
+`{ 'blehrer/ledger-lsp', config = function(p) vim.opt.rtp:append(p.dir .. '/editors/nvim') end }`).
+The plugin enables `ledger_lsp` for markdown.
+
+**VS Code:** install the `.vsix` for your platform. `ledger.serverPath`
+overrides the bundled binary.
+
+**CI:** `ledger-lsp check [DIR]` prints every diagnostic and exits 1 on errors.
+
+## Develop
+
+Tools and tasks are in [`mise.toml`](mise.toml); `mise tasks` lists them.
+
+```sh
+mise install
+mise run check            # fmt, clippy, unit + stdio e2e, this repo's own specs
+mise run test:corpus      # eval on pinned real Spec Kit repositories
+mise run test:nvim        # headless Neovim e2e
+mise run vscode:test      # VS Code e2e
+mise run bench            # p50/p95 per LSP operation
+```
+
+The project is specified with Spec Kit in
+[`specs/001-ledger-lsp`](specs/001-ledger-lsp/spec.md); the BNF grammars are
+its [contracts](specs/001-ledger-lsp/contracts/grammar/README.md). Agents work
+through [pstack](https://github.com/cursor/plugins/tree/main/pstack); see
+[CLAUDE.md](CLAUDE.md).
+
+Releases follow SemVer from Conventional Commits (release-please).

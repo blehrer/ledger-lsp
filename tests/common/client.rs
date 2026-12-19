@@ -21,7 +21,7 @@ pub struct Client {
 }
 
 pub fn uri(p: &Path) -> String {
-    format!("file://{}", p.display())
+    tower_lsp::lsp_types::Url::from_file_path(p).expect("absolute path").to_string()
 }
 
 pub fn fixture_root() -> PathBuf {
