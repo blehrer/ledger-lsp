@@ -56,3 +56,6 @@ description: "Tasks for Ledger LSP"
 - [x] T021 CI workflow running the `mise` tasks (SC-003)
 - [x] T022 release-please workflow and binary matrix (FR-013, SC-004)
 - [x] T023 README with install instructions for both editors
+- [x] T024 [P] Neovim e2e in the VHS container with `editors/nvim/test/demo.tape` (FR-012)
+- [x] T025 Wiki source in `wiki/`, `scripts/wiki.sh`, and `.github/workflows/wiki.yml` (FR-015)
+- [x] T026 Mutation testing task and tests for every surviving mutant that was not dead code (FR-016)

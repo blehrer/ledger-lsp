@@ -20,5 +20,6 @@ that runs the Neovim integration test ([[Editor Setup|Editor-Setup]]).
 | [[Benchmarks History|Benchmarks-History]] | One section per release |
 | [[Benchmark Method|Benchmark-Method]] | How the numbers are measured and what limits them |
 | [[Corpus Eval|Corpus-Eval]] | The real Spec Kit repositories every change is checked against |
+| [[Test Strategy|Test-Strategy]] | Test layers, mutation testing, and how evals are judged |
 
 The grammar is the contract: [`specs/001-ledger-lsp/contracts/grammar`](../blob/main/specs/001-ledger-lsp/contracts/grammar/README.md).

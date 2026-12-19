@@ -293,7 +293,7 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
             let run = t.bytes().take_while(|&b| b == f.ch).count();
             if indent <= 3 && run >= f.len && t[run..].trim().is_empty() {
                 if f.mermaid {
-                    out.skipped.push((f.start, no + 1));
+                    out.skipped.push((f.start, no));
                 }
                 fence = None;
             } else if !f.mermaid {
@@ -344,7 +344,7 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                         && let (Some(tag), 0) = (c.name("phrase"), c.get(0).unwrap().start())
                     {
                         let whole = c.get(0).unwrap();
-                        let (s, e) = (body.start() + whole.start(), body.start() + whole.end());
+                        let (s, e) = (body.start(), body.start() + whole.end());
                         let title = body.as_str()[whole.end()..]
                             .trim_start()
                             .trim_start_matches(['-', '–', '—', ':'])
@@ -375,7 +375,6 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                                 text: "".into(),
                                 tentative,
                             });
-                            taken.push((s, s + n.len()));
                         }
                     }
                 }
@@ -432,7 +431,6 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                         text: line[c.get(0).unwrap().end()..].trim().into(),
                         tentative: false,
                     });
-                    taken.push((s, s + name.len()));
                 }
             }
         }
@@ -611,19 +609,34 @@ mod tests {
 
     #[test]
     fn definition_ranges_cover_the_id_or_name() {
-        let src = "### User Story 2 - Reorder\n### Key Entities\n- **Storage Box**: shelf\n- [ ] T001 x\n";
+        let src =
+            "### User Story 2 - Reorder\n### Key Entities\n- **Storage Box**: shelf\n- **`Shelf`**: x\n- [ ] T001 x\n";
         let p = parse(src, FileRole::Spec);
         let cols: Vec<_> = p
             .defs
             .iter()
             .map(|d| (d.key.display(), d.range.start.character, d.range.end.character))
             .collect();
-        assert_eq!(cols, [("US2".into(), 4, 16), ("Storage Box".into(), 4, 15)]);
+        assert_eq!(
+            cols,
+            [
+                ("US2".into(), 4, 16),
+                ("Storage Box".into(), 4, 15),
+                ("Shelf".into(), 5, 10)
+            ]
+        );
         let p = parse("## Entity: Album\n", FileRole::DataModel);
         assert_eq!(
             (p.defs[0].range.start.character, p.defs[0].range.end.character),
             (11, 16)
         );
+    }
+
+    #[test]
+    fn ids_in_data_model_headings_are_references() {
+        // skills_viewer: "### Spec Compliance Models (FR-001)".
+        let p = parse("### Spec Compliance Models (FR-001)\n", FileRole::DataModel);
+        assert_eq!(p.refs.iter().map(|r| r.key.display()).collect::<Vec<_>>(), ["FR-001"]);
     }
 
     #[test]
@@ -637,7 +650,7 @@ mod tests {
     fn data_model_entity_names_are_identifiers() {
         // A backticked heading must be one identifier; a prefixed one may be words.
         let p = parse(
-            "### `two words`\n### `lower`\n## Entity: Storage Box\n",
+            "### `two words`\n### `lower`\n## Entity: Storage Box\n### `Photo_Album`\n",
             FileRole::DataModel,
         );
         let got: Vec<_> = p.defs.iter().map(|d| (d.key.display(), d.tentative)).collect();
@@ -646,7 +659,8 @@ mod tests {
             [
                 ("two words".into(), true),
                 ("lower".into(), true),
-                ("Storage Box".into(), false)
+                ("Storage Box".into(), false),
+                ("Photo_Album".into(), false)
             ]
         );
     }

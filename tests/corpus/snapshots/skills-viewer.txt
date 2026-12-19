@@ -7,10 +7,10 @@ defs Sc 114
 defs Story 50
 defs Task 1219
 refs Entity 583
-refs Fr 346
+refs Fr 360
 refs Nfr 2
 refs Sc 126
-refs Story 1457
+refs Story 1461
 refs Task 1151
 diagnostics ambiguous 164
 diagnostics undefined 3

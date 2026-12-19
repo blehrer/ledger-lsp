@@ -45,7 +45,6 @@ pub struct DefLoc {
     pub def: Def,
 }
 
-#[derive(Debug)]
 pub enum Resolution<'a> {
     Resolved(Vec<&'a DefLoc>),
     /// The feature (if any) resolved, the entity did not.
@@ -54,12 +53,6 @@ pub enum Resolution<'a> {
     UndefinedParentStory(&'a Feature),
     AmbiguousNamespace(Vec<&'a Feature>),
     AmbiguousDefinition(Vec<&'a DefLoc>),
-}
-
-impl std::fmt::Debug for Feature {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.name)
-    }
 }
 
 /// The thing under the cursor.
@@ -567,21 +560,18 @@ impl Workspace {
             message,
             ..Default::default()
         };
-        let in_feature = self.loc(path).is_some_and(|l| l.feature.is_some());
         for r in self.refs(path) {
             let id = r.key.display();
             let d = match self.resolve(path, r) {
                 Resolution::Resolved(_) => continue,
-                // A root-level file with no feature context cannot know what is missing.
-                Resolution::Undefined(None) if !in_feature && r.namespace.is_none() => continue,
-                Resolution::Undefined(f) => diag(
+                // Only an unqualified id in a file at the top of specs/ resolves
+                // with no feature; that file cannot know what is missing.
+                Resolution::Undefined(None) => continue,
+                Resolution::Undefined(Some(f)) => diag(
                     r.range,
                     DiagnosticSeverity::WARNING,
                     "undefined",
-                    match f {
-                        Some(f) => format!("{id} is not defined in {}", f.name),
-                        None => format!("{id} is not defined"),
-                    },
+                    format!("{id} is not defined in {}", f.name),
                 ),
                 Resolution::UndefinedNamespace => {
                     let (ns, range) = r.namespace.as_ref().unwrap();
@@ -690,5 +680,161 @@ mod tests {
         ws.update(spec, "- **FR-002**: y\n");
         let msgs: Vec<_> = ws.diagnostics(tasks).into_iter().map(|d| d.message).collect();
         assert_eq!(msgs, ["FR-001 is not defined in 001-a"]);
+    }
+
+    fn ws(files: &[(&str, &str)]) -> Workspace {
+        let mut ws = Workspace::new();
+        for (p, t) in files {
+            assert!(ws.update(Path::new(p), t), "{p} not indexed");
+        }
+        ws
+    }
+
+    fn at(line: u32, ch: u32) -> Position {
+        Position::new(line, ch)
+    }
+
+    #[test]
+    fn entity_names_match_whole_words_to_the_line_end() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "### Key Entities\n- **Album**: x\n"),
+            ("/r/specs/001-a/plan.md", "Albums and AlbumX are not, but Album\n"),
+        ]);
+        let refs: Vec<_> = ws
+            .refs(Path::new("/r/specs/001-a/plan.md"))
+            .map(|r| r.range.start.character)
+            .collect();
+        assert_eq!(refs, [31]);
+    }
+
+    #[test]
+    fn same_id_in_two_files_of_a_feature_is_ambiguous() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "- **FR-001**: a\n"),
+            ("/r/specs/001-a/extra.spec.md", "- **FR-001**: b\n"),
+            ("/r/specs/001-a/plan.md", "FR-001\n"),
+        ]);
+        let d = ws.diagnostics(Path::new("/r/specs/001-a/plan.md"));
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].severity, Some(DiagnosticSeverity::WARNING));
+        assert!(d[0].message.starts_with("FR-001 has 2 definitions"), "{}", d[0].message);
+    }
+
+    #[test]
+    fn severities_and_source_are_stable() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "- **FR-001**: a\n"),
+            ("/r/specs/001-a/tasks.md", "- [ ] T001 [US9] FR-002 and 099:FR-001\n"),
+        ]);
+        let got: Vec<_> = ws
+            .diagnostics(Path::new("/r/specs/001-a/tasks.md"))
+            .into_iter()
+            .map(|d| (d.code, d.severity.unwrap(), d.source.unwrap()))
+            .collect();
+        let code = |c: &str| Some(NumberOrString::String(c.into()));
+        assert_eq!(
+            got,
+            [
+                (
+                    code("undefined-parent"),
+                    DiagnosticSeverity::ERROR,
+                    "ledger".to_string()
+                ),
+                (code("undefined"), DiagnosticSeverity::WARNING, "ledger".to_string()),
+                (
+                    code("undefined-parent"),
+                    DiagnosticSeverity::ERROR,
+                    "ledger".to_string()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn root_level_files_only_report_what_they_can_know() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "- **FR-001**: a\n"),
+            ("/r/specs/002-b/spec.md", "- **FR-001**: b\n- **FR-002**: c\n"),
+            ("/r/specs/README.md", "FR-777 FR-002 FR-001 001:FR-777\n"),
+        ]);
+        let readme = Path::new("/r/specs/README.md");
+        let codes: Vec<_> = ws
+            .diagnostics(readme)
+            .into_iter()
+            .map(|d| (d.range.start.character, d.message))
+            .collect();
+        // FR-777 is nowhere: unknowable, so silent. FR-002 resolves. FR-001 is
+        // in two features. 001:FR-777 names its feature, so it is undefined.
+        assert_eq!(codes.len(), 2, "{codes:?}");
+        assert_eq!(codes[0].0, 14);
+        assert!(codes[1].1.contains("FR-777 is not defined in 001-a"));
+        assert_eq!(ws.definition(readme, at(0, 8)).len(), 1);
+    }
+
+    #[test]
+    fn references_stay_within_the_target_feature() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "- **FR-001**: a\n"),
+            ("/r/specs/001-a/plan.md", "FR-001 002:FR-001 099:FR-001\n"),
+            ("/r/specs/002-b/spec.md", "- **FR-001**: b\nFR-001\n"),
+        ]);
+        let refs = ws.references(Path::new("/r/specs/001-a/spec.md"), at(0, 5), false);
+        let got: Vec<_> = refs
+            .iter()
+            .map(|(p, r)| (p.to_str().unwrap(), r.start.character))
+            .collect();
+        assert_eq!(got, [("/r/specs/001-a/plan.md", 0)]);
+    }
+
+    #[test]
+    fn references_of_an_undefined_id_list_its_other_uses() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "- **FR-001**: a\n"),
+            ("/r/specs/001-a/plan.md", "FR-009\n"),
+            ("/r/specs/001-a/tasks.md", "- [ ] T001 FR-009\n"),
+        ]);
+        let refs = ws.references(Path::new("/r/specs/001-a/plan.md"), at(0, 1), true);
+        assert_eq!(refs.len(), 2);
+    }
+
+    #[test]
+    fn namespace_definition_prefers_spec_md() {
+        let ws = ws(&[
+            ("/r/specs/001-a/checklists/a.md", "- [ ] CHK001 x\n"),
+            ("/r/specs/001-a/spec.md", "- **FR-001**: a\n"),
+            ("/r/specs/002-b/plan.md", "001:FR-001\n"),
+        ]);
+        let d = ws.definition(Path::new("/r/specs/002-b/plan.md"), at(0, 1));
+        assert_eq!(d, [(PathBuf::from("/r/specs/001-a/spec.md"), Range::default())]);
+    }
+
+    #[test]
+    fn hover_on_a_duplicate_definition_shows_that_definition() {
+        let ws = ws(&[("/r/specs/001-a/spec.md", "- **FR-001**: first\n- **FR-001**: second\n")]);
+        let (text, _) = ws.hover(Path::new("/r/specs/001-a/spec.md"), at(1, 5)).unwrap();
+        assert!(text.contains("second") && !text.contains("first"), "{text}");
+    }
+
+    #[test]
+    fn hover_on_namespaces_and_definitions() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "# Feature Specification: Albums\n- **FR-001**: Group photos\n",
+            ),
+            ("/r/specs/001-a/plan.md", "099:FR-001 001:FR-001\n"),
+        ]);
+        let plan = Path::new("/r/specs/001-a/plan.md");
+        assert_eq!(
+            ws.hover(plan, at(0, 1)).unwrap().0,
+            "No feature `099` in this specs root"
+        );
+        assert_eq!(ws.hover(plan, at(0, 12)).unwrap().0, "**Feature** `001-a` (Albums)");
+        let (text, range) = ws.hover(Path::new("/r/specs/001-a/spec.md"), at(1, 5)).unwrap();
+        assert!(
+            text.contains("Group photos") && text.contains("001-a (Albums)"),
+            "{text}"
+        );
+        assert_eq!((range.start.character, range.end.character), (4, 10));
     }
 }
