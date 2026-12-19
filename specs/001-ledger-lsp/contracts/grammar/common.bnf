@@ -8,8 +8,14 @@ eol             ::= "\n" | "\r\n" | EOF
 /* Fenced code. Only mermaid fences are skipped; references inside other    */
 /* fences still count, since tasks and plans often quote ids in code.         */
 fence           ::= fence-open fence-body* fence-close?
-fence-open      ::= indent fence-marker info-string eol
-fence-marker    ::= "```" "`"* | "~~~" "~"*
+fence-open      ::= indent backtick-marker backtick-info eol
+                  | indent tilde-marker info-string eol
+fence-marker    ::= backtick-marker | tilde-marker
+backtick-marker ::= "```" "`"*
+tilde-marker    ::= "~~~" "~"*
+/* As in CommonMark 0.31.2 (4.5), a backtick fence's info string holds no    */
+/* backtick: a line like ```bash``` is inline code, not a fence opener.       */
+backtick-info   ::= ws* [^`\n]*
 info-string     ::= ws* [^\n]*
 fence-body      ::= [^\n]* eol
 fence-close     ::= indent fence-marker ws* eol   /* same char, length >= open */

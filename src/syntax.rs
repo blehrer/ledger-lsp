@@ -153,6 +153,8 @@ static REF: LazyLock<Regex> = LazyLock::new(|| {
 // grammar: fence
 // grammar: fence-open
 // grammar: fence-marker
+// grammar: backtick-marker
+// grammar: tilde-marker
 // grammar: info-string
 // grammar: indent
 static FENCE_OPEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ {0,3}(`{3,}|~{3,})[ \t]*([^ \t`]*)").unwrap());
@@ -302,7 +304,11 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
             continue;
         }
 
-        if let Some(c) = FENCE_OPEN.captures(line) {
+        // grammar: backtick-info
+        if let Some(c) = FENCE_OPEN
+            .captures(line)
+            .filter(|c| !(c[1].starts_with('`') && line[c.get(1).unwrap().end()..].contains('`')))
+        {
             let marker = &c[1];
             fence = Some(Fence {
                 ch: marker.as_bytes()[0],
@@ -568,6 +574,16 @@ mod tests {
         assert!(p.is_skipped(1) && p.is_skipped(7) && !p.is_skipped(4));
         // The line after a closing mermaid fence is not skipped.
         assert!(!p.is_skipped(9));
+    }
+
+    #[test]
+    fn inline_triple_backticks_do_not_open_a_fence() {
+        // CommonMark: a backtick fence's info string cannot hold a backtick.
+        let src = "Run ```bash``` first.\n```bash``` example\n  ```sh``` too\n- **FR-001**: Defined after it.\n";
+        assert_eq!(keys(&parse(src, FileRole::Spec)), ["FR-001"]);
+        // A tilde fence's info string may hold backticks; it still opens.
+        let src = "~~~ `mermaid`\n- **FR-001**: Inside a fence.\n~~~\n";
+        assert!(keys(&parse(src, FileRole::Spec)).is_empty());
     }
 
     #[test]
