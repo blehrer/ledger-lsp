@@ -1,0 +1,41 @@
+{
+  "name": "ledger-lsp",
+  "displayName": "Ledger: SpecKit references",
+  "description": "Definitions, references, hover and diagnostics for SpecKit entity references (FR-001, US1, 002:SC-003).",
+  "version": "0.1.0",
+  "publisher": "blehrer",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/blehrer/ledger-lsp" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages", "Linters"],
+  "activationEvents": ["onLanguage:markdown", "workspaceContains:**/specs/*/spec.md"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Ledger",
+      "properties": {
+        "ledger.serverPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the ledger-lsp binary. Empty uses the bundled binary, then ledger-lsp on PATH."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -w -p .",
+    "test": "npm run compile && node ./out/test/run.js",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.2.0",
+    "typescript": "^5.6.0"
+  }
+}
