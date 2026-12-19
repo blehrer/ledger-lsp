@@ -1,0 +1,16 @@
+/target
+/.corpus/
+/bench-results/
+node_modules/
+/editors/vscode/out/
+*.vsix
+.vscode-test/
+# Credentials never belong in the repo (constitution: Secrets and CI Permissions)
+.env
+.env.*
+.secrets
+.vars
+.input
+*.pem
+*.key
+*.p12

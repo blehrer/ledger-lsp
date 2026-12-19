@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="GitHub workflows: actionlint (syntax, expressions, runners) and zizmor (security)"
+set -euo pipefail
+actionlint
+zizmor --offline --format plain .github/workflows

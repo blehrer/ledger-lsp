@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Clone the pinned SpecKit corpus into .corpus/"
+set -euo pipefail
+scripts/corpus.sh

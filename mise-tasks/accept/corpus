@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Accept corpus snapshot changes (review the diff first)"
+#MISE depends=["fetch:corpus"]
+set -euo pipefail
+UPDATE_SNAPSHOTS=1 cargo test --release --locked --test corpus snapshots

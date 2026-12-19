@@ -1,1 +1,66 @@
 # ledger-lsp
+
+A language server for [Spec Kit](https://github.com/github/spec-kit) entity
+references: definitions, references, hover and diagnostics for `FR-001`,
+`SC-002`, `US1`, `T012`, `CHK003` and key entities, within a feature or
+namespaced under another one (`002:FR-003`, `002-sharing:FR-003`).
+
+![ledger-lsp in Neovim](docs/media/nvim-demo.gif)
+
+**Docs:** [`docs/`](docs/README.md). Benchmarks for each release are in its
+release notes; [Benchmark Method](docs/Benchmark-Method.md) explains them.
+
+## Diagnostics
+
+| Code | Example |
+| --- | --- |
+| `undefined` | `FR-999` where the feature defines no FR-999 |
+| `undefined-parent` | `099:FR-001` with no feature 099; `- [ ] T010 [US4]` with no User Story 4 |
+| `ambiguous` | `001:FR-001` when `001-a/` and `001-b/` both exist; an id defined twice |
+
+References inside ```` ```mermaid ```` fences are ignored.
+
+## Install
+
+Download a binary, or a `.vsix` with the binary bundled, from
+[Releases](https://github.com/blehrer/ledger-lsp/releases), or build it:
+
+```sh
+cargo install --git https://github.com/blehrer/ledger-lsp
+```
+
+**Neovim 0.11+** (tested on the newest 0.11, 0.12 and 0.13; see
+[`versions.txt`](editors/nvim/test/versions.txt)): uses the built-in
+`vim.lsp`, no plugin manager needed. Add `editors/nvim` to `runtimepath`, or
+copy [`lsp/ledger_lsp.lua`](editors/nvim/lsp/ledger_lsp.lua) into
+`~/.config/nvim/lsp/` and call `vim.lsp.enable('ledger_lsp')`. See
+[Editor Setup](docs/Editor-Setup.md) for both, and for plugin managers.
+
+**VS Code:** install the `.vsix` for your platform. `ledger.serverPath`
+overrides the bundled binary.
+
+**CI:** `ledger-lsp check [DIR]` prints every diagnostic and exits 1 on errors; add `--strict` to fail on warnings too.
+
+## Develop
+
+Tools are in [`mise.toml`](mise.toml), tasks in [`mise-tasks/`](mise-tasks) (`test/nvim` is `test:nvim`); `mise tasks` lists them.
+
+```sh
+mise install              # includes the Spec Kit CLI (specify), pinned
+mise run check            # fmt, clippy, task names, workflows, secrets, unit + stdio e2e, own specs
+mise run test:corpus      # eval on pinned real Spec Kit repositories
+mise run test:nvim        # headless Neovim e2e
+mise run test:vscode      # VS Code e2e
+mise run bench            # p50/p95 per LSP operation
+```
+
+The project is specified with Spec Kit in
+[`specs/001-ledger-lsp`](specs/001-ledger-lsp/spec.md); the BNF grammars are
+its [contracts](specs/001-ledger-lsp/contracts/grammar/README.md). Agents work
+through [pstack](https://github.com/cursor/plugins/tree/main/pstack); see
+[CLAUDE.md](CLAUDE.md).
+
+Claude Code cloud sessions set up with [`scripts/cloud-setup.sh`](scripts/cloud-setup.sh)
+(the environment's setup script only runs it).
+
+Releases follow SemVer from Conventional Commits (release-please).

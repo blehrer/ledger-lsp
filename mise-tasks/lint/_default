@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+#MISE description="Every lint:* task"
+#MISE depends=["lint:*"]

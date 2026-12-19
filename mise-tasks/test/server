@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Unit tests, grammar coverage, stdio e2e"
+set -euo pipefail
+cargo test --locked

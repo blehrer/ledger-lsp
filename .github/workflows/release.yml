@@ -1,0 +1,146 @@
+# SemVer releases from Conventional Commits. release-please keeps a release PR
+# open on main; merging it tags vX.Y.Z, and this workflow then attaches
+# binaries, .vsix packages and that version's benchmarks (assets and notes).
+#
+# Permissions (constitution, Secrets and CI Permissions): read-only by default.
+# Only release-please and publish can write, and neither runs third-party
+# build code: build and bench (cargo build scripts, npm packages) hand their
+# results to publish as artifacts.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One release at a time; a second push to main waits instead of racing it.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Install only install_args; `mise run` would otherwise install all of mise.toml.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
+jobs:
+  release-please:
+    name: release-please
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # tags and releases
+      pull-requests: write  # the release PR
+    outputs:
+      created: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    name: build (${{ matrix.target }})
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, vsce: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, vsce: linux-arm64 }
+          - { os: macos-15-intel, target: x86_64-apple-darwin, vsce: darwin-x64 }
+          - { os: macos-latest, target: aarch64-apple-darwin, vsce: darwin-arm64 }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, vsce: win32-x64, exe: .exe }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+      TARGET: ${{ matrix.target }}
+      EXE: ${{ matrix.exe }}
+      VSCE_TARGET: ${{ matrix.vsce }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - run: cargo build --release --locked --target "$TARGET"
+      - name: Archive
+        shell: bash
+        run: |
+          name="ledger-lsp-$TAG-$TARGET"
+          mkdir -p dist "$name"
+          cp "target/$TARGET/release/ledger-lsp$EXE" README.md "$name/"
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "dist/$name.zip" "$name" >/dev/null; else tar czf "dist/$name.tar.gz" "$name"; fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Package .vsix with the server bundled
+        shell: bash
+        working-directory: editors/vscode
+        run: |
+          mkdir -p server
+          cp "../../target/$TARGET/release/ledger-lsp$EXE" server/
+          npm ci --no-audit --no-fund
+          npm run compile
+          npx vsce package --target "$VSCE_TARGET" -o ../../dist/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/
+          retention-days: 7
+
+  bench:
+    name: benchmarks
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install_args: rust
+      - run: mise run bench
+      - name: Report
+        run: |
+          mkdir -p dist
+          cp bench-results/bench.json "dist/bench-$TAG.json"
+          scripts/bench-report.sh "$TAG" >"dist/bench-$TAG.md"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-bench
+          path: dist/
+          retention-days: 7
+
+  # The only job that writes to the release. It runs no repository code:
+  # it downloads what build and bench made and uploads it with gh.
+  publish:
+    name: publish to the release
+    needs: [release-please, build, bench]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # upload release assets, edit release notes
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Upload assets
+        run: gh release upload "$TAG" dist/* --clobber
+      - name: Append benchmarks to the release notes
+        run: |
+          body=$(gh release view "$TAG" --json body -q .body)
+          gh release edit "$TAG" --notes "$(printf '%s\n\n---\n%s\n' "$body" "$(cat "dist/bench-$TAG.md")")"

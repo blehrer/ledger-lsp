@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+#MISE description="Run the CI workflow's Linux jobs locally with act (needs Docker); a dry run unless --job is given"
+#USAGE flag "--job <job>" help="Run this job for real (e.g. check, corpus, nvim, vscode) instead of planning every job"
+#USAGE flag "--event <event>" default="workflow_dispatch" help="Event to simulate; workflow_dispatch runs every job, as on main"
+# Credentials never reach act: GITHUB_TOKEN, GH_TOKEN and GITHUB_PAT are
+# removed from its environment, its default .env, .secrets, .vars and .input
+# files are replaced with /dev/null (CLI flags win over any actrc), and the task
+# refuses to run if a user actrc adds secrets with -s. Jobs run on the local working
+# tree (act copies it in place of actions/checkout). act cannot enforce
+# `permissions:`, run macOS or Windows jobs, or use GitHub's caches and
+# artifacts; those still need a push.
+set -euo pipefail
+docker info >/dev/null 2>&1 || { echo "test:ci needs a running Docker daemon" >&2; exit 1; }
+for rc in "$HOME/.actrc" "${XDG_CONFIG_HOME:-$HOME/.config}/act/actrc"; do
+  if [ -f "$rc" ] && grep -qE '^[[:space:]]*(-s|--secret)([[:space:]=]|$)' "$rc"; then
+    echo "test:ci: $rc passes secrets (-s/--secret) to act; remove them first" >&2
+    exit 1
+  fi
+done
+args=("${usage_event:-workflow_dispatch}" -W .github/workflows/ci.yml)
+if [ -n "${usage_job:-}" ]; then
+  args+=(-j "$usage_job")
+else
+  args+=(-n)
+fi
+args+=(--env-file /dev/null --secret-file /dev/null --var-file /dev/null --input-file /dev/null)
+exec env -u GITHUB_TOKEN -u GH_TOKEN -u GITHUB_PAT act "${args[@]}"

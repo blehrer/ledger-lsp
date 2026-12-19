@@ -1,0 +1,31 @@
+/* specs/<feature>/spec.md  (templates/spec-template.md)                     */
+
+spec-document     ::= title-line? (story-heading | requirement-item
+                     | criterion-item | entities-section | line)*
+
+title-line        ::= "# Feature Specification:" ws* feature-name eol
+feature-name      ::= [^\n]*
+
+/* "### User Story 1 - Browse albums (Priority: P1)" defines US1.            */
+story-heading     ::= indent ("##" | "###" | "####") ws+ "User Story" ws+
+                      story-tag ws* story-title? eol
+story-title       ::= ("-" | "–" | "—" | ":") ws* [^\n]*
+
+/* "- **FR-001**: System MUST ..." defines FR-001, as do a heading           */
+/* "### FR-001: Title" and a bold paragraph "**FR-001: Title**".             */
+requirement-item  ::= id-lead requirement-id bold-close? ws* ":"? definition-text eol
+criterion-item    ::= id-lead criterion-id bold-close? ws* ":"? definition-text eol
+id-lead           ::= ws* bullet ws+ checkbox? bold-open?
+                    | indent heading-marker ws+ bold-open?
+                    | ws* bold-open
+definition-text   ::= [^\n]*
+bold-open         ::= "**"
+bold-close        ::= "**"
+
+/* Under "### Key Entities", "- **Album**: ..." defines the entity Album.    */
+/* The section ends at the next heading of the same or a higher level.        */
+entities-section  ::= entities-heading (entity-item | line)*
+entities-heading  ::= indent heading-marker ws+ "Key Entities" [^\n]* eol
+entity-item       ::= ws* bullet ws+ bold-open entity-label bold-close
+                      ws* ":"? definition-text eol
+entity-label      ::= [^*\n]+       /* may be several words: "Storage Box" */

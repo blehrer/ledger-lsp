@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Task names follow verb[:target] from the lists below; every task file is executable"
+# The vocabulary (constitution, Task Conventions). Add a word here, and say
+# why in the commit, before a task uses it.
+set -euo pipefail
+verbs=" build fmt lint test eval bench fetch accept package check "
+targets=" server specs corpus nvim vscode mutants tasks ci secrets "
+bad=0
+while IFS= read -r f; do
+  rel=${f#mise-tasks/}
+  verb=${rel%%/*}
+  [[ $rel == */* ]] && target=${rel#*/} || target=
+  [[ -x $f ]] || { echo "$f: not executable (mise ignores it)"; bad=1; }
+  [[ $verbs == *" $verb "* ]] || { echo "$f: verb '$verb' is not in the list"; bad=1; }
+  if [[ -n $target && $target != _default ]]; then
+    [[ $target != */* ]] || { echo "$f: more than two segments"; bad=1; }
+    [[ $targets == *" $target "* ]] || { echo "$f: target '$target' is not in the list"; bad=1; }
+  fi
+done < <(find mise-tasks -type f | sort)
+exit $bad

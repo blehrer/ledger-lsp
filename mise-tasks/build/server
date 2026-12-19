@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Release build of the server (target/release/ledger-lsp)"
+#MISE sources=["Cargo.toml", "Cargo.lock", "src/**/*.rs"]
+#MISE outputs=["target/release/ledger-lsp"]
+set -euo pipefail
+cargo build --release --locked

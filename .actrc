@@ -1,0 +1,3 @@
+# act (mise run test:ci): the runner image for ubuntu-latest jobs.
+-P ubuntu-latest=ghcr.io/catthehacker/ubuntu:act-latest
+--container-architecture linux/amd64

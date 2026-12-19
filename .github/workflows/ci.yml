@@ -1,0 +1,194 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Each job installs only the tools it names in install_args; without this,
+  # `mise run` would install the rest of mise.toml before running a task.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
+jobs:
+  # On pull requests, a job runs only when its inputs changed. Pushes to main
+  # and manual runs run everything. A change to this file runs everything too.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read  # paths-filter lists the PR's files through the API
+    outputs:
+      os: ${{ github.event_name != 'pull_request' || steps.f.outputs.os == 'true' }}
+      corpus: ${{ github.event_name != 'pull_request' || steps.f.outputs.corpus == 'true' }}
+      nvim: ${{ github.event_name != 'pull_request' || steps.f.outputs.nvim == 'true' }}
+      nvim-demo: ${{ github.event_name != 'pull_request' || steps.f.outputs.nvim-demo == 'true' }}
+      vscode: ${{ github.event_name != 'pull_request' || steps.f.outputs.vscode == 'true' }}
+    steps:
+      - id: f
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        with:
+          filters: |
+            server: &server
+              - 'src/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.github/workflows/ci.yml'
+            os:
+              - *server
+              - 'tests/**'
+            corpus:
+              - *server
+              - 'tests/corpus.rs'
+              - 'tests/corpus/**'
+              - 'scripts/corpus.sh'
+              - 'mise.toml'
+              - 'mise-tasks/test/corpus'
+              - 'mise-tasks/fetch/corpus'
+            nvim:
+              - *server
+              - 'tests/fixtures/**'
+              - 'editors/nvim/**'
+              - '.dockerignore'
+              - 'mise.toml'
+              - 'mise-tasks/test/nvim'
+              - 'mise-tasks/build/server'
+            nvim-demo:
+              - 'editors/nvim/**'
+            vscode:
+              - *server
+              - 'tests/fixtures/**'
+              - 'editors/vscode/**'
+              - 'mise.toml'
+              - 'mise-tasks/test/vscode'
+              - 'mise-tasks/build/**'
+
+  check:
+    name: check (lints, secrets, workflows, tests, own specs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # lint:secrets scans every commit
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install_args: rust aqua:rhysd/actionlint aqua:zizmorcore/zizmor aqua:gitleaks/gitleaks
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: mise run check
+
+  test-os:
+    name: test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.os == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked
+
+  corpus:
+    name: corpus eval
+    needs: changes
+    if: needs.changes.outputs.corpus == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install_args: rust
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .corpus
+          key: corpus-${{ hashFiles('tests/corpus/repos.txt') }}
+      - run: mise run test:corpus
+
+  # One job for every version in editors/nvim/test/versions.txt: the server
+  # is built and the VHS base image pulled once. The newest version records
+  # the demo GIF, on main and on pull requests that change editors/nvim.
+  nvim:
+    name: neovim e2e (container + VHS, every version)
+    needs: changes
+    if: needs.changes.outputs.nvim == 'true'
+    runs-on: ubuntu-latest
+    env:
+      LEDGER_RECORD: ${{ needs.changes.outputs.nvim-demo == 'true' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install_args: rust
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: mise run test:nvim --container --all-versions
+      - if: env.LEDGER_RECORD == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nvim-demo
+          path: docs/media/nvim-demo.gif
+          retention-days: 14
+
+  vscode:
+    name: vscode e2e
+    needs: changes
+    if: needs.changes.outputs.vscode == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install_args: rust node
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: sudo apt-get update && sudo apt-get install -y xvfb
+      - run: mise run test:vscode
+
+  bench:
+    name: benchmarks
+    needs: [check, corpus]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install_args: rust
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .corpus
+          key: corpus-${{ hashFiles('tests/corpus/repos.txt') }}
+      - run: mise run bench
+      - run: scripts/bench-report.sh "main-${GITHUB_SHA::7}" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bench-results
+          path: bench-results/
+          retention-days: 14

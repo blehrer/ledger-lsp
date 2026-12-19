@@ -1,0 +1,25 @@
+# Tools and env. CI runs the same tasks. `mise tasks` lists them.
+
+[tools]
+rust = { version = "1.97", components = "rustfmt,clippy" }
+node = "22"
+# aqua downloads the release directly; the vfox plugin calls the GitHub API.
+# The e2e also covers older lines: editors/nvim/test/versions.txt
+"aqua:neovim/neovim" = "0.13.0"
+"cargo:cargo-mutants" = "27.1.0"
+uv = "0.11.32"
+# Spec Kit CLI, from PyPI (an official channel). Needed for init, upgrades and
+# extensions, not by the /speckit-* skills. Upgrade: bump this, then
+# `specify integration upgrade claude`; `specify self upgrade` can't see mise.
+"pipx:specify-cli" = "1.5.1"
+# Workflow and secret checks (lint:ci, lint:secrets) and local CI runs (test:ci)
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:zizmorcore/zizmor" = "1.33.1"
+"aqua:gitleaks/gitleaks" = "8.30.1"
+"aqua:nektos/act" = "0.2.99"
+
+[env]
+LEDGER_LSP = "{{config_root}}/target/release/ledger-lsp"
+
+# Tasks are files in mise-tasks/; the path is the name (test/nvim → test:nvim).
+# Naming rules: .specify/memory/constitution.md, Task Conventions.

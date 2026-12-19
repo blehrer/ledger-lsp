@@ -1,0 +1,32 @@
+# Reference Syntax
+
+The BNF in [`contracts/grammar`](../specs/001-ledger-lsp/contracts/grammar/README.md)
+is authoritative; this page is the short version.
+
+## Definitions
+
+| Entity | Defined in | Forms |
+| --- | --- | --- |
+| `FR-001`, `NFR-001`, `SC-001` | `spec.md` or `*.spec.md` | `- **FR-001**: ...`, `### FR-001: Title`, `**FR-001: Title**`, dotted `FR-01.1` |
+| `US1` | `spec.md` | `### User Story 1 - Title (Priority: P1)` |
+| Key entity | `spec.md` | `- **Album**: ...` under `### Key Entities` |
+| Entity | `data-model.md` | `## Entity: Album`, ``### `Album` ``, `### PhotoAlbum`, or a heading repeating a key entity |
+| `T001` | `tasks.md` | `- [ ] T001 [P] [US1] ...`, any checkbox state (`[~]`), bold ids |
+| `CHK001` | `checklists/*.md` | `- [ ] CHK001 ...` |
+
+Each feature is one directory under `specs/`. Numbered (`001-photo-albums`)
+and unnumbered (`OGC-68-storage`) directories both work.
+
+## References
+
+| Form | Resolves in |
+| --- | --- |
+| `FR-001`, `US1`, `US-1`, `User Story 1`, `T012`, `CHK003` | the feature containing the document |
+| `Album` (whole word, exact case) | the feature's entities |
+| `002:FR-001` | the feature numbered 002 in the same `specs/` root |
+| `002-sharing:FR-001` | the feature directory named exactly that |
+| `002:Album` | entity `Album` of feature 002 |
+
+Ids compare by value: `FR-1`, `FR-01` and `FR-001` are one id.
+Not references: anything inside a ```` ```mermaid ```` fence, the prefix of a
+larger id (`US-021-001`), and colon keys (`cdm:position:22214:IBM`).

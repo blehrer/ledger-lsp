@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="rustfmt and clippy, warnings as errors"
+set -euo pipefail
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
