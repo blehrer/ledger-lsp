@@ -38,8 +38,9 @@ references and hover (FR-004, FR-005, FR-006) and publishes diagnostics
 | I. Grammar is the contract | Grammars in `contracts/grammar`; `grammar_rules` test links them to `src/syntax.rs` |
 | II. Prove it on real specs | `mise run test:corpus` over five pinned repositories (NFR-002) |
 | III. Test behavior | `tests/lsp.rs` drives the binary over stdio; editor e2e tests (SC-003) |
-| IV. Measured latency | `benches/lsp.rs`, results in `BENCHMARKS.md` (NFR-001) |
+| IV. Measured latency | `benches/lsp.rs`; results in the `main` job summary and each release (NFR-001, FR-015) |
 | V. Simplicity | One crate, no config file, full text sync, linear reference scans until a benchmark says otherwise |
+| Task Conventions | Tasks in `mise-tasks/<verb>/<target>`; `lint:tasks` checks the names (FR-014) |
 
 ## Project Structure
 

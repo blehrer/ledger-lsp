@@ -10,4 +10,4 @@ neovim = "0.13.0"  # e2e also covers older lines: editors/nvim/test/versions.txt
 LEDGER_LSP = "{{config_root}}/target/release/ledger-lsp"
 
 # Tasks are files in mise-tasks/; the path is the name (test/nvim → test:nvim).
-# Naming rules are in CLAUDE.md.
+# Naming rules: .specify/memory/constitution.md, Task Conventions.

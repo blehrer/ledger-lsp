@@ -52,7 +52,7 @@ description: "Tasks for Ledger LSP"
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [x] T019 Corpus test `tests/corpus.rs` over the pinned repositories (SC-001)
-- [x] T020 Benchmarks `benches/lsp.rs` and `BENCHMARKS.md` (NFR-001, SC-002)
+- [x] T020 Benchmarks `benches/lsp.rs` and `scripts/bench-report.sh` (NFR-001, SC-002)
 - [x] T021 CI workflow running the `mise` tasks (SC-003)
 - [x] T022 release-please workflow and binary matrix (FR-013, SC-004)
 - [x] T023 README with install instructions for both editors

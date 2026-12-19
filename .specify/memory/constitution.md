@@ -23,8 +23,9 @@ Internal helpers are tested only where the LSP surface cannot reach them.
 ### IV. Measured Latency
 Each LSP operation (definition, references, hover, diagnostics) has a p50 and
 p95 measured end to end over stdio on the corpus. Numbers come from
-`mise run bench`, are recorded in `BENCHMARKS.md` with the machine and corpus
-revision, and are explained before they are reported.
+`mise run bench`, are published with the machine and corpus revision (the
+`main` build's job summary, each release's notes and assets), and are
+explained before they are reported.
 
 ### V. Simplicity
 Smallest change that meets the spec. No speculative configuration, no
@@ -34,10 +35,31 @@ parsed until a spec asks for them.
 ## Delivery Constraints
 
 - Rust stable, `tower-lsp`, single static binary `ledger-lsp`.
-- Tasks and tool versions live in `mise.toml`; CI runs the same `mise` tasks a
-  developer runs.
+- Tool versions live in `mise.toml` and tasks in `mise-tasks/`; CI runs the
+  same `mise` tasks a developer runs, named as in Task Conventions.
 - Versions follow SemVer and are cut by release-please from Conventional
   Commits. A breaking change to the reference syntax is a major bump.
+
+## Task Conventions
+
+Every task has a name that says what it does and to what, so `mise tasks` reads
+as a map of the project and wildcards select whole classes of work.
+
+- A task is a file `mise-tasks/<verb>/<target>`, named `verb:target`: verb
+  first, at most two segments.
+- The allowed verbs and targets are listed in `mise-tasks/lint/tasks`, which
+  `check` runs. A new word is added there, with the reason in the commit,
+  before a task uses it.
+- A bare verb is either that verb's only task (`fmt`, `bench`) or a
+  `_default` file that depends on every `verb:*` (`lint`, `test`).
+- Variants are flags or environment variables, never extra name segments
+  (`test:nvim --container`, `NVIM_VERSION`).
+- `eval:*` tasks are slow and judged by a person; they are never part of
+  `test` or `check`.
+- `check` is the fast gate: `lint` and `test:server`. Editor and corpus tests
+  run in CI.
+- A task declares what it needs in `#MISE depends`, so each task runs on its
+  own.
 
 ## Development Workflow
 
@@ -45,8 +67,8 @@ parsed until a spec asks for them.
   `/speckit-tasks` → `/speckit-implement`. Specs live in `specs/`.
 - Agents work through pstack (`poteto-mode`); its verification and
   review gates apply on top of this constitution.
-- `mise run check` (fmt, clippy, tests, grammar coverage) passes before every
-  commit.
+- `mise run check` (rustfmt, clippy, task names, own specs, server tests and
+  grammar coverage) passes before every commit.
 
 ## Governance
 
@@ -54,4 +76,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
+**Version**: 1.1.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Task names follow verb[:target] from the lists below; every task file is executable"
-# The vocabulary. Add a word here (and say why in the commit) before using it.
+# The vocabulary (constitution, Task Conventions). Add a word here, and say
+# why in the commit, before a task uses it.
 set -euo pipefail
 verbs=" build fmt lint test eval bench fetch accept package check "
 targets=" server specs corpus nvim vscode mutants tasks "
