@@ -37,6 +37,10 @@ parsed until a spec asks for them.
 - Rust stable, `tower-lsp`, single static binary `ledger-lsp`.
 - Tool versions live in `mise.toml` and tasks in `mise-tasks/`; CI runs the
   same `mise` tasks a developer runs, named as in Task Conventions.
+- The Spec Kit CLI (`specify`) is one of those tools, pinned to a release. To
+  upgrade Spec Kit, bump it in `mise.toml`, run
+  `specify integration upgrade claude`, and review the regenerated files in
+  the same commit.
 - Versions follow SemVer and are cut by release-please from Conventional
   Commits. A breaking change to the reference syntax is a major bump.
 
@@ -76,4 +80,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
+**Version**: 1.2.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
