@@ -1,6 +1,6 @@
 # SemVer releases from Conventional Commits. release-please keeps a release PR
 # open on main; merging it tags vX.Y.Z, and this workflow then attaches
-# binaries and .vsix packages and publishes that version's benchmarks to the wiki.
+# binaries, .vsix packages and that version's benchmarks (assets and notes).
 name: release
 
 on:
@@ -76,30 +76,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
       - run: mise run bench
-      - uses: actions/upload-artifact@v4
-        with:
-          name: bench-results
-          path: bench-results/
-
-  wiki:
-    needs: [release-please, bench]
-    uses: ./.github/workflows/wiki.yml
-    with:
-      label: ${{ needs.release-please.outputs.tag }}
-    permissions:
-      contents: write
-
-  link-wiki:
-    needs: [release-please, wiki]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Link the release notes to this version's wiki pages
+      - name: Attach benchmarks to the release and its notes
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag }}
         run: |
-          wiki="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/wiki"
-          anchor=$(echo "$TAG" | tr -cd '[:alnum:]-' | tr '[:upper:]' '[:lower:]')
-          body=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body)
-          extra=$(printf '\n\n---\n**Benchmarks**: [%s](%s/Benchmarks-History#%s) · **Demo**: [Neovim](%s) · **Corpus eval**: [method](%s/Corpus-Eval)' "$TAG" "$wiki" "$anchor" "$wiki" "$wiki")
-          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "${body}${extra}"
+          cp bench-results/bench.json "bench-$TAG.json"
+          scripts/bench-report.sh "$TAG" >"bench-$TAG.md"
+          gh release upload "$TAG" "bench-$TAG.json" "bench-$TAG.md" --clobber
+          body=$(gh release view "$TAG" --json body -q .body)
+          gh release edit "$TAG" --notes "$(printf '%s\n\n---\n%s\n' "$body" "$(cat "bench-$TAG.md")")"

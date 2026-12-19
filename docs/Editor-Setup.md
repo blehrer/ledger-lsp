@@ -1,7 +1,7 @@
 # Editor Setup
 
 Download `ledger-lsp` for your platform from the
-[latest release](../releases/latest), or `cargo install --git https://github.com/blehrer/ledger-lsp`.
+[latest release](https://github.com/blehrer/ledger-lsp/releases/latest), or `cargo install --git https://github.com/blehrer/ledger-lsp`.
 
 ## Neovim (0.11+)
 
@@ -22,7 +22,7 @@ Default keys work: `K` hovers, `Ctrl-]` jumps to a definition, `grr` lists
 references, `]d` moves between diagnostics.
 
 **Test:** `mise run test:nvim` (headless), or `mise run test:nvim:container`,
-which runs the same test inside the VHS image and records the GIF on [[Home]].
+which runs the same test inside the VHS image and records the GIF in [the docs index](README.md).
 
 ## VS Code
 

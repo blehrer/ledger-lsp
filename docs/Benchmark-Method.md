@@ -2,7 +2,7 @@
 
 `mise run bench` (`benches/lsp.rs`) measures each LSP operation end to end:
 a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
-[[Corpus Eval|Corpus-Eval]].
+[Corpus Eval](Corpus-Eval.md).
 
 - **definition, hover, references**: request → response, on 200 reference
   positions sampled with a fixed seed from references that resolve.
@@ -42,3 +42,12 @@ All are far under the targets in SC-002 (p95 under 10 ms for queries, under
 50 ms for a diagnostics refresh). An index of references by target, or
 diagnostics limited to files that cite the edited feature, are the next
 steps if a larger workspace needs them.
+
+## Where the numbers are published
+
+- **Each `main` build:** the `benchmarks` job appends a section to its job
+  summary and uploads `bench-results/` as an artifact.
+- **Each release:** `bench-vX.Y.Z.md` and `bench-vX.Y.Z.json` are attached to
+  the GitHub release, and the same section is appended to its notes.
+
+`scripts/bench-report.sh LABEL` prints that section from `bench-results/`.

@@ -1,6 +1,6 @@
 # Reference Syntax
 
-The BNF in [`contracts/grammar`](../blob/main/specs/001-ledger-lsp/contracts/grammar/README.md)
+The BNF in [`contracts/grammar`](../specs/001-ledger-lsp/contracts/grammar/README.md)
 is authoritative; this page is the short version.
 
 ## Definitions

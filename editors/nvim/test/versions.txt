@@ -1,0 +1,7 @@
+# Neovim releases the e2e runs against: the floor (0.11 added vim.lsp.config
+# and lsp/ configs, which the plugin needs) and the newest patch of each minor
+# line since. The last line is the newest; it records the demo GIF.
+# The checksum is the sha256 of nvim-linux-x86_64.tar.gz from the GitHub release.
+v0.11.7 38a7c6317f94503841096c00e8fde05ef04b9472fc9d7d62b6e033cecd6f7991
+v0.12.7 bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
+v0.13.0 c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0

@@ -47,5 +47,5 @@ and the committed snapshot is the control arm. A change to recognition
 shows up as a snapshot diff that names each line gained or lost. A line
 is only accepted (`mise run corpus:accept`) once someone has read it in the
 source repository and decided whether it is a fix or a regression. See
-[[Corpus Eval|Corpus-Eval]] for how the first run's false positives turned
+[Corpus Eval](Corpus-Eval.md) for how the first run's false positives turned
 into grammar rules.

@@ -52,15 +52,37 @@ jobs:
           key: corpus-${{ hashFiles('tests/corpus/repos.txt') }}
       - run: mise run test:corpus
 
-  nvim:
-    name: neovim e2e (container + VHS)
+  nvim-versions:
+    name: neovim versions
     runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+      newest: ${{ steps.list.outputs.newest }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          versions=$(grep -v '^#' editors/nvim/test/versions.txt | cut -d' ' -f1)
+          echo "list=$(echo "$versions" | jq -Rnc '[inputs]')" >>"$GITHUB_OUTPUT"
+          echo "newest=$(echo "$versions" | tail -n1)" >>"$GITHUB_OUTPUT"
+
+  nvim:
+    name: neovim ${{ matrix.nvim }} e2e (container + VHS)
+    needs: nvim-versions
+    strategy:
+      fail-fast: false
+      matrix:
+        nvim: ${{ fromJSON(needs.nvim-versions.outputs.list) }}
+    runs-on: ubuntu-latest
+    env:
+      NVIM_VERSION: ${{ matrix.nvim }}
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
       - uses: Swatinem/rust-cache@v2
       - run: mise run test:nvim:container
-      - uses: actions/upload-artifact@v4
+      - if: matrix.nvim == needs.nvim-versions.outputs.newest
+        uses: actions/upload-artifact@v4
         with:
           name: nvim-demo
           path: docs/media/nvim-demo.gif
@@ -89,17 +111,8 @@ jobs:
           path: .corpus
           key: corpus-${{ hashFiles('tests/corpus/repos.txt') }}
       - run: mise run bench
+      - run: scripts/bench-report.sh "main-${GITHUB_SHA::7}" >>"$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: bench-results
           path: bench-results/
-
-  wiki:
-    name: publish wiki
-    needs: [bench, nvim]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/wiki.yml
-    with:
-      label: main-${{ github.sha }}
-    permissions:
-      contents: write

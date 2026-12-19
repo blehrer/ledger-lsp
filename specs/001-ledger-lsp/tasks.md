@@ -57,5 +57,6 @@ description: "Tasks for Ledger LSP"
 - [x] T022 release-please workflow and binary matrix (FR-013, SC-004)
 - [x] T023 README with install instructions for both editors
 - [x] T024 [P] Neovim e2e in the VHS container with `editors/nvim/test/demo.tape` (FR-012)
-- [x] T025 Wiki source in `wiki/`, `scripts/wiki.sh`, and `.github/workflows/wiki.yml` (FR-015)
+- [x] T025 Docs in `docs/`; `scripts/bench-report.sh` for CI job summaries and release notes (FR-015)
 - [x] T026 Mutation testing task and tests for every surviving mutant that was not dead code (FR-016)
+- [x] T027 Neovim version matrix from `editors/nvim/test/versions.txt` in CI (FR-012)

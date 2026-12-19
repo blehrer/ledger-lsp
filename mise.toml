@@ -3,7 +3,7 @@
 [tools]
 rust = { version = "1.97", components = "rustfmt,clippy" }
 node = "22"
-neovim = "0.11.5"
+neovim = "0.13.0"  # e2e also covers older lines: editors/nvim/test/versions.txt
 "cargo:cargo-mutants" = "27.1.0"
 
 [env]
@@ -63,12 +63,21 @@ depends = ["build"]
 run = "nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua"
 
 [tasks."test:nvim:container"]
-description = "Neovim e2e in the VHS container; records docs/media/nvim-demo.gif"
+description = "Neovim e2e in the VHS container (NVIM_VERSION from versions.txt, default newest); the newest records docs/media/nvim-demo.gif"
 depends = ["build"]
-run = [
-  "docker build -f editors/nvim/test/Dockerfile -t ledger-lsp-nvim .",
-  "docker run --rm -v \"$PWD/docs/media:/work/docs/media\" ledger-lsp-nvim",
-]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+list=editors/nvim/test/versions.txt
+newest=$(grep -v '^#' "$list" | tail -n1 | cut -d' ' -f1)
+version=${NVIM_VERSION:-$newest}
+sha=$(awk -v v="$version" '$1 == v {print $2}' "$list")
+[ -n "$sha" ] || { echo "Neovim $version is not in $list" >&2; exit 1; }
+record=${LEDGER_RECORD:-$([ "$version" = "$newest" ] && echo 1 || echo 0)}
+docker build -f editors/nvim/test/Dockerfile -t "ledger-lsp-nvim:$version" \
+  --build-arg NVIM_VERSION="$version" --build-arg NVIM_SHA256="$sha" .
+docker run --rm -e LEDGER_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "ledger-lsp-nvim:$version"
+'''
 
 [tasks."vscode:build"]
 description = "Install and compile the VS Code extension"
@@ -97,6 +106,3 @@ run = "npx vsce package ${VSCE_TARGET:+--target $VSCE_TARGET}"
 description = "Mutation testing of the parser and resolver"
 run = "cargo mutants -f src/syntax.rs -f src/workspace.rs -f src/text.rs"
 
-[tasks."wiki:build"]
-description = "Assemble wiki pages, media and benchmark results into target/wiki"
-run = "scripts/wiki.sh build target/wiki"

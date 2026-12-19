@@ -123,10 +123,10 @@ SpecKit markdown with no further setup.
 - **FR-009**: The server MUST publish an `ambiguous` diagnostic for a namespace that matches more than one feature, and for an entity id with more than one definition.
 - **FR-010**: The server MUST ignore the contents of fenced code blocks whose info string is `mermaid`.
 - **FR-011**: The server MUST index the workspace on startup and keep the index current through open-document edits and watched file changes.
-- **FR-012**: The project MUST ship a Neovim plugin and a VS Code extension, each with an end-to-end test. The Neovim test MUST run in a container with Neovim, and the run MUST be recorded with VHS.
+- **FR-012**: The project MUST ship a Neovim plugin and a VS Code extension, each with an end-to-end test. The Neovim test MUST run in a container with Neovim, and the run MUST be recorded with VHS. It MUST run on the oldest supported Neovim minor release and on the newest patch of each minor release since.
 - **FR-013**: The project MUST version releases with SemVer from Conventional Commits through GitHub Actions, and attach binaries for Linux, macOS and Windows.
 - **FR-014**: The project MUST define its tasks and tool versions in `mise.toml`.
-- **FR-015**: The project MUST maintain a GitHub wiki that hosts the VHS recordings and benchmark results. CI MUST publish benchmarks there on each `main` build and each release, and release notes MUST link to the release's wiki section.
+- **FR-015**: The project MUST keep its docs and the VHS recording in the repository (`docs/`). CI MUST publish benchmark results in the job summary of each `main` build, and attach them to each release, as assets and in its notes.
 - **FR-016**: Tests MUST assert observable behavior, and each test layer MUST be shown to fail when that behavior breaks (a broken server for the editor tests, mutation testing for the parser and resolver), following pstack's test principles.
 
 ### Non-Functional Requirements

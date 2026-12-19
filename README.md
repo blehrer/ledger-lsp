@@ -7,7 +7,8 @@ namespaced under another one (`002:FR-003`, `002-sharing:FR-003`).
 
 ![ledger-lsp in Neovim](docs/media/nvim-demo.gif)
 
-**Docs, demo and benchmarks:** [wiki](https://github.com/blehrer/ledger-lsp/wiki).
+**Docs:** [`docs/`](docs/README.md). Benchmarks for each release are in its
+release notes; [Benchmark Method](docs/Benchmark-Method.md) explains them.
 
 ## Diagnostics
 
@@ -28,7 +29,8 @@ Download a binary, or a `.vsix` with the binary bundled, from
 cargo install --git https://github.com/blehrer/ledger-lsp
 ```
 
-**Neovim 0.11+:** add `editors/nvim` to `runtimepath` (with lazy.nvim:
+**Neovim 0.11+** (tested on the newest 0.11, 0.12 and 0.13; see
+[`versions.txt`](editors/nvim/test/versions.txt)): add `editors/nvim` to `runtimepath` (with lazy.nvim:
 `{ 'blehrer/ledger-lsp', config = function(p) vim.opt.rtp:append(p.dir .. '/editors/nvim') end }`).
 The plugin enables `ledger_lsp` for markdown.
 
