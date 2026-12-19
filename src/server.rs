@@ -23,6 +23,48 @@ struct State {
     /// What was last published per file, so unchanged sets are not resent.
     published: HashMap<PathBuf, Vec<Diagnostic>>,
     watch_dynamic: bool,
+    /// Set once the first scan has been swapped in.
+    scanned: bool,
+    /// Files changed on disk or closed while the first scan ran. The scan
+    /// builds a fresh index off-lock, so these are re-read after the swap.
+    dirty: HashSet<PathBuf>,
+}
+
+impl State {
+    /// Notes a disk-side change to `p` that the first scan may have missed.
+    fn touch(&mut self, p: &Path) {
+        if !self.scanned {
+            self.dirty.insert(p.to_path_buf());
+        }
+    }
+
+    /// Swaps in the index built by the first scan. Open documents keep their
+    /// buffer text, and files touched during the scan are re-read from disk.
+    /// Returns every path whose diagnostics may have changed.
+    fn adopt(&mut self, mut ws: Workspace) -> Vec<PathBuf> {
+        for p in &self.open {
+            if let Some(t) = self.ws.text(p) {
+                ws.update(p, t);
+            }
+        }
+        let dirty = std::mem::take(&mut self.dirty);
+        for p in &dirty {
+            if self.open.contains(p) {
+                continue;
+            }
+            match std::fs::read_to_string(p) {
+                Ok(t) => {
+                    ws.update(p, &t);
+                }
+                Err(_) => ws.remove(p),
+            }
+        }
+        self.ws = ws;
+        self.scanned = true;
+        let mut files: Vec<PathBuf> = self.ws.paths().map(Path::to_path_buf).collect();
+        files.extend(dirty.into_iter().filter(|p| self.ws.text(p).is_none()));
+        files
+    }
 }
 
 fn path_of(uri: &Url) -> Option<PathBuf> {
@@ -137,22 +179,10 @@ impl LanguageServer for Backend {
         for r in &roots {
             scan(&mut ws, r);
         }
-        let files: Vec<PathBuf> = ws.paths().map(Path::to_path_buf).collect();
-        {
-            let mut st = self.state.write().unwrap();
-            // Documents opened before the scan finished win over disk.
-            let open: Vec<(PathBuf, String)> = st
-                .open
-                .iter()
-                .filter_map(|p| st.ws.text(p).map(|t| (p.clone(), t.to_string())))
-                .collect();
-            for (p, t) in open {
-                ws.update(&p, &t);
-            }
-            st.ws = ws;
-        }
+        let files = self.state.write().unwrap().adopt(ws);
+        let indexed = self.state.read().unwrap().ws.paths().count();
         self.client
-            .log_message(MessageType::INFO, format!("ledger-lsp indexed {} files", files.len()))
+            .log_message(MessageType::INFO, format!("ledger-lsp indexed {indexed} files"))
             .await;
         if dynamic {
             let opts = DidChangeWatchedFilesRegistrationOptions {
@@ -205,6 +235,7 @@ impl LanguageServer for Backend {
         {
             let mut st = self.state.write().unwrap();
             st.open.remove(&p);
+            st.touch(&p);
             // Fall back to what is on disk.
             match std::fs::read_to_string(&p) {
                 Ok(t) => {
@@ -225,6 +256,7 @@ impl LanguageServer for Backend {
                 if st.open.contains(&p) {
                     continue;
                 }
+                st.touch(&p);
                 if ev.typ == FileChangeType::DELETED {
                     st.ws.remove(&p);
                 } else if let Ok(t) = std::fs::read_to_string(&p) {
@@ -290,4 +322,53 @@ pub async fn run_stdio() {
     Server::new(tokio::io::stdin(), tokio::io::stdout(), socket)
         .serve(service)
         .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_root() -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ledger-lsp-adopt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("specs/001-a")).unwrap();
+        std::fs::create_dir_all(d.join("specs/002-b")).unwrap();
+        d
+    }
+
+    #[test]
+    fn adopt_replays_changes_made_during_the_scan() {
+        let root = temp_root();
+        let kept = root.join("specs/001-a/spec.md");
+        let gone = root.join("specs/002-b/spec.md");
+        let open = root.join("specs/001-a/plan.md");
+        std::fs::write(&kept, "- **FR-001**: old\n").unwrap();
+        std::fs::write(&gone, "- **FR-001**: doomed\n").unwrap();
+        std::fs::write(&open, "disk text\n").unwrap();
+
+        // The scan reads the disk as it was when it started.
+        let mut scanned = Workspace::new();
+        scan(&mut scanned, &root);
+        assert!(scanned.text(&gone).is_some());
+
+        // Meanwhile: one file is edited, one deleted, one opened with unsaved text.
+        let mut st = State::default();
+        std::fs::write(&kept, "- **FR-002**: new\n").unwrap();
+        st.touch(&kept);
+        std::fs::remove_file(&gone).unwrap();
+        st.touch(&gone);
+        st.open.insert(open.clone());
+        st.ws.update(&open, "buffer text\n");
+
+        let files = st.adopt(scanned);
+        assert_eq!(st.ws.text(&kept), Some("- **FR-002**: new\n"));
+        assert!(st.ws.text(&gone).is_none(), "deleted during scan stays deleted");
+        assert!(files.contains(&gone), "its diagnostics get cleared");
+        assert_eq!(st.ws.text(&open), Some("buffer text\n"));
+
+        // After the swap, changes apply directly and are not queued.
+        st.touch(&kept);
+        assert!(st.dirty.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
