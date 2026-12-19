@@ -45,7 +45,7 @@ Tools are in [`mise.toml`](mise.toml), tasks in [`mise-tasks/`](mise-tasks) (`te
 
 ```sh
 mise install              # includes the Spec Kit CLI (specify), pinned
-mise run check            # fmt, clippy, task names, unit + stdio e2e, own specs
+mise run check            # fmt, clippy, task names, workflows, secrets, unit + stdio e2e, own specs
 mise run test:corpus      # eval on pinned real Spec Kit repositories
 mise run test:nvim        # headless Neovim e2e
 mise run test:vscode      # VS Code e2e
