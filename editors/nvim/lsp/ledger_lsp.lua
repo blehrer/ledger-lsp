@@ -2,7 +2,9 @@
 return {
   cmd = { vim.g.ledger_lsp_cmd or 'ledger-lsp' },
   filetypes = { 'markdown' },
-  -- The workspace root holds specs/; .specify marks a SpecKit project.
-  root_markers = { '.specify', '.git' },
+  -- The workspace root holds specs/; .specify marks a SpecKit project. specs
+  -- itself is a marker so a checkout without .git or .specify still finds
+  -- its features (without a root the server only sees the open file).
+  root_markers = { '.specify', 'specs', '.git' },
   workspace_required = false,
 }
