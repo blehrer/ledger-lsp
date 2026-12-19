@@ -58,4 +58,7 @@ its [contracts](specs/001-ledger-lsp/contracts/grammar/README.md). Agents work
 through [pstack](https://github.com/cursor/plugins/tree/main/pstack); see
 [CLAUDE.md](CLAUDE.md).
 
+Claude Code cloud sessions set up with [`scripts/cloud-setup.sh`](scripts/cloud-setup.sh)
+(the environment's setup script only runs it).
+
 Releases follow SemVer from Conventional Commits (release-please).
