@@ -44,6 +44,27 @@ parsed until a spec asks for them.
 - Versions follow SemVer and are cut by release-please from Conventional
   Commits. A breaking change to the reference syntax is a major bump.
 
+## Secrets and CI Permissions
+
+No credential (token, key, password, certificate) is ever committed, printed
+to a log, or put in an artifact, and CI is built so that a compromised
+dependency gets as little as possible.
+
+- `lint:secrets` (gitleaks) scans every commit, the index and the working
+  tree's changes; `check` runs it, so CI fails on a leak. Ignore patterns for
+  credential files (`.env*`, `*.pem`, `*.key`) stay in `.gitignore`.
+- Workflows default to `contents: read`. A job that needs more declares it,
+  with a comment saying why, and a job that can write runs no build code
+  (cargo build scripts, npm packages): build jobs hand their output to it as
+  artifacts.
+- Every action is pinned to a full commit SHA, with its version in a comment.
+  Checkouts set `persist-credentials: false`.
+- Untrusted or computed values reach `run:` through `env:`, never as `${{ }}`
+  inside the script.
+- `lint:ci` (actionlint and zizmor) checks the workflows; `check` runs it.
+- Local CI runs (`test:ci`, act) never receive a token: the task strips them
+  from act's environment and passes no secrets.
+
 ## Task Conventions
 
 Every task has a name that says what it does and to what, so `mise tasks` reads
@@ -71,8 +92,8 @@ as a map of the project and wildcards select whole classes of work.
   `/speckit-tasks` → `/speckit-implement`. Specs live in `specs/`.
 - Agents work through pstack (`poteto-mode`); its verification and
   review gates apply on top of this constitution.
-- `mise run check` (rustfmt, clippy, task names, own specs, server tests and
-  grammar coverage) passes before every commit.
+- `mise run check` (rustfmt, clippy, task names, workflows, secrets, own
+  specs, server tests and grammar coverage) passes before every commit.
 
 ## Governance
 
@@ -80,4 +101,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
+**Version**: 1.3.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19

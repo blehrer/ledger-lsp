@@ -41,6 +41,7 @@ references and hover (FR-004, FR-005, FR-006) and publishes diagnostics
 | IV. Measured latency | `benches/lsp.rs`; results in the `main` job summary and each release (NFR-001, FR-015) |
 | V. Simplicity | One crate, no config file, full text sync, linear reference scans until a benchmark says otherwise |
 | Task Conventions | Tasks in `mise-tasks/<verb>/<target>`; `lint:tasks` checks the names (FR-014) |
+| Secrets and CI Permissions | `lint:secrets` (gitleaks) and `lint:ci` (actionlint, zizmor) in `check`; read-only workflows, SHA-pinned actions, a separate `publish` job writes releases |
 
 ## Project Structure
 
