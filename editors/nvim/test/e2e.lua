@@ -1,0 +1,60 @@
+-- Headless end-to-end test: nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
+local repo = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h:h:h')
+local specs = repo .. '/tests/fixtures/specs/001-photo-albums/'
+local failures = 0
+
+local function check(name, ok, detail)
+  io.stdout:write(('%s %s%s\n'):format(ok and 'ok  ' or 'FAIL', name, ok and '' or (': ' .. vim.inspect(detail))))
+  if not ok then failures = failures + 1 end
+end
+
+local function find(pattern)
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  local pos = vim.fn.searchpos('\\V' .. vim.fn.escape(pattern, '\\'), 'cW')
+  assert(pos[1] > 0, 'not found: ' .. pattern)
+  vim.api.nvim_win_set_cursor(0, { pos[1], pos[2] - 1 })
+  return pos[1] - 1
+end
+
+local function request(method, params)
+  local res = vim.lsp.buf_request_sync(0, method, params, 5000) or {}
+  for _, r in pairs(res) do
+    if r.result then return r.result end
+  end
+end
+
+local function at()
+  local params = vim.lsp.util.make_position_params(0, 'utf-16')
+  return params
+end
+
+vim.cmd.edit(specs .. 'tasks.md')
+local attached = vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+check('client attaches to a SpecKit markdown file', attached)
+
+local got_diags = vim.wait(10000, function() return #vim.diagnostic.get(0) >= 4 end, 50)
+local codes = {}
+for _, d in ipairs(vim.diagnostic.get(0)) do codes[#codes + 1] = d.code end
+table.sort(codes)
+check('diagnostics: undefined, undefined-parent, ambiguous', got_diags
+  and vim.deep_equal(codes, { 'ambiguous', 'undefined', 'undefined-parent', 'undefined-parent' }), codes)
+
+find('FR-001')
+local def = request('textDocument/definition', at())
+local loc = def and (def[1] or def)
+check('definition of FR-001 opens spec.md', loc and loc.uri:match('001%-photo%-albums/spec%.md$') ~= nil, def)
+
+find('US1]')
+local hover = request('textDocument/hover', at())
+check('hover on [US1] shows the story', hover and hover.contents.value:find('Browse albums', 1, true) ~= nil, hover)
+
+vim.cmd.edit(specs .. 'spec.md')
+vim.wait(2000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+find('FR-002')
+local p = at()
+p.context = { includeDeclaration = false }
+local refs = request('textDocument/references', p) or {}
+check('references of FR-002 span five files', #refs == 5, refs)
+
+io.stdout:write(failures == 0 and 'PASS\n' or ('FAILED ' .. failures .. '\n'))
+vim.cmd(failures == 0 and 'qa!' or 'cq!')

@@ -171,6 +171,12 @@ impl Client {
         }
     }
 
+    /// After didOpen of an unchanged file the server may publish nothing:
+    /// drain briefly instead of waiting for a notification.
+    pub fn wait_diagnostics_or_settle(&mut self, _uri: &str) {
+        self.settle(Duration::from_millis(20));
+    }
+
     /// Drains notifications that arrive within `quiet`.
     pub fn settle(&mut self, quiet: Duration) {
         while self.recv(Instant::now() + quiet).is_some() {}
