@@ -52,7 +52,7 @@ dependency gets as little as possible.
 
 - `lint:secrets` (gitleaks) scans every commit, the index and the working
   tree's changes; `check` runs it, so CI fails on a leak. Ignore patterns for
-  credential files (`.env*`, `*.pem`, `*.key`) stay in `.gitignore`.
+  credential files (`.env*`, `.secrets`, `.vars`, `*.pem`, `*.key`) stay in `.gitignore`.
 - Workflows default to `contents: read`. A job that needs more declares it,
   with a comment saying why, and a job that can write runs no build code
   (cargo build scripts, npm packages): build jobs hand their output to it as
@@ -63,7 +63,8 @@ dependency gets as little as possible.
   inside the script.
 - `lint:ci` (actionlint and zizmor) checks the workflows; `check` runs it.
 - Local CI runs (`test:ci`, act) never receive a token: the task strips them
-  from act's environment and passes no secrets.
+  from act's environment, points act's `.env`, `.secrets`, `.vars` and
+  `.input` files at `/dev/null`, and refuses a user actrc that adds secrets.
 
 ## Task Conventions
 
@@ -101,4 +102,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.3.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
+**Version**: 1.3.1 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
