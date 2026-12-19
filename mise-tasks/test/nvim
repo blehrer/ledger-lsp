@@ -1,17 +1,36 @@
 #!/usr/bin/env bash
 #MISE description="Neovim e2e against tests/fixtures: headless on the host, or in the VHS container"
 #MISE depends=["build:server"]
-#USAGE flag "--container" help="Run in the VHS container on NVIM_VERSION (from editors/nvim/test/versions.txt, default newest); the newest also records docs/media/nvim-demo.gif"
+#USAGE flag "--container" help="Run in the VHS container on NVIM_VERSION (from editors/nvim/test/versions.txt, default newest); the newest also records docs/media/nvim-demo.gif unless LEDGER_RECORD=0"
+#USAGE flag "--all-versions" help="With --container: run every version in versions.txt, then report which failed"
 set -euo pipefail
 if [ "${usage_container:-false}" != true ]; then
   exec nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
 fi
 list=editors/nvim/test/versions.txt
-newest=$(grep -v '^#' "$list" | tail -n1 | cut -d' ' -f1)
-version=${NVIM_VERSION:-$newest}
-sha=$(awk -v v="$version" '$1 == v {print $2}' "$list")
-[ -n "$sha" ] || { echo "Neovim $version is not in $list" >&2; exit 1; }
-record=${LEDGER_RECORD:-$([ "$version" = "$newest" ] && echo 1 || echo 0)}
-docker build -f editors/nvim/test/Dockerfile -t "ledger-lsp-nvim:$version" \
-  --build-arg NVIM_VERSION="$version" --build-arg NVIM_SHA256="$sha" .
-docker run --rm -e LEDGER_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "ledger-lsp-nvim:$version"
+versions=$(grep -v '^#' "$list" | cut -d' ' -f1)
+newest=$(echo "$versions" | tail -n1)
+
+run() { # run VERSION: build the image for it and run the e2e inside
+  local version=$1 sha record
+  sha=$(awk -v v="$version" '$1 == v {print $2}' "$list")
+  [ -n "$sha" ] || { echo "Neovim $version is not in $list" >&2; return 1; }
+  record=0  # only the newest version records, and only unless LEDGER_RECORD=0
+  [ "$version" = "$newest" ] && record=${LEDGER_RECORD:-1}
+  echo "== Neovim $version (record=$record)"
+  docker build -q -f editors/nvim/test/Dockerfile -t "ledger-lsp-nvim:$version" \
+    --build-arg NVIM_VERSION="$version" --build-arg NVIM_SHA256="$sha" . >/dev/null || return 1
+  docker run --rm -e LEDGER_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "ledger-lsp-nvim:$version" || return 1
+}
+
+if [ "${usage_all_versions:-false}" != true ]; then
+  run "${NVIM_VERSION:-$newest}"
+  exit
+fi
+failed=()
+for v in $versions; do run "$v" || failed+=("$v"); done
+if [ ${#failed[@]} -gt 0 ]; then
+  echo "Neovim e2e failed on: ${failed[*]}" >&2
+  exit 1
+fi
+echo "Neovim e2e passed on: $(echo $versions)"

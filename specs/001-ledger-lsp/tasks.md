@@ -59,4 +59,4 @@ description: "Tasks for Ledger LSP"
 - [x] T024 [P] Neovim e2e in the VHS container with `editors/nvim/test/demo.tape` (FR-012)
 - [x] T025 Docs in `docs/`; `scripts/bench-report.sh` for CI job summaries and release notes (FR-015)
 - [x] T026 Mutation testing task and tests for every surviving mutant that was not dead code (FR-016)
-- [x] T027 Neovim version matrix from `editors/nvim/test/versions.txt` in CI (FR-012)
+- [x] T027 Neovim e2e on every version in `editors/nvim/test/versions.txt` in CI (FR-012)

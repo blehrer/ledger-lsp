@@ -11,6 +11,10 @@ permissions:
   contents: write
   pull-requests: write
 
+env:
+  # Install only install_args; `mise run` would otherwise install all of mise.toml.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
@@ -75,6 +79,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+        with:
+          install_args: rust
       - run: mise run bench
       - name: Attach benchmarks to the release and its notes
         env:

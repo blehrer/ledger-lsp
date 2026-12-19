@@ -15,19 +15,80 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Each job installs only the tools it names in install_args; without this,
+  # `mise run` would install the rest of mise.toml before running a task.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
 
 jobs:
+  # On pull requests, a job runs only when its inputs changed. Pushes to main
+  # and manual runs run everything. A change to this file runs everything too.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      os: ${{ github.event_name != 'pull_request' || steps.f.outputs.os == 'true' }}
+      corpus: ${{ github.event_name != 'pull_request' || steps.f.outputs.corpus == 'true' }}
+      nvim: ${{ github.event_name != 'pull_request' || steps.f.outputs.nvim == 'true' }}
+      nvim-demo: ${{ github.event_name != 'pull_request' || steps.f.outputs.nvim-demo == 'true' }}
+      vscode: ${{ github.event_name != 'pull_request' || steps.f.outputs.vscode == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: f
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            server: &server
+              - 'src/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.github/workflows/ci.yml'
+            os:
+              - *server
+              - 'tests/**'
+            corpus:
+              - *server
+              - 'tests/corpus.rs'
+              - 'tests/corpus/**'
+              - 'scripts/corpus.sh'
+              - 'mise.toml'
+              - 'mise-tasks/test/corpus'
+              - 'mise-tasks/fetch/corpus'
+            nvim:
+              - *server
+              - 'tests/fixtures/**'
+              - 'editors/nvim/**'
+              - '.dockerignore'
+              - 'mise.toml'
+              - 'mise-tasks/test/nvim'
+              - 'mise-tasks/build/server'
+            nvim-demo:
+              - 'editors/nvim/**'
+            vscode:
+              - *server
+              - 'tests/fixtures/**'
+              - 'editors/vscode/**'
+              - 'mise.toml'
+              - 'mise-tasks/test/vscode'
+              - 'mise-tasks/build/**'
+
   check:
     name: check (fmt, clippy, tests, own specs)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+        with:
+          install_args: rust
       - uses: Swatinem/rust-cache@v2
       - run: mise run check
 
   test-os:
     name: test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.os == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -41,10 +102,14 @@ jobs:
 
   corpus:
     name: corpus eval
+    needs: changes
+    if: needs.changes.outputs.corpus == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+        with:
+          install_args: rust
       - uses: Swatinem/rust-cache@v2
       - uses: actions/cache@v4
         with:
@@ -52,47 +117,40 @@ jobs:
           key: corpus-${{ hashFiles('tests/corpus/repos.txt') }}
       - run: mise run test:corpus
 
-  nvim-versions:
-    name: neovim versions
-    runs-on: ubuntu-latest
-    outputs:
-      list: ${{ steps.list.outputs.list }}
-      newest: ${{ steps.list.outputs.newest }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: list
-        run: |
-          versions=$(grep -v '^#' editors/nvim/test/versions.txt | cut -d' ' -f1)
-          echo "list=$(echo "$versions" | jq -Rnc '[inputs]')" >>"$GITHUB_OUTPUT"
-          echo "newest=$(echo "$versions" | tail -n1)" >>"$GITHUB_OUTPUT"
-
+  # One job for every version in editors/nvim/test/versions.txt: the server
+  # is built and the VHS base image pulled once. The newest version records
+  # the demo GIF, on main and on pull requests that change editors/nvim.
   nvim:
-    name: neovim ${{ matrix.nvim }} e2e (container + VHS)
-    needs: nvim-versions
-    strategy:
-      fail-fast: false
-      matrix:
-        nvim: ${{ fromJSON(needs.nvim-versions.outputs.list) }}
+    name: neovim e2e (container + VHS, every version)
+    needs: changes
+    if: needs.changes.outputs.nvim == 'true'
     runs-on: ubuntu-latest
     env:
-      NVIM_VERSION: ${{ matrix.nvim }}
+      LEDGER_RECORD: ${{ needs.changes.outputs.nvim-demo == 'true' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+        with:
+          install_args: rust
       - uses: Swatinem/rust-cache@v2
-      - run: mise run test:nvim --container
-      - if: matrix.nvim == needs.nvim-versions.outputs.newest
+      - run: mise run test:nvim --container --all-versions
+      - if: env.LEDGER_RECORD == '1'
         uses: actions/upload-artifact@v4
         with:
           name: nvim-demo
           path: docs/media/nvim-demo.gif
+          retention-days: 14
 
   vscode:
     name: vscode e2e
+    needs: changes
+    if: needs.changes.outputs.vscode == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+        with:
+          install_args: rust node
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y xvfb
       - run: mise run test:vscode
@@ -105,6 +163,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
+        with:
+          install_args: rust
       - uses: Swatinem/rust-cache@v2
       - uses: actions/cache@v4
         with:
@@ -116,3 +176,4 @@ jobs:
         with:
           name: bench-results
           path: bench-results/
+          retention-days: 14
