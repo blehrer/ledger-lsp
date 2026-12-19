@@ -1,0 +1,29 @@
+# Changelog
+
+## [0.1.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.1.0...ledger-lsp-v0.1.0) (2026-12-19)
+
+
+### Features
+
+* check command, corpus eval, and real-world definition forms ([66f484a](https://github.com/blehrer/ledger-lsp/commit/66f484abfaadae90ffe9cf488267c4253eebc783))
+* **check:** add --strict to fail on warnings; lint:specs uses it ([307f37b](https://github.com/blehrer/ledger-lsp/commit/307f37b4c61765b8a30770c949dfce8bd327256c))
+* ledger-lsp core, SpecKit scaffolding and stdio e2e tests ([0ec4ad0](https://github.com/blehrer/ledger-lsp/commit/0ec4ad0a1f3a419b75b1fc10a4e27c455c02cfd3))
+* ledger-lsp, a language server for Spec Kit references, with Neovim and VS Code clients ([30f6f72](https://github.com/blehrer/ledger-lsp/commit/30f6f72da2c4096e95cb5e98cc297195d8ee4fdb))
+* **nvim:** Neovim plugin, headless e2e, container and VHS demo ([f044f3c](https://github.com/blehrer/ledger-lsp/commit/f044f3c71cb9269f0acb23fd41f56ad09cf8bf8f))
+* **vscode:** VS Code extension with an extension-host e2e test ([354572e](https://github.com/blehrer/ledger-lsp/commit/354572e14de0cc9836084a4bc8f4a4e1466d4678))
+
+
+### Bug Fixes
+
+* **ci:** fetch neovim with ADD instead of apt in the e2e image ([d0cdfc0](https://github.com/blehrer/ledger-lsp/commit/d0cdfc04f716afb44ddadd9ad34c11df9cfdca10))
+* **ci:** give the changes job read access to contents ([ec578e1](https://github.com/blehrer/ledger-lsp/commit/ec578e15a7d51645a6d9347901feec9ccd5b0590))
+* **ci:** keep .env, .secrets and .vars out of local act runsact loads ./.env, ./.secrets, ./.vars and ./.input into job containers by ([9fa1928](https://github.com/blehrer/ledger-lsp/commit/9fa192822254ee0ef2989fa85902286eafbdea8e))
+* **nvim:** use specs/ as a root marker ([1a91e9b](https://github.com/blehrer/ledger-lsp/commit/1a91e9b8f13374a250745eb327f03c4d0cf7dccd))
+* **server:** keep file changes that arrive during the first scaninitialized() builds a fresh index off-lock and swaps it in; watched-file ([1a2d98c](https://github.com/blehrer/ledger-lsp/commit/1a2d98c6db1a381625b4bea877fd1c69945d8c3e))
+* **syntax:** inline triple backticks no longer open a fence ([cc63d17](https://github.com/blehrer/ledger-lsp/commit/cc63d172b249f023c43125fb948b7456726ef778))
+* **test:** fail clearly when test:nvim --container runs off x86_64 LinuxThe image copies in the host's server build and installs x86_64 Neovim, so ([bac0738](https://github.com/blehrer/ledger-lsp/commit/bac0738a00a05f73d1b36abc139b818683b90d5b))
+
+
+### Documentation
+
+* explain releases, and force the first release to 0.1.0 ([d5e760a](https://github.com/blehrer/ledger-lsp/commit/d5e760a074de727d8a1b29d76d3671ceff09dc0f))
