@@ -388,3 +388,78 @@ fn completion_stays_quiet_on_prose() {
         );
     }
 }
+
+/// Spec 004 SC-001: for references sampled from every corpus repository,
+/// `def`, `refs` and `hover` through the query code give the server's
+/// answer at the reference's own place.
+#[test]
+fn queries_match_the_server_on_sampled_references() {
+    use ledger_lsp::query;
+    use tower_lsp::lsp_types::Position;
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let root = root.canonicalize().unwrap();
+        let mut ws = index(&root.join("specs"));
+        // Every reference a query can be asked about: not a task's story
+        // marker (its parent role is only in tasks.md), not a bare id at
+        // the top of specs/ (a query asks for a feature there).
+        let mut paths: Vec<PathBuf> = ws.paths().map(Path::to_path_buf).collect();
+        paths.sort();
+        let mut refs = Vec::new();
+        for p in &paths {
+            let feature = ws.loc(p).unwrap().feature.clone();
+            let text = ws.text(p).unwrap().to_string();
+            let lines: Vec<&str> = ledger_lsp::text::lines(&text).collect();
+            for r in ws.refs(p) {
+                if r.role == Role::Parent || (r.namespace.is_none() && feature.is_none()) {
+                    continue;
+                }
+                let line = lines[r.range.start.line as usize];
+                let (a, b) = (
+                    ledger_lsp::text::byte_of_col(line, r.range.start.character),
+                    ledger_lsp::text::byte_of_col(line, r.range.end.character),
+                );
+                let pos = Position::new(r.range.start.line, r.range.end.character - 1);
+                let own = (r.range.start.line + 1, r.range.start.character + 1);
+                refs.push((p.clone(), feature.clone(), line[a..b].to_string(), pos, own));
+            }
+        }
+        let step = (refs.len() / 60).max(1);
+        let rel = |p: &Path| p.strip_prefix(&root).unwrap().display().to_string();
+        let mut asked = 0;
+        for (p, feature, written, pos, (line, col)) in refs.into_iter().step_by(step) {
+            let server_def: Vec<String> = ws
+                .definition(&p, pos)
+                .iter()
+                .map(|(d, r)| format!("{}:{}:{}", rel(d), r.start.line + 1, r.start.character + 1))
+                .collect();
+            let mut server_refs: Vec<String> = ws
+                .references(&p, pos, true)
+                .iter()
+                .map(|(d, r)| format!("{}:{}:{}", rel(d), r.start.line + 1, r.start.character + 1))
+                .collect();
+            server_refs.sort();
+            let server_hover = ws.hover(&p, pos).map(|(h, _)| h);
+            let own = format!("{}:{line}:{col}", rel(&p));
+            let feature = feature.as_deref();
+            let locs = |a: query::Answer| -> Vec<String> {
+                a.items
+                    .iter()
+                    .map(|i| format!("{}:{}:{}", i.path, i.line, i.column))
+                    .collect()
+            };
+            let ctx = format!("{name}: {written} at {own}");
+            let def = query::ask(&mut ws, &root, feature, "def", &written).unwrap_or_else(|e| panic!("{ctx}: {e}"));
+            assert_eq!(locs(def), server_def, "def {ctx}");
+            // The query's own document is left out; the sampled place is a
+            // real file, so it stays in both answers.
+            let mut refs = locs(query::ask(&mut ws, &root, feature, "refs", &written).unwrap());
+            refs.sort();
+            assert_eq!(refs, server_refs, "refs {ctx}");
+            let hover = query::ask(&mut ws, &root, feature, "hover", &written).unwrap();
+            assert_eq!(hover.hover, server_hover, "hover {ctx}");
+            asked += 1;
+        }
+        eprintln!("{name}: {asked} references asked");
+    }
+}
