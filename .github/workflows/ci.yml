@@ -225,7 +225,7 @@ jobs:
             if [ -n "$pr" ]; then
               read -r number head <<<"$pr"
               if [ "$(gh api "repos/$GH_REPO/compare/$SHA...$head" --jq .behind_by)" = 0 ]; then
-                gh api -X PUT "repos/$GH_REPO/pulls/$number/merge" -f merge_method=merge -f sha="$head" --jq .message
+                gh api -X PUT "repos/$GH_REPO/pulls/$number/merge" -f merge_method=squash -f sha="$head" --jq .message
                 exit 0
               fi
             fi
