@@ -1,0 +1,163 @@
+# Research: Reference Completion
+
+Decisions behind [plan.md](./plan.md). Each one names the requirement it serves.
+
+## R1. Recognition stays as it is
+
+**Decision**: Feature 001's grammar and parser do not change. The completion
+handler reads the text before the cursor with its own prefix rules
+([contracts/completion.md](./contracts/completion.md)), so `001:` then `FR-` is
+read as a namespace plus an id prefix there, while the parser keeps reading it
+as a reference to a data-model entity named "FR".
+
+**Rationale**: The `undefined` warning on `001:` then `FR-` is one case of a
+general one: every half-typed reference (a namespace and the first letters of
+an entity name, or `FR-` before its digits
+reach a defined id) is undefined until it is finished, as in any language
+server. Changing the grammar for that case alone would not remove the
+others. It would also change recognition, which by the constitution is a
+grammar change, a corpus snapshot change and possibly a `feat!:`, for a
+warning that disappears when the reference is finished or completed. Keeping
+the parser unchanged meets SC-005 (001's tests pass unchanged) by
+construction.
+
+**Alternatives considered**: An `id-context`-style rule that a qualified
+`entity-name` followed by `-` is not a reference. Rejected for the reasons
+above. Suppressing diagnostics near the cursor: the server does not know where
+the cursor is when it publishes diagnostics.
+
+## R2. When completion answers (FR-001, SC-003)
+
+**Decision**: The server answers only when the token ending at the cursor
+matches a production of the prefix grammar in
+[contracts/completion.md](./contracts/completion.md). Ids start with their
+kind letters in capitals (`FR`, `NFR`, `SC`, `US`, `CHK`) or `T` and a digit.
+A bare namespace must be at least two characters and the start of a feature
+directory name in the document's `specs/` root. Lower-case words, single
+capitals and numbers that start no feature name get no items.
+
+**Rationale**: Ids are upper case and prose is mostly lower case, so the kind
+letters are a cheap and reliable test. Numbers are the risk: `10 ms` or `2026`
+in prose would offer namespaces if any digit started one. Requiring a match
+against real directory names and two characters keeps prose quiet. SC-003
+measures it on the corpus, and the two-character floor is the one value to
+tune if it fails.
+
+**Alternatives considered**: Use the request's `triggerKind` and answer bare
+numbers only on manual invocation. Rejected: VS Code sends `Invoked` for
+as-you-type suggestions too, so the two cannot be told apart.
+
+## R3. The server filters; clients don't (FR-002, FR-003, FR-010)
+
+**Decision**: The server applies the matching rules (R4). The list is marked
+`isIncomplete: true`, and every item's `filterText` is the text its range
+covers at request time. Each item carries a `textEdit` over that range.
+
+**Rationale**: A bottom-up item for `FR-003` in feature 001 inserts
+`001:FR-003` over the typed `FR-003`. A client that filtered on the inserted
+text would drop it, since `001:` is not what was typed. Value matching (`FR-1`
+matches `FR-001`) is not a prefix match either. With the typed text as
+`filterText`, the client keeps every item the server sent. `isIncomplete`
+makes the client ask again on the next keystroke, so narrowing stays the
+server's job. The latency budget (SC-002) allows a request per keystroke.
+
+**Alternatives considered**: Return full lists and let clients filter on
+`filterText` set to the inserted text. Rejected: it breaks bottom-up items and
+value matching.
+
+**Risk**: How Neovim's built-in completion re-filters between requests has
+changed across 0.11, 0.12 and 0.13. The Neovim e2e test runs on all three
+(FR-010); if one version drops items while typing, the plan is revisited
+then, not guessed now.
+
+## R4. Matching ids (FR-002, spec assumptions)
+
+**Decision**: A typed id prefix matches an entity of the same kind when the
+entity's canonical id (`Key::display`, zero-padded) starts with it, or when
+the typed digits with leading zeros removed are a non-empty prefix of the
+entity's number without leading zeros. So typing `FR-` and `1` offers the
+requirements numbered 1, 10 to 19, and 100 and up, while `FR-` and `00`
+offers those numbered 1 to 9.
+Inserted ids use the canonical spelling, which keeps the definition's zero
+padding.
+
+**Rationale**: It follows 001's value rule (FR-1 is FR-001) and also keeps
+plain prefix typing working.
+
+## R5. Insert forms (FR-005, FR-006)
+
+**Decision**: An item for entity *e* in feature *F*, offered in document *d*:
+
+1. If *d* is in *F*, insert the bare id.
+2. Otherwise insert `<number>:<id>` when *F*'s number is unique in the root,
+   else `<directory name>:<id>`, provided that namespace matches the
+   `namespace` production and resolves to *F* alone.
+3. If no namespace names *F* alone, offer no item for *e*. A directory without
+   a number (`amr`), or a shared number whose full name has capitals, can't be
+   named by 001's grammar.
+
+Data-model entities and documents at the top of `specs/` always take form 2.
+The story phrase (`User Story 1`) is never inserted; stories insert as `US1`.
+
+**Rationale**: FR-006 forbids inserting a reference that does not resolve to
+the chosen entity, so an entity that can't be named is better left out than
+offered wrongly. At the top of `specs/` a bare id resolves only while one
+feature defines it, and it breaks as soon as another feature adds the same
+id. A qualified form keeps resolving.
+
+**Note**: A feature that defines the same id twice still gets one item,
+marked as duplicated (spec edge case). Its insert resolves with the
+`ambiguous` definition diagnostic, which FR-006 does not exclude.
+
+## R6. Story markers (FR-007)
+
+**Decision**: When the cursor is inside `[`…`]` after a task id on a
+`tasks.md` task line, the handler offers only the document's feature's
+stories, as `US<n>`, and replaces only the id inside the brackets.
+
+## R7. Editors (FR-010)
+
+**Decision**:
+- **Trigger characters**: the server registers `:`, `-` and the digits
+  `0`–`9`.
+- **VS Code**: needs no change. vscode-languageclient registers the provider
+  from the server's capabilities. VS Code turns quick suggestions off for
+  Markdown by default, but trigger characters still open the list, which is
+  why the server registers them. The extension does not change the user's
+  Markdown settings.
+- **Neovim**: `editors/nvim/lsp/ledger_lsp.lua` gains an `on_attach` that
+  calls `vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })`,
+  available from 0.11. `docs/Editor-Setup.md`'s config-only snippet gets the
+  same line.
+
+**Rationale**: Neovim's autotrigger fires on the server's trigger characters
+only, so `FR-`, `001:` and the digits of `T01` open the list there too.
+Overriding `on_attach` remains the way to opt out, for people who use a
+completion plugin instead.
+
+**Alternatives considered**: A `LspAttach` autocommand in
+`plugin/ledger_lsp.lua`. Rejected: the docs lead with a config-only setup that
+never loads the plugin file.
+
+## R8. Item contents (FR-004)
+
+**Decision**:
+- `label`: the inserted text.
+- `labelDetails.description`: the feature name.
+- `detail`: the definition's first line.
+- `documentation`: the hover Markdown for that definition.
+- `kind`: `Reference`, or `Module` for namespaces.
+- `sortText`: puts the current feature first, then features by name, then ids
+  by canonical order.
+
+**Rationale**: The same `describe` function produces the documentation and
+the hover text, so the two cannot drift. If SC-002 fails on large features,
+documentation moves to `completionItem/resolve`.
+
+## R9. Measuring (FR-011, SC-001, SC-002, SC-003)
+
+**Decision**:
+- **Benchmark**: `benches/lsp.rs` gains a `completion` operation, timed at the
+  end of each sampled reference's id with the id's last character removed.
+- **SC-001 and SC-003**: `tests/corpus.rs` gains a round-trip test and a prose
+  test. They are described in [quickstart.md](./quickstart.md).
