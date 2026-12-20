@@ -93,3 +93,14 @@ first scan.
 2. Code actions: a quick fix for `ambiguous` references.
 3. Inlay hints or code lenses: titles inline, or how often an entity is used.
 4. Rename across features: the largest and riskiest.
+
+## Implementation ideas for later
+
+Two data structures that Rust language servers often use. Neither pays for
+itself in ledger-lsp yet; they are noted here with the change that would make
+each worth it.
+
+| Idea | What it is | Worth it when |
+| --- | --- | --- |
+| Rope for document text (for example the `ropey` crate) | Text stored as a balanced tree of chunks: cheap edits in the middle of a file, and fast conversion between byte offsets, lines and UTF-16 columns | The server moves from full to incremental `textDocumentSync`, or indexes large non-Markdown files (spec 003) |
+| `DashMap` for shared tables | A concurrent hash map split into shards, so requests read and write without one global lock | Benchmarks show requests waiting on the `RwLock<State>` in `src/server.rs`, for example when long scans overlap with editing |
