@@ -8,6 +8,11 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
   positions sampled with a fixed seed from references that resolve.
 - **diagnostics**: `didChange` that adds an undefined id → the
   `publishDiagnostics` for that file. Up to 50 files per run, then reverted.
+- **completion**: request → response, one character before the end of each
+  sampled reference, as if its last character were still to be typed. A
+  sample is taken only where [spec 002's contract](../specs/002-reference-completion/contracts/completion.md)
+  says the server answers: not on a bare entity name, a "User Story 1"
+  phrase, or an id after `/` or inside a range like `T001-T004`.
 - **initial index**: `initialize` → the "indexed" log message.
 - 5 runs per repository, each with a new server. The table reports the
   median across runs of each run's p50 and p95, and the range of the p95.
@@ -17,7 +22,8 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
 - **Work that never happened.** Every response is checked against the
   library's own resolution: a definition must return as many locations as
   there are definitions, a hover must have text, references must include the
-  definition, and the diagnostics must name the id that was added. Failures
+  definition, the diagnostics must name the id that was added, and a
+  completion must offer at least one item. Failures
   are counted in the `errors` column and are not dropped from the timings.
 - **Debug builds.** Benchmarks build with the release profile.
 - **Noise.** Five runs; the p95 range shows the spread. A difference inside
@@ -38,7 +44,13 @@ Measured during development on a 4 vCPU Xeon 2.3 GHz container, 5 runs × 200 sa
   each edit the server recomputes diagnostics for every file in the root and
   republishes the ones that changed.
 
-All are far under the targets in SC-002 (p95 under 10 ms for queries, under
+- **completion** grows with the number of features whose ids match the
+  typed prefix: a short prefix like `T0` matched 1,935 items on
+  speckit-companion. Answers stop at 200 items (spec 002, FR-012), which
+  holds it to 3.6 ms at p95 there (2.6 ms p50), against 0.2 ms on traderX.
+  Before the cap it was 11.2 ms at p95, mostly JSON: 590 KB per answer.
+
+All are far under the targets in SC-002 (p95 under 10 ms for queries, completion included, under
 50 ms for a diagnostics refresh). An index of references by target, or
 diagnostics limited to files that cite the edited feature, are the next
 steps if a larger workspace needs them.
