@@ -99,12 +99,12 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 - [x] T016 [P] Corpus round-trip test in `tests/corpus.rs` per quickstart.md §2: every entity, requested on its full id and its qualified form from one document per feature and from each top-level document, inserts a reference that resolves to it (SC-001).
 - [x] T017 [P] Corpus prose test in `tests/corpus.rs`: at most 1% of word positions on reference-free lines get items (SC-003). If it fails, tune research R2's namespace floor.
-- [ ] T018 [P] Add the `completion` operation to `benches/lsp.rs`, timed at each sampled reference with its last character removed:
+- [x] T018 [P] Add the `completion` operation to `benches/lsp.rs`, timed at each sampled reference with its last character removed:
   - count an answer with no items as an error, as an empty hover is;
   - check p95 < 10 ms on the largest repository (FR-011, SC-002), and if not, move documentation to `completionItem/resolve` (research R8);
   - explain the operation, its positions and its error rule in `docs/Benchmark-Method.md`, as principle IV requires before numbers are reported.
-- [ ] T019 Amend `.specify/memory/constitution.md` principle IV to list completion among the measured operations; version 1.5.0.
-- [ ] T020 [P] Update the `src/workspace.rs` layout line in `CLAUDE.md` to name completion.
+- [x] T019 Amend `.specify/memory/constitution.md` principle IV to list completion among the measured operations; version 1.5.0.
+- [x] T020 [P] Update the `src/workspace.rs` layout line in `CLAUDE.md` to name completion.
 - [x] T022 Cap answers at 200 items, ordered current feature, then id, then feature name, in `src/workspace.rs` (FR-012, research R10); test the cut and the order, and let the corpus round trip accept an entity missing only from a full answer.
 - [ ] T021 Verify with the project `verify` skill: `mise run check` (001's tests unchanged, SC-005), `mise run test:corpus`, `mise run test:nvim --container`, `mise run test:vscode`. Then mark the finished tasks here and run `/speckit-analyze`.
 
