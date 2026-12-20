@@ -27,20 +27,20 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T001 Parse the completion context in `src/workspace.rs`. Implement `reference-prefix` from contracts/completion.md, building data-model.md `Completion Context.token`, `Completion Context.replace`, `Completion Context.namespace`, `Completion Context.prefix` and `Completion Context.marker` from the document's current text and a UTF-16 position (reuse `src/text.rs`). `Completion Context.replace` extends to the end of a reference under the cursor (FR-009). Lines inside mermaid fences give no context (FR-001). Mark the code for each production with `// completion: <rule>`, and extend the `grammar_rules` test in `src/syntax.rs` to check those markers against the EBNF in contracts/completion.md, as it does for 001's grammar (constitution principle I).
-- [ ] T002 Implement id matching (research R4) and insert forms in `src/workspace.rs`. The insert form follows data-model.md `Completion Item.insert` and the Insert Form table; a key with no form yields no item (research R5).
-- [ ] T003 Build completion items in `src/workspace.rs` per the "Each item" table of contracts/completion.md:
+- [x] T001 Parse the completion context in `src/workspace.rs`. Implement `reference-prefix` from contracts/completion.md, building data-model.md `Completion Context.token`, `Completion Context.replace`, `Completion Context.namespace`, `Completion Context.prefix` and `Completion Context.marker` from the document's current text and a UTF-16 position (reuse `src/text.rs`). `Completion Context.replace` extends to the end of a reference under the cursor (FR-009). Lines inside mermaid fences give no context (FR-001). Mark the code for each production with `// completion: <rule>`, and extend the `grammar_rules` test in `src/syntax.rs` to check those markers against the EBNF in contracts/completion.md, as it does for 001's grammar (constitution principle I).
+- [x] T002 Implement id matching (research R4) and insert forms in `src/workspace.rs`. The insert form follows data-model.md `Completion Item.insert` and the Insert Form table; a key with no form yields no item (research R5).
+- [x] T003 Build completion items in `src/workspace.rs` per the "Each item" table of contracts/completion.md:
   - one item per data-model.md `Completion Item.feature` and `Completion Item.key`;
   - `Completion Item.defs` with more than one entry appends `(defined N times)` to `detail`;
   - `Completion Item.rank` orders `sortText`;
   - documentation comes from the same `describe` text as hover (FR-004);
   - `filterText` is the token (research R3);
   - the feature name goes in `labelDetails` only when the client supports it, otherwise at the start of `detail`.
-- [ ] T004 Wire `textDocument/completion` in `src/server.rs`:
+- [x] T004 Wire `textDocument/completion` in `src/server.rs`:
   - `completionProvider` with the trigger characters of contracts/completion.md;
   - record `labelDetailsSupport` from `initialize`;
   - answer a `CompletionList` with `isIncomplete: true`, or an empty list when T001 finds no context.
-- [ ] T005 [P] Add test helpers in `tests/lsp.rs`: request completion at a position, apply an item's `textEdit`, and resolve the inserted text with `textDocument/definition` (the FR-006 round trip).
+- [x] T005 [P] Add test helpers in `tests/lsp.rs`: request completion at a position, apply an item's `textEdit`, and resolve the inserted text with `textDocument/definition` (the FR-006 round trip).
 
 **Checkpoint**: completion answers, with no context handled yet beyond parsing.
 
@@ -50,8 +50,8 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 **Independent Test**: In 002-sharing's spec, request completion on the id both fixture features define. Two items come back, 002's first; each round-trips to its own definition.
 
-- [ ] T006 [US1] Answer bare id-prefix contexts in `src/workspace.rs`: one item per matching (feature, key) across the root, data-model entities excluded (FR-002, FR-005, FR-008).
-- [ ] T007 [P] [US1] Stdio tests in `tests/lsp.rs`, covering spec story 1's scenarios:
+- [x] T006 [US1] Answer bare id-prefix contexts in `src/workspace.rs`: one item per matching (feature, key) across the root, data-model entities excluded (FR-002, FR-005, FR-008).
+- [x] T007 [P] [US1] Stdio tests in `tests/lsp.rs`, covering spec story 1's scenarios:
   - the shared id: order, bare versus `001:` insert, and the duplicate in 002-sharing shown once and marked;
   - a partial id with fewer leading zeros;
   - 003-import-a's id inserted with its full directory name;
@@ -67,8 +67,8 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 **Independent Test**: Request completion after `001:` (all of 001-photo-albums' entities, data-model entities included), and again after `001:` then `FR-` (only its requirements). Each round-trips.
 
-- [ ] T008 [US2] Answer namespace-prefix contexts (features as `Module` items whose `detail` is the feature's title, per contracts/completion.md, inserting the shortest unique namespace and `:`) and qualified contexts (that feature's entities matching the id or name prefix) in `src/workspace.rs` (FR-003, FR-008).
-- [ ] T009 [P] [US2] Stdio tests in `tests/lsp.rs` covering spec story 2's scenarios:
+- [x] T008 [US2] Answer namespace-prefix contexts (features as `Module` items whose `detail` is the feature's title, per contracts/completion.md, inserting the shortest unique namespace and `:`) and qualified contexts (that feature's entities matching the id or name prefix) in `src/workspace.rs` (FR-003, FR-008).
+- [x] T009 [P] [US2] Stdio tests in `tests/lsp.rs` covering spec story 2's scenarios:
   - namespace prefix `00`;
   - `001:` with nothing after it;
   - `001:` then an id prefix;
@@ -83,8 +83,8 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 **Independent Test**: Each editor's e2e test types an id prefix and a namespace, accepts an item and asserts the inserted text. A typed sentence opens no list.
 
-- [ ] T010 [US3] Answer story-marker contexts in `src/workspace.rs`: only the document's own feature's stories, inserting `US<n>` inside the brackets (FR-007).
-- [ ] T011 [P] [US3] Stdio tests in `tests/lsp.rs`: a marker in 001-photo-albums' `tasks.md` offers only its stories; each word of a prose sentence and positions inside a mermaid fence give empty lists (FR-001).
+- [x] T010 [US3] Answer story-marker contexts in `src/workspace.rs`: only the document's own feature's stories, inserting `US<n>` inside the brackets (FR-007).
+- [x] T011 [P] [US3] Stdio tests in `tests/lsp.rs`: a marker in 001-photo-albums' `tasks.md` offers only its stories; each word of a prose sentence and positions inside a mermaid fence give empty lists (FR-001).
 - [ ] T012 [US3] Add an `on_attach` to `editors/nvim/lsp/ledger_lsp.lua` that calls `vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })` (research R7, FR-010).
 - [ ] T013 [US3] Extend `editors/nvim/test/e2e.lua`: type an id prefix, accept the first item, assert the inserted reference. Run on every version in `editors/nvim/test/versions.txt` (SC-004, research R3's risk).
 - [ ] T014 [P] [US3] Extend `editors/vscode/src/test/e2e.ts`: trigger completion on an id prefix, accept the first item, assert the inserted reference (SC-004).

@@ -23,6 +23,8 @@ struct State {
     /// What was last published per file, so unchanged sets are not resent.
     published: HashMap<PathBuf, Vec<Diagnostic>>,
     watch_dynamic: bool,
+    /// The client shows `CompletionItem.labelDetails`.
+    label_details: bool,
     /// Set once the first scan has been swapped in.
     scanned: bool,
     /// Files changed on disk or closed while the first scan ran. The scan
@@ -155,12 +157,29 @@ impl LanguageServer for Backend {
             .and_then(|w| w.did_change_watched_files)
             .and_then(|d| d.dynamic_registration)
             .unwrap_or(false);
+        st.label_details = params
+            .capabilities
+            .text_document
+            .as_ref()
+            .and_then(|t| t.completion.as_ref())
+            .and_then(|c| c.completion_item.as_ref())
+            .and_then(|i| i.label_details_support)
+            .unwrap_or(false);
         Ok(InitializeResult {
             capabilities: ServerCapabilities {
                 text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
                 definition_provider: Some(OneOf::Left(true)),
                 references_provider: Some(OneOf::Left(true)),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
+                completion_provider: Some(CompletionOptions {
+                    trigger_characters: Some(
+                        [":", "-", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+                            .map(String::from)
+                            .to_vec(),
+                    ),
+                    resolve_provider: Some(false),
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
             server_info: Some(ServerInfo {
@@ -311,6 +330,20 @@ impl LanguageServer for Backend {
             }),
             range: Some(range),
         }))
+    }
+
+    async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {
+        let pp = params.text_document_position;
+        let Some(p) = path_of(&pp.text_document.uri) else {
+            return Ok(None);
+        };
+        let st = self.state.read().unwrap();
+        let items = st.ws.completion(&p, pp.position, st.label_details);
+        // The server filters; ask again on every keystroke (research R3).
+        Ok(Some(CompletionResponse::List(CompletionList {
+            is_incomplete: true,
+            items,
+        })))
     }
 }
 

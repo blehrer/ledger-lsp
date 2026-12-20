@@ -289,3 +289,212 @@ fn watched_file_events_reindex_closed_files() {
     assert_eq!(codes(&c.wait_diagnostics(&uri(&tasks))), before);
     c.shutdown();
 }
+
+// ---- Completion (feature 002) ----
+
+/// Appends `line` to the open document `path` and returns the position at its end.
+fn type_line(c: &mut Client, path: &std::path::Path, version: i64, line: &str) -> (String, u32, u32) {
+    let mut text = std::fs::read_to_string(path).unwrap();
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(line);
+    text.push('\n');
+    c.change(path, version, &text);
+    let line_no = text.lines().count() as u32 - 1;
+    (text, line_no, line.encode_utf16().count() as u32)
+}
+
+fn complete(c: &mut Client, path: &std::path::Path, line: u32, ch: u32) -> Value {
+    let v = c.request("textDocument/completion", Client::at(path, line, ch));
+    assert_eq!(v["isIncomplete"], true, "{v}");
+    v
+}
+
+/// Labels of the items, in `sortText` order.
+fn labels(v: &Value) -> Vec<String> {
+    let mut items: Vec<&Value> = v["items"].as_array().unwrap().iter().collect();
+    items.sort_by_key(|i| i["sortText"].as_str().unwrap_or_default().to_string());
+    items.iter().map(|i| i["label"].as_str().unwrap().to_string()).collect()
+}
+
+/// Applies `item`'s edit to `text`, sends it, and returns the definitions of
+/// the inserted reference (FR-006). Restores `text` afterwards.
+fn round_trip(c: &mut Client, path: &std::path::Path, version: i64, text: &str, item: &Value) -> Vec<(String, u64)> {
+    let e = &item["textEdit"];
+    let line = e["range"]["start"]["line"].as_u64().unwrap() as usize;
+    let (s, t) = (
+        e["range"]["start"]["character"].as_u64().unwrap() as usize,
+        e["range"]["end"]["character"].as_u64().unwrap() as usize,
+    );
+    let new_text = e["newText"].as_str().unwrap();
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    let units: Vec<u16> = lines[line].encode_utf16().collect();
+    lines[line] = format!(
+        "{}{}{}",
+        String::from_utf16(&units[..s]).unwrap(),
+        new_text,
+        String::from_utf16(&units[t..]).unwrap()
+    );
+    c.change(path, version, &(lines.join("\n") + "\n"));
+    let at = (s + new_text.encode_utf16().count() - 1) as u32;
+    let d = locs(&c.definition(path, line as u32, at));
+    c.change(path, version + 1, text);
+    d
+}
+
+fn item<'a>(v: &'a Value, label: &str) -> &'a Value {
+    v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["label"] == label)
+        .unwrap_or_else(|| panic!("no item {label} in {v}"))
+}
+
+#[test]
+fn completion_bottom_up_orders_current_feature_first() {
+    let mut c = start();
+    let doc = spec("002-sharing/spec.md");
+    c.open(&doc);
+    let (text, line, ch) = type_line(&mut c, &doc, 2, "Also FR-003");
+    let v = complete(&mut c, &doc, line, ch);
+    assert_eq!(labels(&v), ["FR-003", "001:FR-003"]);
+    // 002-sharing defines it twice: one item, marked.
+    let own = item(&v, "FR-003");
+    assert!(own["detail"].as_str().unwrap().contains("(defined 2 times)"), "{own}");
+    assert!(own["detail"].as_str().unwrap().starts_with("002-sharing · "), "{own}");
+    assert_eq!(own["kind"], 18);
+    // Every insert resolves to its own feature's definition.
+    let mine = round_trip(&mut c, &doc, 3, &text, own);
+    assert!(
+        !mine.is_empty() && mine.iter().all(|(f, _)| f == "002-sharing/spec.md"),
+        "{mine:?}"
+    );
+    let theirs = round_trip(&mut c, &doc, 5, &text, item(&v, "001:FR-003"));
+    assert_eq!(theirs, [("001-photo-albums/spec.md".to_string(), 20)]);
+    // Documentation is the hover text of that definition.
+    let doc_text = item(&v, "001:FR-003")["documentation"]["value"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (l, col) = find(&spec("001-photo-albums/spec.md"), "FR-003");
+    let h = c.hover(&spec("001-photo-albums/spec.md"), l, col + 1);
+    assert_eq!(h["contents"]["value"].as_str().unwrap(), doc_text);
+    c.shutdown();
+}
+
+#[test]
+fn completion_matches_ids_by_value() {
+    let mut c = start();
+    let doc = spec("002-sharing/spec.md");
+    c.open(&doc);
+    let (_, line, ch) = type_line(&mut c, &doc, 2, "See FR-3");
+    assert_eq!(labels(&complete(&mut c, &doc, line, ch)), ["FR-003", "001:FR-003"]);
+    c.shutdown();
+}
+
+#[test]
+fn completion_qualifies_shared_numbers_and_top_level_documents() {
+    let mut c = start();
+    let doc = spec("002-sharing/spec.md");
+    c.open(&doc);
+    let (text, line, ch) = type_line(&mut c, &doc, 2, "Start at FR-001");
+    let v = complete(&mut c, &doc, line, ch);
+    assert_eq!(
+        labels(&v),
+        ["FR-001", "001:FR-001", "003-import-a:FR-001", "003-import-b:FR-001"]
+    );
+    let a = round_trip(&mut c, &doc, 3, &text, item(&v, "003-import-a:FR-001"));
+    assert_eq!(a, [("003-import-a/spec.md".to_string(), 2)]);
+
+    let readme = spec("README.md");
+    c.open(&readme);
+    let (_, line, ch) = type_line(&mut c, &readme, 2, "FR-00");
+    let v = complete(&mut c, &readme, line, ch);
+    assert!(labels(&v).iter().all(|l| l.contains(':')), "{v}");
+    assert!(labels(&v).contains(&"001:FR-002".to_string()));
+    c.shutdown();
+}
+
+#[test]
+fn completion_replaces_the_whole_reference_under_the_cursor() {
+    let mut c = start();
+    let doc = spec("002-sharing/spec.md");
+    c.open(&doc);
+    let (l, col) = find(&doc, "follows FR-003");
+    let start = col + "follows ".len() as u32;
+    let v = complete(&mut c, &doc, l, start + 4);
+    let e = &item(&v, "001:FR-003")["textEdit"]["range"];
+    assert_eq!(e["start"]["character"].as_u64(), Some(start as u64));
+    // The reference, not the sentence's full stop.
+    assert_eq!(e["end"]["character"].as_u64(), Some(start as u64 + 6));
+    c.shutdown();
+}
+
+#[test]
+fn completion_top_down_lists_a_features_entities() {
+    let mut c = start();
+    let doc = spec("002-sharing/spec.md");
+    c.open(&doc);
+    let (_, line, ch) = type_line(&mut c, &doc, 2, "Namespaces 00");
+    let v = complete(&mut c, &doc, line, ch);
+    assert_eq!(labels(&v), ["001:", "002:", "003-import-a:", "003-import-b:"]);
+    assert_eq!(item(&v, "001:")["kind"], 9);
+    assert_eq!(item(&v, "001:")["detail"], "Photo Albums");
+
+    let (_, line, ch) = type_line(&mut c, &doc, 3, "All of 001:");
+    let all = labels(&complete(&mut c, &doc, line, ch));
+    for want in ["001:FR-001", "001:SC-001", "001:US1", "001:T001", "001:Album"] {
+        assert!(all.contains(&want.to_string()), "{want} not in {all:?}");
+    }
+
+    let (text, line, ch) = type_line(&mut c, &doc, 4, "Only 001:FR-");
+    let v = complete(&mut c, &doc, line, ch);
+    assert_eq!(labels(&v), ["001:FR-001", "001:FR-002", "001:FR-003"]);
+    let d = round_trip(&mut c, &doc, 5, &text, item(&v, "001:FR-002"));
+    assert_eq!(d, [("001-photo-albums/spec.md".to_string(), 19)]);
+
+    let (_, line, ch) = type_line(&mut c, &doc, 7, "Named 001:Al");
+    assert_eq!(labels(&complete(&mut c, &doc, line, ch)), ["001:Album"]);
+
+    // 003 names two features: nothing to offer.
+    let (_, line, ch) = type_line(&mut c, &doc, 8, "Shared 003:FR-");
+    assert_eq!(labels(&complete(&mut c, &doc, line, ch)), Vec::<String>::new());
+    c.shutdown();
+}
+
+#[test]
+fn completion_in_a_story_marker_offers_local_stories() {
+    let mut c = start();
+    let tasks = spec("001-photo-albums/tasks.md");
+    c.open(&tasks);
+    let (text, line, ch) = type_line(&mut c, &tasks, 2, "- [ ] T006 [US");
+    let v = complete(&mut c, &tasks, line, ch);
+    assert_eq!(labels(&v), ["US1", "US2"]);
+    let d = round_trip(&mut c, &tasks, 3, &text, item(&v, "US2"));
+    assert_eq!(d, [("001-photo-albums/spec.md".to_string(), 10)]);
+    c.shutdown();
+}
+
+#[test]
+fn completion_stays_quiet_on_prose_and_in_mermaid() {
+    let mut c = start();
+    let doc = spec("002-sharing/spec.md");
+    c.open(&doc);
+    let sentence = "The USA team shares 10 albums at 2026 rates, see path/001-x and T or F.";
+    let (_, line, _) = type_line(&mut c, &doc, 2, sentence);
+    let mut col = 0u32;
+    for word in sentence.split(' ') {
+        col += word.encode_utf16().count() as u32;
+        let v = complete(&mut c, &doc, line, col);
+        assert_eq!(labels(&v), Vec::<String>::new(), "offered items after {word:?}");
+        col += 1;
+    }
+    let mut text = std::fs::read_to_string(&doc).unwrap();
+    text.push_str("```mermaid\nFR-00\n```\n");
+    c.change(&doc, 3, &text);
+    let line = text.lines().count() as u32 - 2;
+    assert_eq!(labels(&complete(&mut c, &doc, line, 5)), Vec::<String>::new());
+    c.shutdown();
+}

@@ -724,4 +724,26 @@ mod tests {
         );
         assert!(unknown.is_empty(), "markers naming no grammar rule: {unknown:?}");
     }
+
+    /// The same for feature 002's completion prefixes: every production in the
+    /// contract's EBNF has a `// completion:` marker in `workspace.rs`.
+    #[test]
+    fn completion_rules() {
+        let contract = include_str!("../specs/002-reference-completion/contracts/completion.md");
+        let ebnf = contract
+            .split("```ebnf")
+            .nth(1)
+            .and_then(|s| s.split("```").next())
+            .unwrap();
+        let rule = Regex::new(r"(?m)^([a-z][a-z0-9-]*)\s+::=").unwrap();
+        let rules: std::collections::BTreeSet<_> = rule.captures_iter(ebnf).map(|c| c[1].to_string()).collect();
+        let marker = Regex::new(r"// completion: ([a-z0-9-]+)").unwrap();
+        let code = include_str!("workspace.rs");
+        let marked: std::collections::BTreeSet<_> = marker.captures_iter(code).map(|c| c[1].to_string()).collect();
+        assert!(rules.len() >= 5, "found only {} completion rules", rules.len());
+        assert_eq!(
+            rules, marked,
+            "completion EBNF rules and `// completion:` markers differ"
+        );
+    }
 }
