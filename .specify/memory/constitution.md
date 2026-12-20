@@ -44,6 +44,13 @@ parsed until a spec asks for them.
 - Versions follow SemVer and are cut by release-please from Conventional
   Commits. A breaking change to the reference syntax is a major bump.
 
+## Documentation Conventions
+
+- Docs name Neovim's config directory as `~/.config/${NVIM_APPNAME:-nvim}`
+  (and the same for its data, state and cache directories), never a bare
+  `~/.config/nvim`, so the path is right for anyone who runs Neovim under
+  another app name.
+
 ## Secrets and CI Permissions
 
 No credential (token, key, password, certificate) is ever committed, printed
@@ -107,4 +114,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.5.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-20
+**Version**: 1.6.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-20
