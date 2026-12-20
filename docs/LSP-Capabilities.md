@@ -96,9 +96,8 @@ first scan.
 
 ## Implementation ideas for later
 
-Two data structures that Rust language servers often use. Neither pays for
-itself in ledger-lsp yet; they are noted here with the change that would make
-each worth it.
+Techniques that Rust language servers often use. None pays for itself in
+ledger-lsp yet; each is noted with the change that would make it worth it.
 
 | Idea | What it is | Worth it when |
 | --- | --- | --- |
