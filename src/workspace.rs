@@ -787,12 +787,22 @@ fn split_id_prefix(prefix: &str) -> Option<(Kind, &str)> {
 }
 
 /// The part of a canonical id after its kind letters (`FR-001` → `001`).
+/// Story numbers have no canonical padding, so they are padded to three
+/// digits here, as the other kinds are: typed `US-00` then reaches `US1`.
 fn id_digits(key: &Key) -> String {
     let d = key.display();
     match key.kind {
         Kind::Fr | Kind::Sc => d[3..].to_string(),
         Kind::Nfr => d[4..].to_string(),
-        Kind::Story => d[2..].to_string(),
+        Kind::Story => {
+            let n = &d[2..];
+            let end = n.find(|c: char| !c.is_ascii_digit()).unwrap_or(n.len());
+            if end == 0 {
+                n.to_string()
+            } else {
+                format!("{:0>3}{}", &n[..end], &n[end..])
+            }
+        }
         Kind::Task => d[1..].to_string(),
         Kind::Check => d[3..].to_string(),
         Kind::Entity => d,
@@ -1234,6 +1244,20 @@ mod tests {
         // Inside its own feature the bare id names it.
         let own = ws.completion(Path::new("/r/specs/amr/spec.md"), at(0, 6), true);
         assert_eq!(own.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(), ["FR-001"]);
+    }
+
+    #[test]
+    fn story_ids_match_typed_zeros_as_if_padded() {
+        let us = |n: &str| Key::new(Kind::Story, n);
+        // US-001 is a common spelling: its zeros reach US1 to US9 (research R4).
+        assert!(id_matches("US-00", &us("1")));
+        assert!(id_matches("US0", &us("12")));
+        assert!(!id_matches("US-00", &us("12")));
+        assert!(id_matches("US-001", &us("1")));
+        assert!(id_matches("US1", &us("12")));
+        assert!(!id_matches("US-0", &us("P1")));
+        // FR ids are padded already.
+        assert!(id_matches("FR-00", &Key::new(Kind::Fr, "7")));
     }
 
     #[test]

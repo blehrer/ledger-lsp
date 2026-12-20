@@ -77,7 +77,9 @@ entity's canonical id (`Key::display`, zero-padded) starts with it, or when
 the typed digits with leading zeros removed are a non-empty prefix of the
 entity's number without leading zeros. So typing `FR-` and `1` offers the
 requirements numbered 1, 10 to 19, and 100 and up, while `FR-` and `00`
-offers those numbered 1 to 9.
+offers those numbered 1 to 9. Story numbers, which `Key::display` does not
+pad, are padded to three digits for this comparison, so `US-00` offers
+`US1` to `US9` the way `FR-00` offers FR-001 to FR-009.
 Inserted ids use the canonical spelling, which keeps the definition's zero
 padding.
 
