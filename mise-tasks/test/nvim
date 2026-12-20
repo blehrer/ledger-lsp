@@ -8,7 +8,13 @@ set -euo pipefail
 # the test proves Neovim's paths follow NVIM_APPNAME (e2e.lua checks them).
 export NVIM_APPNAME=nvim.ledger-lsp
 if [ "${usage_container:-false}" != true ]; then
-  exec nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
+  # A fresh XDG home per run, removed on exit, so shada, logs and caches from
+  # one run never reach the next and nothing is left in the developer's home.
+  xdg=$(mktemp -d)
+  trap 'rm -rf "$xdg"' EXIT
+  export XDG_CONFIG_HOME=$xdg/config XDG_DATA_HOME=$xdg/data XDG_STATE_HOME=$xdg/state XDG_CACHE_HOME=$xdg/cache
+  nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
+  exit
 fi
 # The image copies in the host's target/release/ledger-lsp and installs the
 # x86_64 Neovim build, so the container path needs an x86_64 Linux host. On
