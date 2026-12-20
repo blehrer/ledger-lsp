@@ -899,7 +899,9 @@ impl Workspace {
             };
             for key in f.defs.keys() {
                 let hit = if key.kind == Kind::Entity {
-                    key.name.starts_with(cx.prefix.as_str())
+                    // 001's entity-name, which `name-prefix` also spells, is one
+                    // word: "001:Storage Box" would reference 001:Storage.
+                    NAME_PREFIX.is_match(&key.name) && key.name.starts_with(cx.prefix.as_str())
                 } else {
                     cx.prefix.is_empty() || id_matches(&cx.prefix, key)
                 };
@@ -1225,5 +1227,25 @@ mod tests {
         // Inside its own feature the bare id names it.
         let own = ws.completion(Path::new("/r/specs/amr/spec.md"), at(0, 6), true);
         assert_eq!(own.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(), ["FR-001"]);
+    }
+
+    #[test]
+    fn completion_skips_entities_a_qualified_reference_cannot_spell() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### Key Entities\n\n- **Storage Box**: Holds samples\n- **Sample**: One tube\n",
+            ),
+            ("/r/specs/002-b/spec.md", "see 001:\nsee 001:S\n"),
+        ]);
+        let labels = |line, col| -> Vec<String> {
+            ws.completion(Path::new("/r/specs/002-b/spec.md"), at(line, col), true)
+                .into_iter()
+                .map(|i| i.label)
+                .collect()
+        };
+        // "001:Storage Box" would read as 001:Storage: only one word can follow.
+        assert_eq!(labels(0, 8), ["001:Sample"]);
+        assert_eq!(labels(1, 9), ["001:Sample"]);
     }
 }

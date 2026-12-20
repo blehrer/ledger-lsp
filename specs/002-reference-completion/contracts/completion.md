@@ -61,7 +61,9 @@ only with the document's own feature's stories (FR-007).
 A namespace that matches no feature, or several, gets no items.
 
 Id matching follows research R4. Insert forms follow research R5. An entity
-that no namespace names alone is not offered.
+that no namespace names alone is not offered, and neither is a data-model
+entity whose name 001's `entity-name` cannot spell ("Storage Box": a
+qualified reference takes one word).
 
 ## Each item
 
