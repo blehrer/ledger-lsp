@@ -1,10 +1,11 @@
-//! `ledger-lsp def|refs|hover|complete|ids`: the server's lookups as
+//! `ledger-lsp def|refs|hover|complete|ids|hook`: the server's lookups as
 //! one-shot commands for agents (specs/004-agent-queries/contracts/cli.md).
 //!
 //! A query puts its argument in an unsaved document of the feature it is
 //! resolved in and asks the same `Workspace` methods the server asks, so the
 //! answers are the server's (research R2).
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -24,8 +25,16 @@ const USAGE: u8 = 2;
 const AMBIGUOUS: u8 = 3;
 
 /// Runs a query subcommand; `cmd` is `def`, `refs`, `hover`, `complete`,
-/// or `ids`.
+/// `ids` or `hook`.
 pub fn run(cmd: &str, args: &[String]) -> ExitCode {
+    if cmd == "hook" {
+        let mut input = String::new();
+        let _ = std::io::stdin().read_to_string(&mut input);
+        if let Some(out) = hook(&input) {
+            println!("{out}");
+        }
+        return ExitCode::SUCCESS;
+    }
     match query(cmd, args) {
         Ok((answer, json)) => {
             if json {
@@ -418,4 +427,39 @@ fn answer(
         answer.status = Status::Nothing;
     }
     Ok(answer)
+}
+
+/// The edit hook (contracts/cli.md, The edit hook): the strict check's
+/// diagnostics for the edited file's feature, as `PostToolUse` output, or
+/// nothing.
+pub fn hook(input: &str) -> Option<String> {
+    let event: Value = serde_json::from_str(input).ok()?;
+    let file = Path::new(event["tool_input"]["file_path"].as_str()?);
+    let file = if file.is_relative() {
+        Path::new(event["cwd"].as_str()?).join(file)
+    } else {
+        file.to_path_buf()
+    };
+    let (specs, feature) = feature_of(&file)?;
+    let name = feature.file_name()?.to_str()?;
+    let (lines, _) = crate::check::report(std::slice::from_ref(&specs));
+    let prefix = format!("{name}/");
+    let lines: Vec<String> = lines
+        .iter()
+        .filter(|l| l.starts_with(&prefix))
+        .map(|l| format!("specs/{l}"))
+        .collect();
+    if lines.is_empty() {
+        return None;
+    }
+    let context = format!(
+        "ledger-lsp check --strict: {} in specs/{name}\n{}",
+        if lines.len() == 1 {
+            "1 diagnostic".to_string()
+        } else {
+            format!("{} diagnostics", lines.len())
+        },
+        lines.join("\n")
+    );
+    Some(json!({ "hookSpecificOutput": { "hookEventName": "PostToolUse", "additionalContext": context } }).to_string())
 }

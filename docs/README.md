@@ -18,6 +18,7 @@ this copy.
 | [Reference Syntax](Reference-Syntax.md) | What counts as a definition and a reference |
 | [Diagnostics](Diagnostics.md) | `undefined`, `undefined-parent`, `ambiguous` |
 | [Editor Setup](Editor-Setup.md) | Neovim and VS Code |
+| [Agent Setup](Agent-Setup.md) | Query commands for coding agents, and the Claude Code edit hook |
 | [LSP Capabilities](LSP-Capabilities.md) | What the protocol offers, what ledger-lsp declares, candidates for later specs |
 | [Benchmark Method](Benchmark-Method.md) | How the p50/p95 numbers are measured, and where CI publishes them |
 | [Corpus Eval](Corpus-Eval.md) | The real Spec Kit repositories every change is checked against |

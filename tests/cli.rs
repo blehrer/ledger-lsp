@@ -344,3 +344,74 @@ fn exit_status_tells_found_nothing_ambiguous_and_usage_apart() {
     assert_eq!(outside.code, 2);
     assert!(outside.stderr.contains("no specs/"), "{}", outside.stderr);
 }
+
+// The edit hook (story 2).
+
+fn repo(name: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("ledger-lsp-hook-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    for f in ["001-a", "002-b"] {
+        std::fs::create_dir_all(root.join("specs").join(f)).unwrap();
+    }
+    std::fs::write(root.join("specs/001-a/spec.md"), "# A\n\n- **FR-001**: Does a thing.\n").unwrap();
+    std::fs::write(root.join("specs/002-b/spec.md"), "# B\n\nCites 001:FR-999.\n").unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    root
+}
+
+fn hook(root: &Path, file: &Path) -> Out {
+    let event = json!({
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Edit",
+        "cwd": root,
+        "tool_input": { "file_path": file },
+    });
+    run_in(root, &["hook"], &event.to_string())
+}
+
+#[test]
+fn hook_is_silent_on_a_clean_feature_and_reports_a_broken_one() {
+    let root = repo("edit");
+    let plan = root.join("specs/001-a/plan.md");
+    std::fs::write(&plan, "Implements FR-001.\n").unwrap();
+    let out = hook(&root, &plan);
+    assert_eq!(
+        (out.code, out.stdout.as_str()),
+        (0, ""),
+        "clean feature, though 002-b is broken"
+    );
+
+    std::fs::write(&plan, "Implements FR-001.\nAnd FR-404.\n").unwrap();
+    let out = hook(&root, &plan);
+    assert_eq!(out.code, 0);
+    let v = out.json();
+    assert_eq!(v["hookSpecificOutput"]["hookEventName"], "PostToolUse");
+    let context = v["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
+    let lines: Vec<&str> = context.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "ledger-lsp check --strict: 1 diagnostic in specs/001-a",
+            "specs/001-a/plan.md:2:5: undefined FR-404 is not defined in 001-a"
+        ]
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn hook_ignores_paths_outside_features_and_bad_input() {
+    let root = repo("ignore");
+    for file in [
+        root.join("src/main.rs"),
+        root.join("README.md"),
+        root.join("specs/README.md"),
+    ] {
+        let out = hook(&root, &file);
+        assert_eq!((out.code, out.stdout.as_str()), (0, ""), "{}", file.display());
+    }
+    for input in ["", "not json", "{}", r#"{"tool_input":{}}"#] {
+        let out = run_in(&root, &["hook"], input);
+        assert_eq!((out.code, out.stdout.as_str()), (0, ""), "{input:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

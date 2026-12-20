@@ -22,10 +22,10 @@ fn main() -> ExitCode {
             };
             ledger_lsp::check::run(&roots, strict)
         }
-        Some(cmd @ ("def" | "refs" | "hover" | "complete" | "ids")) => ledger_lsp::query::run(cmd, &args[1..]),
+        Some(cmd @ ("def" | "refs" | "hover" | "complete" | "ids" | "hook")) => ledger_lsp::query::run(cmd, &args[1..]),
         Some("--help" | "-h") => {
             println!(
-                "usage: ledger-lsp            language server on stdio\n       ledger-lsp check [--strict] [DIR]...\n                             print diagnostics, exit 1 on errors (and on warnings with --strict)\n       ledger-lsp def|refs|hover REF [--in FEATURE] [--json]\n       ledger-lsp complete PREFIX [--in FEATURE] [--json]\n       ledger-lsp ids FEATURE [--json]\n                             answer as the server does; exit 0 found, 1 nothing, 3 ambiguous, 2 usage"
+                "usage: ledger-lsp            language server on stdio\n       ledger-lsp check [--strict] [DIR]...\n                             print diagnostics, exit 1 on errors (and on warnings with --strict)\n       ledger-lsp def|refs|hover REF [--in FEATURE] [--json]\n       ledger-lsp complete PREFIX [--in FEATURE] [--json]\n       ledger-lsp ids FEATURE [--json]\n                             answer as the server does; exit 0 found, 1 nothing, 3 ambiguous, 2 usage\n       ledger-lsp hook       Claude Code PostToolUse hook: strict check of the edited feature"
             );
             ExitCode::SUCCESS
         }
