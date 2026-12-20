@@ -41,6 +41,13 @@ pub struct Feature {
     entities: Option<(Vec<Box<str>>, AhoCorasick)>,
 }
 
+impl Feature {
+    /// The ids and entity names this feature defines.
+    pub fn keys(&self) -> impl Iterator<Item = &Key> {
+        self.defs.keys()
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct DefLoc {
     pub path: PathBuf,
@@ -821,7 +828,7 @@ fn sort_key(key: &Key) -> String {
 impl Workspace {
     /// The shortest namespace that names `f` alone in its root, if 001's
     /// `namespace` production can spell one (research R5).
-    fn namespace_for(&self, f: &Feature) -> Option<String> {
+    pub fn namespace_for(&self, f: &Feature) -> Option<String> {
         let number = f.number?;
         let shared = self
             .features
