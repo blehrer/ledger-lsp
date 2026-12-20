@@ -72,19 +72,39 @@ then, not guessed now.
 
 ## R4. Matching ids (FR-002, spec assumptions)
 
-**Decision**: A typed id prefix matches an entity of the same kind when the
-entity's canonical id (`Key::display`, zero-padded) starts with it, or when
-the typed digits with leading zeros removed are a non-empty prefix of the
-entity's number without leading zeros. So typing `FR-` and `1` offers the
-requirements numbered 1, 10 to 19, and 100 and up, while `FR-` and `00`
-offers those numbered 1 to 9. Story numbers, which `Key::display` does not
-pad, are padded to three digits for this comparison, so typing `US-` and
-`00` offers stories 1 to 9 the way `FR-` and `00` offers requirements 1 to 9.
-Inserted ids use the canonical spelling, which keeps the definition's zero
-padding.
+**Decision**: Each feature has a *spelling* per kind of id: the digit width
+most of its definitions and its own citations use, and for stories whether
+`US` is followed by a dash. A feature that shows none keeps the canonical
+spelling (`Key::display`: three digits, stories unpadded).
 
-**Rationale**: It follows 001's value rule (FR-1 is FR-001) and also keeps
-plain prefix typing working.
+A typed id prefix matches an entity of the same kind:
+- when the typed digits do not start with `0`, by 001's value rule: they are
+  a prefix of the entity's number without leading zeros. Typing `FR-` and
+  `1` offers the requirements numbered 1, 10 to 19, and 100 and up;
+- when they start with `0`, as a padded spelling: the entity's number,
+  padded to the typed digits' width or to the feature's width (three digits
+  when it shows none), starts with them. Typing `FR-` and `00` offers
+  requirements 1 to 9, `FR-` and `001` offers requirement 1 only, not 10 to
+  19, and `FR-` and `013` reaches requirement 1301 in a feature that writes
+  five digits. Stories follow the same rule.
+
+Inserted ids use the feature's spelling (one digit in openelis' features
+that write them so, five in traderX's, `US-` with a dash where stories are
+cited that way), unless that spelling would not name the entity, as a story
+number of four digits would not; then the canonical spelling.
+
+**Rationale**: The value rule (an id with fewer zeros cites the same entity)
+is 001's and keeps short typing working. Read as a value, typed zeros said
+nothing, so a whole padded id offered every number it was a prefix of:
+`FR-` and `001` also offered 10 to 19. Ids in the corpus are written one,
+three, four or five digits wide, and a fixed width would break the wider
+ones, so the width comes from the feature. Inserting in the feature's
+spelling keeps a reference reading like the ones around it.
+
+**Alternatives considered**: Dropping the value rule whenever the typed
+digits start with `0`. Rejected: in a five-digit feature, `FR-` and `013`
+would no longer reach requirement 1301. Keeping the value rule for zeros and
+only rewording the requirements. Rejected: the extra items stay.
 
 ## R5. Insert forms (FR-005, FR-006)
 

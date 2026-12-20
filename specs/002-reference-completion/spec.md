@@ -104,8 +104,8 @@ produces no completion list.
 ### Functional Requirements
 
 - **FR-001**: The server MUST offer completion items for entity references while the text before the cursor matches the start of a reference form that feature 001's grammar recognizes (an id, a partial id, a namespace, or a namespace followed by an id), as narrowed by the prefix rules of [contracts/completion.md](./contracts/completion.md), and MUST offer none elsewhere.
-- **FR-002**: For an id or partial id without a namespace, the server MUST offer one item per (feature, entity) pair whose id starts with the typed text, across every feature in the specs root, ordered with the current feature first, then by id, then by feature name.
-- **FR-003**: For a namespace or partial namespace, the server MUST offer the matching features; after a complete namespace and `:`, it MUST offer that feature's entities whose id starts with any typed id text.
+- **FR-002**: For an id or partial id without a namespace, the server MUST offer one item per (feature, entity) pair whose id matches the typed text (research R4), across every feature in the specs root, ordered with the current feature first, then by id, then by feature name.
+- **FR-003**: For a namespace or partial namespace, the server MUST offer the matching features; after a complete namespace and `:`, it MUST offer that feature's entities whose id matches any typed id text (research R4).
 - **FR-004**: Each item MUST show the entity's id, its feature, and the first line of its definition; its documentation MUST match the hover text for that entity.
 - **FR-005**: Accepting an item MUST insert the bare id when the entity belongs to the document's feature, and otherwise the shortest qualified form whose namespace matches exactly one feature (the feature number, or its full directory name when the number is shared).
 - **FR-006**: Every inserted reference MUST be a form feature 001's grammar recognizes, and MUST resolve, by feature 001's rules, to the entity of the item that inserted it, with no `undefined`, `undefined-parent` or namespace `ambiguous` diagnostic.
@@ -135,6 +135,6 @@ produces no completion list.
 
 - Entity kinds offered are those feature 001 defines: requirements (functional and non-functional), success criteria, user stories, tasks, checklist items and data-model entities.
 - Features that do not define a matching id are not offered; the `undefined` diagnostic already reports a missing definition.
-- Ids are matched with feature 001's value rules, so a typed id with fewer leading zeros still matches (as FR-1 cites FR-001); inserted ids keep the zero padding of the definition.
+- Ids are matched with feature 001's value rules, so a typed id with fewer leading zeros still matches (as FR-1 cites FR-001), while typed zeros are read as the padding the feature uses (research R4); inserted ids use the feature's own spelling.
 - Completion inserts references only; it does not create definitions, rename entities or edit other files.
 - The completion request uses the editor's ordinary completion mechanism; snippets and multi-file edits are out of scope.

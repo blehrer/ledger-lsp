@@ -39,9 +39,36 @@ pub struct Feature {
     files: BTreeSet<PathBuf>,
     defs: HashMap<Key, Vec<DefLoc>>,
     entities: Option<(Vec<Box<str>>, AhoCorasick)>,
+    /// How this feature writes each kind of id (research R4).
+    spellings: [Spelling; 7],
+}
+
+/// How a feature writes one kind of id: the digit width most of its
+/// definitions and local citations use, and for stories whether a dash
+/// follows `US`. `None` when nothing shows a spelling.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Spelling {
+    width: Option<usize>,
+    dash: bool,
+}
+
+impl Spelling {
+    /// The spelling of one written id (`FR-01301`, `US-001`, `T12`), if it
+    /// is an id and not a phrase like "User Story 1".
+    fn of(written: &str) -> Option<(usize, bool)> {
+        let rest = written.trim_start_matches(|c: char| c.is_ascii_uppercase());
+        let dash = rest.starts_with('-');
+        let rest = rest.strip_prefix('-').unwrap_or(rest);
+        let width = rest.bytes().take_while(u8::is_ascii_digit).count();
+        (width > 0 && rest.len() < written.len()).then_some((width, dash))
+    }
 }
 
 impl Feature {
+    fn spelling(&self, kind: Kind) -> Spelling {
+        self.spellings[kind as usize]
+    }
+
     /// The ids and entity names this feature defines.
     pub fn keys(&self) -> impl Iterator<Item = &Key> {
         self.defs.keys()
@@ -186,6 +213,7 @@ impl Workspace {
                     files: BTreeSet::new(),
                     defs: HashMap::new(),
                     entities: None,
+                    spellings: Default::default(),
                 }
             });
             f.files.insert(path.to_path_buf());
@@ -226,6 +254,48 @@ impl Workspace {
                 spec_entities.extend(f.parsed.defs.iter().map(|d| d.key.clone()));
             }
         }
+        // Spellings: counts of (width, dash) per kind, over definitions and
+        // the citations of this feature's own ids (no namespace).
+        let mut counts: HashMap<Kind, HashMap<(usize, bool), usize>> = HashMap::new();
+        for p in &feature.files {
+            let f = &self.files[p];
+            let lines: Vec<&str> = text::lines(&f.text).collect();
+            let written = f.parsed.defs.iter().map(|d| (&d.key, d.range)).chain(
+                f.parsed
+                    .refs
+                    .iter()
+                    .filter(|r| r.namespace.is_none())
+                    .map(|r| (&r.key, r.range)),
+            );
+            for (key, range) in written {
+                if key.kind == Kind::Entity || range.start.line != range.end.line {
+                    continue;
+                }
+                let Some(line) = lines.get(range.start.line as usize) else {
+                    continue;
+                };
+                let (a, b) = (
+                    text::byte_of_col(line, range.start.character),
+                    text::byte_of_col(line, range.end.character),
+                );
+                if let Some(sp) = line.get(a..b).and_then(Spelling::of) {
+                    *counts.entry(key.kind).or_default().entry(sp).or_default() += 1;
+                }
+            }
+        }
+        let mut spellings = [Spelling::default(); 7];
+        for (kind, c) in counts {
+            // Most used; on a tie, three digits, then the narrower.
+            if let Some(((width, dash), _)) = c
+                .into_iter()
+                .max_by_key(|&((w, d), n)| (n, w == 3, std::cmp::Reverse(w), d))
+            {
+                spellings[kind as usize] = Spelling {
+                    width: Some(width),
+                    dash,
+                };
+            }
+        }
         for p in &feature.files {
             for d in &self.files[p].parsed.defs {
                 if d.tentative && !spec_entities.contains(&d.key) {
@@ -251,6 +321,7 @@ impl Workspace {
         let feature = self.features.get_mut(dir).unwrap();
         feature.defs = defs;
         feature.title = title;
+        feature.spellings = spellings;
         if entities_changed {
             feature.entities = (!names.is_empty()).then(|| {
                 let ac = AhoCorasick::builder()
@@ -786,12 +857,14 @@ fn split_id_prefix(prefix: &str) -> Option<(Kind, &str)> {
     None
 }
 
-/// Whether a typed id prefix matches `key` (research R4). The typed digits
-/// are compared with the key's number padded to three digits, as
-/// `Key::display` pads every kind but stories: story numbers are padded
-/// here too, so typed `US-00` reaches `US1`. No allocation: this runs for
-/// every key of every feature on each keystroke.
-fn id_matches(prefix: &str, key: &Key) -> bool {
+/// Whether a typed id prefix matches `key` (research R4). Typed digits
+/// that start with `0` are read as a padded spelling: the key's number,
+/// padded to the typed digits' width or to the feature's (three digits when
+/// it shows none), must start with them. So `FR-001` matches FR-1 but not
+/// FR-12, and `FR-013` matches FR-01301 where ids have five digits. Other typed digits
+/// follow 001's value rule: `FR-1` matches 1, 10 to 19 and 100 and up. No
+/// allocation: this runs for every key of every feature on each keystroke.
+fn id_matches(prefix: &str, key: &Key, spelling: Spelling) -> bool {
     let Some((kind, typed)) = split_id_prefix(prefix) else {
         return false;
     };
@@ -799,16 +872,54 @@ fn id_matches(prefix: &str, key: &Key) -> bool {
         return false;
     }
     let n = &*key.name;
-    let run = n.bytes().take_while(u8::is_ascii_digit).count();
-    let pad = if run == 0 { 0 } else { 3usize.saturating_sub(run) };
-    let zeros = typed.len().min(pad);
-    if typed.as_bytes()[..zeros].iter().all(|&b| b == b'0') && n.starts_with(&typed[zeros..]) {
-        return true;
-    }
     let (p_typed, t) = typed.strip_prefix('P').map_or((false, typed), |r| (true, r));
     let (p_def, d) = n.strip_prefix('P').map_or((false, n), |r| (true, r));
-    let (t, d) = (t.trim_start_matches('0'), d.trim_start_matches('0'));
-    p_typed == p_def && !t.is_empty() && d.starts_with(t)
+    if p_typed != p_def {
+        return t.is_empty() && !p_typed;
+    }
+    if !t.starts_with('0') {
+        return d.trim_start_matches('0').starts_with(t);
+    }
+    let run = d.bytes().take_while(u8::is_ascii_digit).count();
+    if run == 0 {
+        return false;
+    }
+    // As wide as the typed digits (T009a), or as the feature writes ids
+    // (013 of 01301); never narrower than the number itself.
+    let typed_run = t.bytes().take_while(u8::is_ascii_digit).count();
+    let padded_starts = |width: usize| {
+        let (lead, rest) = t.split_at((width - run).min(t.len()));
+        lead.bytes().all(|b| b == b'0') && d.starts_with(rest)
+    };
+    padded_starts(typed_run.max(run)) || padded_starts(spelling.width.unwrap_or(3).max(run))
+}
+
+/// `key` as `spelling` writes it, if that spelling still names `key`
+/// (FR-006); otherwise the canonical `Key::display`.
+fn spell(key: &Key, spelling: Spelling) -> String {
+    let canonical = key.display();
+    let (Some(width), false) = (spelling.width, key.name.starts_with('P')) else {
+        return canonical;
+    };
+    let lead = match key.kind {
+        Kind::Fr => "FR-",
+        Kind::Nfr => "NFR-",
+        Kind::Sc => "SC-",
+        Kind::Task => "T",
+        Kind::Check => "CHK",
+        Kind::Story if spelling.dash => "US-",
+        Kind::Story => "US",
+        Kind::Entity => return canonical,
+    };
+    let n = &*key.name;
+    let digits = n.trim_start_matches('0');
+    let run = digits.bytes().take_while(u8::is_ascii_digit).count();
+    let written = format!("{lead}{}{digits}", "0".repeat(width.saturating_sub(run)));
+    if written == canonical || syntax::key_of_id(&written).as_ref() == Some(key) {
+        written
+    } else {
+        canonical
+    }
 }
 
 /// Most items in one answer (FR-012). A short prefix matches thousands in
@@ -919,10 +1030,10 @@ impl Workspace {
                     // word: "001:Storage Box" would reference 001:Storage.
                     NAME_PREFIX.is_match(&key.name) && key.name.starts_with(cx.prefix.as_str())
                 } else {
-                    cx.prefix.is_empty() || id_matches(&cx.prefix, key)
+                    cx.prefix.is_empty() || id_matches(&cx.prefix, key, f.spelling(key.kind))
                 };
                 if hit {
-                    picks.push((f, key, format!("{ns}:{}", key.display())));
+                    picks.push((f, key, format!("{ns}:{}", spell(key, f.spelling(key.kind)))));
                 }
             }
         } else {
@@ -940,14 +1051,14 @@ impl Workspace {
                     } else {
                         &cx.prefix
                     };
-                    if !id_matches(typed, key) {
+                    if !id_matches(typed, key, f.spelling(key.kind)) {
                         continue;
                     }
                     let insert = if mine {
-                        key.display()
+                        spell(key, f.spelling(key.kind))
                     } else {
                         match self.namespace_for(f) {
-                            Some(ns) => format!("{ns}:{}", key.display()),
+                            Some(ns) => format!("{ns}:{}", spell(key, f.spelling(key.kind))),
                             None => continue,
                         }
                     };
@@ -1266,6 +1377,17 @@ mod tests {
         assert_eq!(own.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(), ["FR-001"]);
     }
 
+    /// Labels offered at each position of one document, sorted.
+    fn labels_at(ws: &Workspace, doc: &str, line: u32, col: u32) -> Vec<String> {
+        let mut v: Vec<String> = ws
+            .completion(Path::new(doc), at(line, col), true)
+            .into_iter()
+            .map(|i| i.label)
+            .collect();
+        v.sort();
+        v
+    }
+
     #[test]
     fn completion_matches_typed_zeros_against_story_ids() {
         let ws = ws(&[
@@ -1273,23 +1395,54 @@ mod tests {
                 "/r/specs/001-a/spec.md",
                 "### User Story 1 - One\n### User Story 12 - Twelve\n### User Story P1 - Top\n",
             ),
-            ("/r/specs/001-a/tasks.md", "see US-00\nsee US0\nsee US-001\nsee US1\n"),
+            ("/r/specs/002-b/spec.md", "see US-00\nsee US0\nsee US-001\nsee US1\n"),
         ]);
-        let labels = |line, col| -> Vec<String> {
-            let mut v: Vec<String> = ws
-                .completion(Path::new("/r/specs/001-a/tasks.md"), at(line, col), true)
-                .into_iter()
-                .map(|i| i.label)
-                .collect();
-            v.sort();
-            v
-        };
-        // Stories written US-001 reach US1 the way FR-00 reaches FR-001 (research R4).
-        assert_eq!(labels(0, 9), ["US1"]);
-        assert_eq!(labels(1, 7), ["US1", "US12"]);
-        // The value rule (leading zeros dropped) still applies: 1 is a prefix of 12.
-        assert_eq!(labels(2, 10), ["US1", "US12"]);
-        assert_eq!(labels(3, 7), ["US1", "US12"]);
+        let doc = "/r/specs/002-b/spec.md";
+        // With no spelling to go by, story numbers pad to three digits, so
+        // US-00 reaches US1 the way FR-00 reaches FR-001 (research R4).
+        assert_eq!(labels_at(&ws, doc, 0, 9), ["001:US1"]);
+        assert_eq!(labels_at(&ws, doc, 1, 7), ["001:US1", "001:US12"]);
+        // Typed zeros mean the padded spelling: US-001 is not a prefix of US12.
+        assert_eq!(labels_at(&ws, doc, 2, 10), ["001:US1"]);
+        // Without a leading zero the value rule applies: 1 is a prefix of 12.
+        assert_eq!(labels_at(&ws, doc, 3, 7), ["001:US1", "001:US12"]);
+    }
+
+    #[test]
+    fn completion_matches_a_padded_id_only_against_itself() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "- **FR-001**: One\n- **FR-012**: Twelve\n"),
+            ("/r/specs/002-b/spec.md", "see FR-001\nsee FR-1\n"),
+        ]);
+        let doc = "/r/specs/002-b/spec.md";
+        assert_eq!(labels_at(&ws, doc, 0, 10), ["001:FR-001"]);
+        assert_eq!(labels_at(&ws, doc, 1, 8), ["001:FR-001", "001:FR-012"]);
+    }
+
+    #[test]
+    fn completion_uses_each_features_own_spelling() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "- **FR-01301**: Wide\n- **FR-01302**: Wider\n",
+            ),
+            ("/r/specs/002-b/spec.md", "- **FR-1**: One\n- **FR-12**: Twelve\n"),
+            ("/r/specs/003-c/spec.md", "### User Story 1 - One\n"),
+            ("/r/specs/003-c/tasks.md", "- [ ] T001 [US-001] Do it, as US-001 says\n"),
+            (
+                "/r/specs/004-d/spec.md",
+                "see 001:FR-013\nsee 002:FR-1\nsee 003:US-0\nsee FR-001\n",
+            ),
+        ]);
+        let doc = "/r/specs/004-d/spec.md";
+        // traderX-style five digits: typed 013 is the start of 01301.
+        assert_eq!(labels_at(&ws, doc, 0, 14), ["001:FR-01301", "001:FR-01302"]);
+        // openelis-style one digit is inserted as written.
+        assert_eq!(labels_at(&ws, doc, 1, 12), ["002:FR-1", "002:FR-12"]);
+        // Stories cited US-001 are inserted that way.
+        assert_eq!(labels_at(&ws, doc, 2, 12), ["003:US-001"]);
+        // FR-001 is FR-1 by value, but not the start of FR-01301 or FR-12.
+        assert_eq!(labels_at(&ws, doc, 3, 10), ["002:FR-1"]);
     }
 
     #[test]

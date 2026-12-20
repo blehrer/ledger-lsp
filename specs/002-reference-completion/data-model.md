@@ -43,9 +43,9 @@ One entity in one feature, or one feature as a namespace.
 
 | Case | Form |
 | --- | --- |
-| Entity in the document's own feature, bare or marker context | `key.display()` |
-| Feature number unique in the root | `<number as written in its directory name>:<display>` |
-| Number shared, directory name matches 001's `namespace` production | `<directory name>:<display>` |
+| Entity in the document's own feature, bare or marker context | the key in the feature's spelling (research R4) |
+| Feature number unique in the root | `<number as written in its directory name>:<spelled id>` |
+| Number shared, directory name matches 001's `namespace` production | `<directory name>:<spelled id>` |
 | Otherwise | none: the item is not offered |
 
 A qualified context keeps the namespace the author typed when it names one

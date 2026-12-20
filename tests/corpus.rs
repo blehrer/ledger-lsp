@@ -276,7 +276,7 @@ fn completion_round_trip_resolves_every_entity() {
                     for (dir, key, fname) in want {
                         let found = items.iter().find(|it| {
                             it.label_details.as_ref().and_then(|d| d.description.as_deref()) == Some(fname.as_str())
-                                && it.label.ends_with(&key.display())
+                                && it.data.as_ref().and_then(|d| d["id"].as_str()) == Some(key.display().as_str())
                         });
                         match found.and_then(|it| it.text_edit.as_ref()) {
                             Some(CompletionTextEdit::Edit(e)) => {
