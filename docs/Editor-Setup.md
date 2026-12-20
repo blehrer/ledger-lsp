@@ -24,7 +24,7 @@ vim.lsp.enable('ledger_lsp')
 ```
 
 Or copy [`editors/nvim/lsp/ledger_lsp.lua`](../editors/nvim/lsp/ledger_lsp.lua)
-into `~/.config/nvim/lsp/` and keep only the `vim.lsp.enable('ledger_lsp')`
+into `~/.config/${NVIM_APPNAME:-nvim}/lsp/` and keep only the `vim.lsp.enable('ledger_lsp')`
 line: Neovim reads configs from `lsp/` on `runtimepath`.
 
 If a completion plugin (nvim-cmp, blink.cmp) already asks language servers

@@ -18,7 +18,8 @@ evidence; quote the failing line, not the command, when one fails.
    `tests/corpus/snapshots/`. A diff is a change in behavior: read it, decide
    whether each line is a fix or a regression, then `mise run accept:corpus`
    and commit the snapshot with the code.
-3. **Neovim.** `mise run test:nvim` (headless, needs `nvim` 0.11+), or
+3. **Neovim.** `mise run test:nvim` (headless, needs `nvim` 0.11+; it runs Neovim as
+   `NVIM_APPNAME=nvim.ledger-lsp`, so your own config stays out), or
    `mise run test:nvim --container` (x86_64 Linux hosts) to run it in the VHS image and re-record
    `docs/media/nvim-demo.gif`. Open a few frames of the GIF to confirm what it
    shows: `ffmpeg -i docs/media/nvim-demo.gif -vf "select='not(mod(n\,60))'" -vsync vfr /tmp/f%02d.png`.
