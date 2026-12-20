@@ -106,7 +106,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 - [x] T019 Amend `.specify/memory/constitution.md` principle IV to list completion among the measured operations; version 1.5.0.
 - [x] T020 [P] Update the `src/workspace.rs` layout line in `CLAUDE.md` to name completion.
 - [x] T022 Cap answers at 200 items, ordered current feature, then id, then feature name, in `src/workspace.rs` (FR-012, research R10); test the cut and the order, and let the corpus round trip accept an entity missing only from a full answer.
-- [ ] T021 Verify with the project `verify` skill: `mise run check` (001's tests unchanged, SC-005), `mise run test:corpus`, `mise run test:nvim --container`, `mise run test:vscode`. Then mark the finished tasks here and run `/speckit-analyze`.
+- [x] T021 Verify with the project `verify` skill: `mise run check` (001's tests unchanged, SC-005), `mise run test:corpus`, `mise run test:nvim --container`, `mise run test:vscode`. Then mark the finished tasks here and run `/speckit-analyze`. Done 2026-12-20: check, test:corpus and test:vscode passed; test:nvim passed headless on 0.11.7, 0.12.7 and 0.13.0, and its container run (which re-records the demo GIF) was left to CI, as this session had no Docker daemon.
 
 ## Dependencies
 
