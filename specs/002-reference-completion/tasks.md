@@ -27,7 +27,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T001 Parse the completion context in `src/workspace.rs`. Implement `reference-prefix` from contracts/completion.md, building data-model.md `Completion Context.token`, `Completion Context.replace`, `Completion Context.namespace`, `Completion Context.prefix` and `Completion Context.marker` from the document's current text and a UTF-16 position (reuse `src/text.rs`). `Completion Context.replace` extends to the end of a reference under the cursor (FR-009). Lines inside mermaid fences give no context (FR-001).
+- [ ] T001 Parse the completion context in `src/workspace.rs`. Implement `reference-prefix` from contracts/completion.md, building data-model.md `Completion Context.token`, `Completion Context.replace`, `Completion Context.namespace`, `Completion Context.prefix` and `Completion Context.marker` from the document's current text and a UTF-16 position (reuse `src/text.rs`). `Completion Context.replace` extends to the end of a reference under the cursor (FR-009). Lines inside mermaid fences give no context (FR-001). Mark the code for each production with `// completion: <rule>`, and extend the `grammar_rules` test in `src/syntax.rs` to check those markers against the EBNF in contracts/completion.md, as it does for 001's grammar (constitution principle I).
 - [ ] T002 Implement id matching (research R4) and insert forms in `src/workspace.rs`. The insert form follows data-model.md `Completion Item.insert` and the Insert Form table; a key with no form yields no item (research R5).
 - [ ] T003 Build completion items in `src/workspace.rs` per the "Each item" table of contracts/completion.md:
   - one item per data-model.md `Completion Item.feature` and `Completion Item.key`;
@@ -67,7 +67,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 **Independent Test**: Request completion after `001:` (all of 001-photo-albums' entities, data-model entities included), and again after `001:` then `FR-` (only its requirements). Each round-trips.
 
-- [ ] T008 [US2] Answer namespace-prefix contexts (features as `Module` items inserting the shortest unique namespace and `:`) and qualified contexts (that feature's entities matching the id or name prefix) in `src/workspace.rs` (FR-003, FR-008).
+- [ ] T008 [US2] Answer namespace-prefix contexts (features as `Module` items whose `detail` is the feature's title, per contracts/completion.md, inserting the shortest unique namespace and `:`) and qualified contexts (that feature's entities matching the id or name prefix) in `src/workspace.rs` (FR-003, FR-008).
 - [ ] T009 [P] [US2] Stdio tests in `tests/lsp.rs` covering spec story 2's scenarios:
   - namespace prefix `00`;
   - `001:` with nothing after it;
@@ -90,16 +90,19 @@ No setup: the plan adds no crate, dependency, task or tool.
 - [ ] T014 [P] [US3] Extend `editors/vscode/src/test/e2e.ts`: trigger completion on an id prefix, accept the first item, assert the inserted reference (SC-004).
 - [ ] T015 [P] [US3] Document completion in `docs/Editor-Setup.md`, `README.md` and `docs/LSP-Capabilities.md`:
   - `docs/Editor-Setup.md`: the Neovim config-only snippet gains the `on_attach` line, and a note says how to opt out for completion plugins;
-  - `README.md` lists completion among the features;
+  - `README.md` and `docs/README.md` list completion among the features;
   - `docs/LSP-Capabilities.md` marks `completionProvider` as declared.
 
 **Checkpoint**: All three stories work in both editors.
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T016 [P] Corpus round-trip test in `tests/corpus.rs` per quickstart.md §2: every entity, requested on its full id and its namespace form, inserts a reference that resolves to it (SC-001).
+- [ ] T016 [P] Corpus round-trip test in `tests/corpus.rs` per quickstart.md §2: every entity, requested on its full id and its qualified form from one document per feature and from each top-level document, inserts a reference that resolves to it (SC-001).
 - [ ] T017 [P] Corpus prose test in `tests/corpus.rs`: at most 1% of word positions on reference-free lines get items (SC-003). If it fails, tune research R2's namespace floor.
-- [ ] T018 [P] Add the `completion` operation to `benches/lsp.rs`, timed at each sampled reference with its last character removed. Check p95 < 10 ms on the largest repository (FR-011, SC-002). If not, move documentation to `completionItem/resolve` (research R8).
+- [ ] T018 [P] Add the `completion` operation to `benches/lsp.rs`, timed at each sampled reference with its last character removed:
+  - count an answer with no items as an error, as an empty hover is;
+  - check p95 < 10 ms on the largest repository (FR-011, SC-002), and if not, move documentation to `completionItem/resolve` (research R8);
+  - explain the operation, its positions and its error rule in `docs/Benchmark-Method.md`, as principle IV requires before numbers are reported.
 - [ ] T019 Amend `.specify/memory/constitution.md` principle IV to list completion among the measured operations; version 1.5.0.
 - [ ] T020 [P] Update the `src/workspace.rs` layout line in `CLAUDE.md` to name completion.
 - [ ] T021 Verify with the project `verify` skill: `mise run check` (001's tests unchanged, SC-005), `mise run test:corpus`, `mise run test:nvim --container`, `mise run test:vscode`. Then mark the finished tasks here and run `/speckit-analyze`.

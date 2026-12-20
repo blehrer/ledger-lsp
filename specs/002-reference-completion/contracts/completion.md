@@ -69,11 +69,11 @@ that no namespace names alone is not offered.
 | --- | --- |
 | `label` | The inserted text |
 | `labelDetails.description` | Feature directory name, when the client declares `labelDetailsSupport` |
-| `detail` | The definition's first line; when the feature defines the id more than once, `(defined N times)` is appended. Without `labelDetailsSupport`, it starts with the feature directory name and ` · ` |
+| `detail` | For entities, the definition's first line; when the feature defines the id more than once, `(defined N times)` is appended. Without `labelDetailsSupport`, it starts with the feature directory name and ` · `. For features offered as namespaces, the feature's title |
 | `documentation` | Markdown, the same text `hover` shows for that definition (FR-004) |
 | `kind` | `Reference` (18) for entities, `Module` (9) for namespaces |
 | `filterText` | The token's text at request time (research R3) |
-| `sortText` | The current feature first, then by feature name, then by canonical id |
+| `sortText` | The current feature first, then by feature name, then by canonical id. Ids order by kind first, so a feature's entities are grouped by kind |
 | `textEdit` | `range`: from the token's start to the end of the reference under the cursor, or to the cursor if there is none (FR-009). `newText`: the insert form |
 
 The list has `isIncomplete: true`.

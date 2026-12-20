@@ -49,7 +49,7 @@ for the decisions and
 
 | Principle | How this plan meets it |
 | --- | --- |
-| I. Grammar is the contract | Recognition doesn't change, so `contracts/grammar` and the parser markers stay as they are. The completion prefixes are written as EBNF in [contracts/completion.md](./contracts/completion.md), and every inserted form is a production of 001's `reference` (FR-006). |
+| I. Grammar is the contract | Recognition doesn't change, so `contracts/grammar` and the parser markers stay as they are. The completion prefixes are written as EBNF in [contracts/completion.md](./contracts/completion.md), with `// completion: <rule>` markers that the `grammar_rules` test checks, and every inserted form is a production of 001's `reference` (FR-006). |
 | II. Prove it on real specs | Corpus round-trip test (SC-001) and prose test (SC-003) over the five pinned repositories. 001's corpus snapshot is unchanged. |
 | III. Test behavior | Completion is tested over stdio in `tests/lsp.rs` and in both editors' e2e tests (SC-004). There are no unit tests of internal helpers. |
 | IV. Measured latency | `completion` joins `benches/lsp.rs` and is published with the other operations (FR-011). The principle's list of operations gains "completion" in an amendment (see below). |
