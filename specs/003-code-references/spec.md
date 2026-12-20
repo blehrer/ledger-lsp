@@ -107,6 +107,7 @@ file, hovers over a citation in a comment, and asserts the hover text.
 - **Ignored and generated files**: files excluded by the repository's ignore files are not indexed, as for Markdown.
 - **Parse failures**: a file that is not valid in its language is still scanned in the comments and strings that can be found; the server never stops indexing the workspace because of one file.
 - **Unsaved edits**: open documents contribute their current text, as for Markdown.
+- **Indexing still running**: requests on an open file are answered at once from what is indexed so far; definitions in files not yet read appear once indexing finishes.
 
 ## Requirements *(mandatory)*
 
@@ -126,6 +127,7 @@ file, hovers over a citation in a comment, and asserts the hover text.
 - **FR-012**: The Neovim config and the VS Code extension MUST attach the server to every listed type. Each editor's end-to-end test MUST hover over a citation in at least one non-Markdown file.
 - **FR-013**: Reference completion, once feature 002 provides it, MUST be offered in comments and strings of these files, and nowhere else in them.
 - **FR-014**: The benchmarks MUST report initial indexing time including these files, and p50 and p95 for definition, references and hover requested from them.
+- **FR-015**: The initial index of the workspace MUST NOT hold up requests: while it runs, the server MUST answer every request from what is indexed so far, including all open documents, and MUST publish complete diagnostics once it finishes.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -138,7 +140,7 @@ file, hovers over a citation in a comment, and asserts the hover text.
 
 - **SC-001**: For every listed type, a fixture file with a reference in a comment, in a string and in an identifier yields exactly the first two as references.
 - **SC-002**: On the corpus repositories, a hand-checked sample of citations in code comments and strings is found with at least 99% recall, and no reference is reported outside a comment or string.
-- **SC-003**: Initial indexing of the largest corpus repository, code included, finishes in under 2 seconds on the CI runner. Definition, references and hover keep the p95 budget of 001:SC-002.
+- **SC-003**: Initial indexing of the largest corpus repository, code included, finishes in under 2 seconds on the CI runner. Definition, references and hover keep the p95 budget of 001:SC-002. While that index runs, hover on an open file is answered within the same budget.
 - **SC-004**: Both editors' end-to-end tests hover over a citation in a non-Markdown file and pass.
 - **SC-005**: All tests of features 001 and 002 pass unchanged, and the corpus snapshot of Markdown references does not change.
 
