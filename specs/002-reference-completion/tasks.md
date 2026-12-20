@@ -85,8 +85,8 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 - [x] T010 [US3] Answer story-marker contexts in `src/workspace.rs`: only the document's own feature's stories, inserting `US<n>` inside the brackets (FR-007).
 - [x] T011 [P] [US3] Stdio tests in `tests/lsp.rs`: a marker in 001-photo-albums' `tasks.md` offers only its stories; each word of a prose sentence and positions inside a mermaid fence give empty lists (FR-001).
-- [ ] T012 [US3] Add an `on_attach` to `editors/nvim/lsp/ledger_lsp.lua` that calls `vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })` (research R7, FR-010).
-- [ ] T013 [US3] Extend `editors/nvim/test/e2e.lua`: type an id prefix, accept the first item, assert the inserted reference. Run on every version in `editors/nvim/test/versions.txt` (SC-004, research R3's risk).
+- [x] T012 [US3] Add an `on_attach` to `editors/nvim/lsp/ledger_lsp.lua` that calls `vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })` (research R7, FR-010).
+- [x] T013 [US3] Extend `editors/nvim/test/e2e.lua`: type an id prefix, accept the first item, assert the inserted reference. Run on every version in `editors/nvim/test/versions.txt` (SC-004, research R3's risk).
 - [ ] T014 [P] [US3] Extend `editors/vscode/src/test/e2e.ts`: trigger completion on an id prefix, accept the first item, assert the inserted reference (SC-004).
 - [ ] T015 [P] [US3] Document completion in `docs/Editor-Setup.md`, `README.md` and `docs/LSP-Capabilities.md`:
   - `docs/Editor-Setup.md`: the Neovim config-only snippet gains the `on_attach` line, and a note says how to opt out for completion plugins;

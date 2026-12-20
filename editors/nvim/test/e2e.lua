@@ -56,5 +56,31 @@ p.context = { includeDeclaration = false }
 local refs = request('textDocument/references', p) or {}
 check('references of FR-002 span five files', #refs == 5, refs)
 
+-- Completion: typed keys only run in Neovim's main loop, which this script
+-- holds, so a second Neovim with the same config does the typing over RPC.
+local child = vim.fn.jobstart({ vim.v.progpath, '--embed', '--headless', '-u', repo .. '/editors/nvim/test/init.lua' }, { rpc = true })
+local function remote(fn, ...) return vim.rpcrequest(child, fn, ...) end
+local function remote_lua(code) return remote('nvim_exec_lua', code, {}) end
+remote('nvim_command', 'edit ' .. repo .. '/tests/fixtures/specs/002-sharing/spec.md')
+local child_attached = vim.wait(10000, function()
+  return remote_lua("return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' })") > 0
+end, 50)
+check('completion: client attaches in a second instance', child_attached)
+vim.wait(1000, function() return remote_lua("return vim.lsp.get_clients({ bufnr = 0 })[1].initialized") end, 50)
+remote('nvim_set_option_value', 'completeopt', 'menu,menuone,noselect', {})
+remote('nvim_input', 'GoAlso 001:FR-0')
+local menu = vim.wait(5000, function() return remote('nvim_call_function', 'pumvisible', {}) == 1 end, 20)
+check('completion menu opens on a typed prefix', menu)
+remote('nvim_input', '<C-n><C-y><Esc>')
+vim.wait(3000, function() return remote('nvim_get_mode').mode == 'n' end, 20)
+local inserted
+vim.wait(2000, function()
+  inserted = remote('nvim_get_current_line')
+  return inserted == 'Also 001:FR-001'
+end, 20)
+check('accepting the first item inserts 001:FR-001', inserted == 'Also 001:FR-001', inserted)
+vim.rpcnotify(child, 'nvim_command', 'qa!')
+vim.fn.jobwait({ child }, 2000)
+
 io.stdout:write(failures == 0 and 'PASS\n' or ('FAILED ' .. failures .. '\n'))
 vim.cmd(failures == 0 and 'qa!' or 'cq!')

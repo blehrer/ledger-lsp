@@ -7,4 +7,10 @@ return {
   -- its features (without a root the server only sees the open file).
   root_markers = { '.specify', 'specs', '.git' },
   workspace_required = false,
+  -- Reference completion with Neovim's built-in client. The list opens on
+  -- the server's trigger characters (":", "-" and digits). If you use a
+  -- completion plugin instead, override on_attach.
+  on_attach = function(client, bufnr)
+    vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })
+  end,
 }
