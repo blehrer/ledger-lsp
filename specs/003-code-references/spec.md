@@ -107,6 +107,7 @@ file, hovers over a citation in a comment, and asserts the hover text.
 - **Ignored and generated files**: files excluded by the repository's ignore files are not indexed, as for Markdown.
 - **Parse failures**: a file that is not valid in its language is still scanned in the comments and strings that can be found; the server never stops indexing the workspace because of one file.
 - **Unsaved edits**: open documents contribute their current text, as for Markdown.
+- **A file changes on disk while it is open** (a branch switch, a formatter): the editor text stays authoritative until the document is closed, then the file on disk is read.
 - **Indexing still running**: requests on an open file are answered at once from what is indexed so far; definitions in files not yet read appear once indexing finishes.
 
 ## Requirements *(mandatory)*
@@ -128,6 +129,10 @@ file, hovers over a citation in a comment, and asserts the hover text.
 - **FR-013**: Reference completion, once feature 002 provides it, MUST be offered in comments and strings of these files, and nowhere else in them.
 - **FR-014**: The benchmarks MUST report initial indexing time including these files, and p50 and p95 for definition, references and hover requested from them.
 - **FR-015**: The initial index of the workspace MUST NOT hold up requests: while it runs, the server MUST answer every request from what is indexed so far, including all open documents, and MUST publish complete diagnostics once it finishes.
+- **FR-016**: Open documents MUST take precedence over files on disk:
+  - an open document MUST be indexed from its editor text as soon as it is opened or changed, ahead of any background reading of files on disk;
+  - while a document is open, a change to its file on disk MUST NOT replace the editor text, until the document is closed;
+  - background reading of files on disk MUST NOT delay answers to requests.
 
 ### Key Entities *(include if feature involves data)*
 
