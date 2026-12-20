@@ -2,7 +2,7 @@
 
 A language server for [Spec Kit](https://github.com/github/spec-kit) entity
 references. It reads `specs/<feature>/` the way `/speckit.*` commands write it,
-and gives every editor definitions, references, hover and diagnostics for ids
+and gives every editor definitions, references, hover, diagnostics and completion for ids
 like `FR-001`, `SC-002`, `US1`, `T012`, `CHK003` and key entities, locally or
 namespaced under a feature: `002:FR-003`.
 

@@ -27,7 +27,7 @@ before relying on a detail.
 | `hoverProvider` | Yes, Markdown |
 | Diagnostics | Pushed with `textDocument/publishDiagnostics`, which needs no capability |
 | `workspace/didChangeWatchedFiles` | Registered after `initialized`, when the client supports it |
-| `completionProvider` | Planned in spec 002, reference completion |
+| `completionProvider` | Yes: references, triggered by `:`, `-` and digits ([spec 002](../specs/002-reference-completion/spec.md)) |
 
 ## The other server capabilities
 
@@ -82,7 +82,7 @@ first scan.
 | Client capability | Why it matters |
 | --- | --- |
 | `textDocument.hover.contentFormat` | Hover text is Markdown. Both supported editors render it. |
-| `textDocument.completion.completionItem.labelDetailsSupport` | Spec 002 puts the feature name in `labelDetails`; a client without it needs the name in `detail` too. |
+| `textDocument.completion.completionItem.labelDetailsSupport` | Completion puts the feature name in `labelDetails`; for a client without it, `detail` starts with the name instead. |
 | `textDocument.completion.completionItem.snippetSupport` | Unused: completion inserts plain text. |
 | `workspace.didChangeWatchedFiles.dynamicRegistration` | Checked before file watchers are registered. |
 

@@ -88,7 +88,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 - [x] T012 [US3] Add an `on_attach` to `editors/nvim/lsp/ledger_lsp.lua` that calls `vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })` (research R7, FR-010).
 - [x] T013 [US3] Extend `editors/nvim/test/e2e.lua`: type an id prefix, accept the first item, assert the inserted reference. Run on every version in `editors/nvim/test/versions.txt` (SC-004, research R3's risk).
 - [x] T014 [P] [US3] Extend `editors/vscode/src/test/e2e.ts`: trigger completion on an id prefix, accept the first item, assert the inserted reference (SC-004).
-- [ ] T015 [P] [US3] Document completion in `docs/Editor-Setup.md`, `README.md` and `docs/LSP-Capabilities.md`:
+- [x] T015 [P] [US3] Document completion in `docs/Editor-Setup.md`, `README.md` and `docs/LSP-Capabilities.md`:
   - `docs/Editor-Setup.md`: the Neovim config-only snippet gains the `on_attach` line, and a note says how to opt out for completion plugins;
   - `README.md` and `docs/README.md` list completion among the features;
   - `docs/LSP-Capabilities.md` marks `completionProvider` as declared.

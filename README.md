@@ -1,7 +1,7 @@
 # ledger-lsp
 
 A language server for [Spec Kit](https://github.com/github/spec-kit) entity
-references: definitions, references, hover and diagnostics for `FR-001`,
+references: definitions, references, hover, diagnostics and completion for `FR-001`,
 `SC-002`, `US1`, `T012`, `CHK003` and key entities, within a feature or
 namespaced under another one (`002:FR-003`, `002-sharing:FR-003`).
 
