@@ -50,6 +50,9 @@ parsed until a spec asks for them.
   (and the same for its data, state and cache directories), never a bare
   `~/.config/nvim`, so the path is right for anyone who runs Neovim under
   another app name.
+- Every Neovim a test, task or check starts runs with
+  `NVIM_APPNAME=nvim.ledger-lsp`, so no user config, plugin or shada reaches
+  the run, and the Neovim e2e test checks that Neovim's paths follow it.
 
 ## Secrets and CI Permissions
 

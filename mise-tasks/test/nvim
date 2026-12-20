@@ -4,6 +4,9 @@
 #USAGE flag "--container" help="Run in the VHS container on NVIM_VERSION (from editors/nvim/test/versions.txt, default newest); the newest also records docs/media/nvim-demo.gif unless LEDGER_RECORD=0"
 #USAGE flag "--all-versions" help="With --container: run every version in versions.txt, then report which failed"
 set -euo pipefail
+# Its own app name, so no user config, plugin or shada leaks into the run, and
+# the test proves Neovim's paths follow NVIM_APPNAME (e2e.lua checks them).
+export NVIM_APPNAME=nvim.ledger-lsp
 if [ "${usage_container:-false}" != true ]; then
   exec nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
 fi
@@ -29,7 +32,7 @@ run() { # run VERSION: build the image for it and run the e2e inside
   echo "== Neovim $version (record=$record)"
   docker build -q -f editors/nvim/test/Dockerfile -t "ledger-lsp-nvim:$version" \
     --build-arg NVIM_VERSION="$version" --build-arg NVIM_SHA256="$sha" . >/dev/null || return 1
-  docker run --rm -e LEDGER_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "ledger-lsp-nvim:$version" || return 1
+  docker run --rm -e NVIM_APPNAME -e LEDGER_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "ledger-lsp-nvim:$version" || return 1
 }
 
 if [ "${usage_all_versions:-false}" != true ]; then

@@ -19,4 +19,6 @@ COPY target/release/ledger-lsp /usr/local/bin/ledger-lsp
 COPY editors/nvim editors/nvim
 COPY tests/fixtures tests/fixtures
 ENV LEDGER_LSP=/usr/local/bin/ledger-lsp
+# The same app name mise sets on the host, also for a bare `docker run`.
+ENV NVIM_APPNAME=nvim.ledger-lsp
 ENTRYPOINT ["editors/nvim/test/run.sh"]
