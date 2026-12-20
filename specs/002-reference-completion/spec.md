@@ -92,7 +92,7 @@ produces no completion list.
 - No feature defines a matching id: no items are offered; features that lack the id are never listed.
 - Data-model entities are named with ordinary capitalized words, so they are offered only after a namespace prefix, never for a bare capitalized word.
 - A namespace followed by a partly typed id (`001:` then `FR-`) is read today as a reference to a data-model entity named `FR`, so it gets an `undefined` warning while the author is still typing. Completion must treat it as a namespace plus an id prefix, and the plan decides whether recognition changes too.
-- The workspace is still being indexed: completion answers from what is indexed so far and never blocks.
+- The workspace is still being indexed: completion, like every request, waits until the first scan of the workspace ends, then answers from the full index. Answering during the scan is feature 003's work.
 - Documents open with unsaved edits contribute their current text, as for definition and hover.
 
 ## Requirements *(mandatory)*

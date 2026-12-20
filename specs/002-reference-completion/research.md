@@ -143,7 +143,9 @@ never loads the plugin file.
 
 **Decision**:
 - `label`: the inserted text.
-- `labelDetails.description`: the feature name.
+- `labelDetails.description`: the feature name, for clients that declare
+  `labelDetailsSupport`; others get the name at the start of `detail`, since
+  they ignore `labelDetails`.
 - `detail`: the definition's first line.
 - `documentation`: the hover Markdown for that definition.
 - `kind`: `Reference`, or `Module` for namespaces.

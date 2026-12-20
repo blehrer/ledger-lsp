@@ -68,8 +68,8 @@ that no namespace names alone is not offered.
 | Field | Value |
 | --- | --- |
 | `label` | The inserted text |
-| `labelDetails.description` | Feature directory name |
-| `detail` | The definition's first line; when the feature defines the id more than once, `(defined N times)` is appended |
+| `labelDetails.description` | Feature directory name, when the client declares `labelDetailsSupport` |
+| `detail` | The definition's first line; when the feature defines the id more than once, `(defined N times)` is appended. Without `labelDetailsSupport`, it starts with the feature directory name and ` · ` |
 | `documentation` | Markdown, the same text `hover` shows for that definition (FR-004) |
 | `kind` | `Reference` (18) for entities, `Module` (9) for namespaces |
 | `filterText` | The token's text at request time (research R3) |
@@ -84,5 +84,6 @@ The list has `isIncomplete: true`.
   production as a whole token. Resolved from the document by 001's rules, it
   gives the item's entity, with no `undefined`, `undefined-parent` or
   namespace `ambiguous` diagnostic (FR-006, SC-001).
-- The response is computed from the index as it stands and never waits for
-  indexing to finish.
+- The response is computed from the index as it stands. Until the first
+  scan of the workspace ends, requests wait for it, as definition and hover
+  do today; feature 003 removes that wait.
