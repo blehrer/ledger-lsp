@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.1](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.1.0...ledger-lsp-v0.1.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ci:** squash-merge the release PR ([#7](https://github.com/blehrer/ledger-lsp/issues/7)) ([7af45ef](https://github.com/blehrer/ledger-lsp/commit/7af45ef8b133b59e385ff10996c09394fb566660))
+* **release:** build on Windows, and allow finishing a release by hand ([cdd2a9b](https://github.com/blehrer/ledger-lsp/commit/cdd2a9b8510a0ec295d510f335244ca4a01f9118))
+* **release:** build on Windows, and allow finishing a release by hand ([3372bbd](https://github.com/blehrer/ledger-lsp/commit/3372bbd3fa406afc11d34ad2c022c1fe21fb6abb))
+
 ## [0.1.0](https://github.com/blehrer/ledger-lsp/commits/ledger-lsp-v0.1.0) (2026-12-19)
 
 
