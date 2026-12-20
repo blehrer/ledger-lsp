@@ -35,5 +35,4 @@
   they are the feature's scope, not an implementation choice.
 - Tree-sitter is named only under Assumptions, as a decision the user made.
   The requirements state the outcome (FR-011: recognition ships in the binary).
-- The language list came from a spoken conversation; confirm it before
-  `/speckit-plan`.
+- The language list (FR-002) was confirmed by the user on 2026-12-20.

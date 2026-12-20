@@ -152,4 +152,4 @@ file, hovers over a citation in a comment, and asserts the hover text.
   - Go build constraints, struct tags and module files;
   - file types not listed;
   - definitions outside Markdown.
-- **Language list.** It came from a spoken conversation and should be confirmed before planning. SQL is listed as one type, although dialects differ.
+- **Language list.** Confirmed by the user on 2026-12-20. SQL is listed as one type, although dialects differ.
