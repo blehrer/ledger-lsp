@@ -63,10 +63,14 @@ through [pstack](https://github.com/cursor/plugins/tree/main/pstack); see
 Claude Code cloud sessions set up with [`scripts/cloud-setup.sh`](scripts/cloud-setup.sh)
 (the environment's setup script only runs it).
 
-Releases follow SemVer from Conventional Commits (release-please). On each push
-to `main`, release-please opens or updates a release PR; merging it tags the
-release, and the release workflow builds and publishes the binaries, the
-`.vsix` files and the benchmarks. To force a version, put a `Release-As: X.Y.Z`
-footer in a commit message on `main`. A commit's subject ends at its first blank
+Releases follow SemVer from Conventional Commits (release-please) and need no
+manual step. On each push to `main`, release-please opens or updates a release
+PR; once CI on `main` passes, CI merges that PR, which tags the release, and
+the release workflow builds and publishes the binaries, the `.vsix` files and
+the benchmarks. Only `feat:` and `fix:` (and breaking) commits make a release.
+This needs the `RELEASE_PLEASE_TOKEN` secret; without it the release PR waits
+for a manual merge. If a release fails partway, run the release workflow by
+hand with its tag. To force a version, put a `Release-As: X.Y.Z` footer in a
+commit message on `main`. A commit's subject ends at its first blank
 line, so leave one between the subject and the body, or the changelog entry runs
 on into the body.
