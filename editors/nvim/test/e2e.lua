@@ -28,11 +28,11 @@ local function at()
   return params
 end
 
--- mise runs this under NVIM_APPNAME=nvim.ledger-lsp: Neovim's own paths must
--- follow it, and no user config may sit on runtimepath.
-local appname = 'nvim.ledger-lsp'
+-- test:nvim and the Dockerfile set NVIM_APPNAME: Neovim's own paths must
+-- follow it, and no default (nvim) config may sit on runtimepath.
+local appname = vim.env.NVIM_APPNAME
 local paths = { config = vim.fn.stdpath('config'), data = vim.fn.stdpath('data'), state = vim.fn.stdpath('state') }
-local isolated = os.getenv('NVIM_APPNAME') == appname
+local isolated = appname ~= nil and appname ~= '' and appname ~= 'nvim'
 for _, path in pairs(paths) do
   isolated = isolated and vim.fs.basename(path) == appname
 end
@@ -43,8 +43,8 @@ for _, dir in ipairs(vim.api.nvim_list_runtime_paths()) do
     if dir == d or vim.startswith(dir, d .. '/') then isolated = false end
   end
 end
-check('runs under NVIM_APPNAME=' .. appname .. ', no user config on runtimepath', isolated,
-  { NVIM_APPNAME = os.getenv('NVIM_APPNAME'), paths = paths, rtp = vim.api.nvim_list_runtime_paths() })
+check(('runs under NVIM_APPNAME=%s, no user config on runtimepath'):format(appname), isolated,
+  { NVIM_APPNAME = appname, paths = paths, rtp = vim.api.nvim_list_runtime_paths() })
 
 vim.cmd.edit(specs .. 'tasks.md')
 local attached = vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)

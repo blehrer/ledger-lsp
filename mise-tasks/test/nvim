@@ -4,16 +4,17 @@
 #USAGE flag "--container" help="Run in the VHS container on NVIM_VERSION (from editors/nvim/test/versions.txt, default newest); the newest also records docs/media/nvim-demo.gif unless LEDGER_RECORD=0"
 #USAGE flag "--all-versions" help="With --container: run every version in versions.txt, then report which failed"
 set -euo pipefail
-# Its own app name, so no user config, plugin or shada leaks into the run, and
-# the test proves Neovim's paths follow NVIM_APPNAME (e2e.lua checks them).
-export NVIM_APPNAME=nvim.ledger-lsp
 if [ "${usage_container:-false}" != true ]; then
-  # A fresh XDG home per run, removed on exit, so shada, logs and caches from
-  # one run never reach the next and nothing is left in the developer's home.
+  # Set on the nvim command only, never exported: its own app name, so no user
+  # config, plugin or shada leaks in (e2e.lua checks Neovim's paths follow it),
+  # and a fresh XDG home per run, removed on exit, so nothing carries over
+  # between runs or stays in the developer's home.
   xdg=$(mktemp -d)
   trap 'rm -rf "$xdg"' EXIT
-  export XDG_CONFIG_HOME=$xdg/config XDG_DATA_HOME=$xdg/data XDG_STATE_HOME=$xdg/state XDG_CACHE_HOME=$xdg/cache
-  nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
+  NVIM_APPNAME=nvim.ledger-lsp \
+    XDG_CONFIG_HOME="$xdg/config" XDG_DATA_HOME="$xdg/data" \
+    XDG_STATE_HOME="$xdg/state" XDG_CACHE_HOME="$xdg/cache" \
+    nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
   exit
 fi
 # The image copies in the host's target/release/ledger-lsp and installs the
@@ -38,7 +39,7 @@ run() { # run VERSION: build the image for it and run the e2e inside
   echo "== Neovim $version (record=$record)"
   docker build -q -f editors/nvim/test/Dockerfile -t "ledger-lsp-nvim:$version" \
     --build-arg NVIM_VERSION="$version" --build-arg NVIM_SHA256="$sha" . >/dev/null || return 1
-  docker run --rm -e NVIM_APPNAME -e LEDGER_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "ledger-lsp-nvim:$version" || return 1
+  docker run --rm -e LEDGER_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "ledger-lsp-nvim:$version" || return 1
 }
 
 if [ "${usage_all_versions:-false}" != true ]; then
