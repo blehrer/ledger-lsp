@@ -18,7 +18,7 @@ A Rust (tower-lsp) language server for SpecKit entity references.
 ## Layout
 
 - `src/syntax.rs`: the grammar, one `// grammar: <rule>` marker per production.
-- `src/workspace.rs`: features, resolution, definition/references/hover/diagnostics.
+- `src/workspace.rs`: features, resolution, definition/references/hover/diagnostics/completion.
 - `src/server.rs`: tower-lsp wiring. `src/check.rs`: `ledger-lsp check`.
 - `tests/lsp.rs`: stdio e2e. `tests/corpus.rs`: corpus eval. `benches/lsp.rs`: p50/p95.
 - `editors/nvim`, `editors/vscode`: clients and their e2e tests.

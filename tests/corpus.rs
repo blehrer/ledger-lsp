@@ -11,8 +11,8 @@
 use std::path::{Path, PathBuf};
 
 use ledger_lsp::check;
-use ledger_lsp::syntax::{Kind, Role};
-use ledger_lsp::workspace::{Resolution, Workspace};
+use ledger_lsp::syntax::{Key, Kind, Role};
+use ledger_lsp::workspace::{Feature, Resolution, Workspace};
 
 fn corpus(name: &str) -> Option<PathBuf> {
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join(".corpus").join(name);
@@ -191,4 +191,200 @@ fn gold_openelis_unnumbered_feature_and_heading_definitions() {
     let spec = p;
     let d = ws.defs(&spec).find(|d| d.key.display() == "FR-001").expect("FR-001");
     assert_eq!(&*d.text, "Box Creation");
+}
+
+/// The requests T016 makes from one document: each typed token, with the
+/// entities (feature, key) whose items it must offer.
+fn completion_requests<'a>(ws: &'a Workspace, root: &Path) -> Vec<(String, Vec<(&'a Feature, &'a Key)>)> {
+    let mut bare: std::collections::BTreeMap<String, Vec<(&Feature, &Key)>> = Default::default();
+    let mut out = Vec::new();
+    let mut features: Vec<&Feature> = ws.features().filter(|f| &*f.root == root).collect();
+    features.sort_by(|a, b| a.name.cmp(&b.name));
+    for f in features {
+        let mut keys: Vec<&Key> = f.keys().collect();
+        keys.sort();
+        let ns = ws.namespace_for(f);
+        for key in keys {
+            if key.kind != Kind::Entity {
+                bare.entry(key.display()).or_default().push((f, key));
+            }
+            // Contract: only names 001's entity-name spells are offered.
+            let spellable = key.kind != Kind::Entity
+                || (key.name.starts_with(|c: char| c.is_ascii_uppercase())
+                    && key.name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'));
+            if let (Some(ns), true) = (&ns, spellable) {
+                out.push((format!("{ns}:{}", key.display()), vec![(f, key)]));
+            }
+        }
+    }
+    out.extend(bare);
+    out
+}
+
+/// An item a request must offer: the feature's directory, the key, and the
+/// feature's name, which the item shows in `labelDetails`.
+type Expected = (std::sync::Arc<Path>, Key, String);
+
+/// SC-001: every entity, typed as its full id and as its namespace form
+/// from one document per feature and from each top-level document, is
+/// offered, and the inserted item resolves to it.
+#[test]
+fn completion_round_trip_resolves_every_entity() {
+    use tower_lsp::lsp_types::{CompletionTextEdit, Position};
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let mut ws = index(&root);
+        let specs = root.join("specs");
+        let mut docs: Vec<PathBuf> = Vec::new();
+        let mut paths: Vec<PathBuf> = ws.paths_in_root(&specs).map(Path::to_path_buf).collect();
+        paths.sort();
+        let mut seen = std::collections::BTreeSet::new();
+        for p in paths {
+            match &ws.loc(&p).unwrap().feature {
+                Some(f) => {
+                    if seen.insert(f.clone()) {
+                        docs.push(p);
+                    }
+                }
+                None => docs.push(p),
+            }
+        }
+        let (mut checked, mut cut, mut failed) = (0usize, 0usize, Vec::new());
+        for doc in &docs {
+            let original = ws.text(doc).unwrap().to_string();
+            let own = ws.loc(doc).unwrap().feature.clone();
+            let base = text_lines(&original);
+            let requests: Vec<(String, Vec<Expected>)> = completion_requests(&ws, &specs)
+                .into_iter()
+                .map(|(t, want)| {
+                    let want = want
+                        .into_iter()
+                        .filter(|(f, _)| own.as_ref() == Some(&f.dir) || ws.namespace_for(f).is_some())
+                        .map(|(f, k)| (f.dir.clone(), k.clone(), f.name.to_string()))
+                        .collect();
+                    (t, want)
+                })
+                .collect();
+            for chunk in requests.chunks(200) {
+                let typed: String = chunk.iter().map(|(t, _)| format!("\nAlso {t}")).collect();
+                ws.update(doc, &format!("{original}\n{typed}\n"));
+                let mut inserted = Vec::new();
+                for (i, (token, want)) in chunk.iter().enumerate() {
+                    let line = (base + 1 + i) as u32;
+                    let at = Position::new(line, (5 + token.encode_utf16().count()) as u32);
+                    let items = ws.completion(doc, at, true);
+                    for (dir, key, fname) in want {
+                        let found = items.iter().find(|it| {
+                            it.label_details.as_ref().and_then(|d| d.description.as_deref()) == Some(fname.as_str())
+                                && it.data.as_ref().and_then(|d| d["id"].as_str()) == Some(key.display().as_str())
+                        });
+                        match found.and_then(|it| it.text_edit.as_ref()) {
+                            Some(CompletionTextEdit::Edit(e)) => {
+                                inserted.push((e.new_text.clone(), dir.clone(), key.clone(), token.clone()))
+                            }
+                            // FR-012: a full answer may cut it, but only on a bare id.
+                            _ if items.len() == 200 && !token.contains(':') => cut += 1,
+                            _ => failed.push(format!("{}: {token} offers nothing for {fname}", doc.display())),
+                        }
+                    }
+                }
+                let text: String = inserted.iter().map(|(t, ..)| format!("\nAlso {t}")).collect();
+                ws.update(doc, &format!("{original}\n{text}\n"));
+                for (i, (new_text, dir, key, token)) in inserted.iter().enumerate() {
+                    checked += 1;
+                    let line = (base + 1 + i) as u32;
+                    let at = Position::new(line, (5 + new_text.encode_utf16().count() - 1) as u32);
+                    let ok = match ws.hit(doc, at) {
+                        Some(ledger_lsp::workspace::Hit::Ref(r)) => match ws.resolve(doc, r) {
+                            Resolution::Resolved(d) | Resolution::AmbiguousDefinition(d) => {
+                                d.iter().any(|d| d.feature == *dir && d.def.key == *key)
+                            }
+                            _ => false,
+                        },
+                        _ => false,
+                    };
+                    if !ok {
+                        failed.push(format!(
+                            "{}: {token} inserted {new_text}, which does not resolve",
+                            doc.display()
+                        ));
+                    }
+                }
+            }
+            ws.update(doc, &original);
+        }
+        eprintln!(
+            "{name}: {checked} round trips from {} documents; {cut} bare-id requests cut at 200 items",
+            docs.len()
+        );
+        assert!(checked > 0, "{name}: nothing checked");
+        assert!(
+            failed.is_empty(),
+            "{name}: {} failures, first: {:#?}",
+            failed.len(),
+            &failed[..failed.len().min(10)]
+        );
+    }
+}
+
+fn text_lines(text: &str) -> usize {
+    ledger_lsp::text::lines(text).count()
+}
+
+/// SC-003: on lines with no reference or definition, completion at the end
+/// of a word answers at most 1% of the time.
+#[test]
+fn completion_stays_quiet_on_prose() {
+    use tower_lsp::lsp_types::Position;
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root);
+        let (mut words, mut answered, mut examples) = (0usize, 0usize, Vec::new());
+        let specs = root.join("specs");
+        let mut paths: Vec<&Path> = ws.paths_in_root(&specs).collect();
+        paths.sort();
+        for p in paths {
+            let busy: std::collections::BTreeSet<u32> = ws
+                .refs(p)
+                .map(|r| r.range.start.line)
+                .chain(ws.defs(p).map(|d| d.range.start.line))
+                .collect();
+            for (n, line) in ledger_lsp::text::lines(ws.text(p).unwrap()).enumerate() {
+                let n = n as u32;
+                if busy.contains(&n) {
+                    continue;
+                }
+                let mut col = 0u32;
+                let mut in_word = false;
+                for c in line.chars().chain(std::iter::once(' ')) {
+                    if c.is_whitespace() {
+                        if in_word {
+                            words += 1;
+                            if !ws.completion(p, Position::new(n, col), true).is_empty() {
+                                answered += 1;
+                                if examples.len() < 10 {
+                                    examples.push(format!("{}:{}: {line}", p.display(), n + 1));
+                                }
+                            }
+                        }
+                        in_word = false;
+                    } else {
+                        in_word = true;
+                    }
+                    col += c.len_utf16() as u32;
+                }
+            }
+        }
+        let rate = answered as f64 / words.max(1) as f64;
+        eprintln!(
+            "{name}: {answered} of {words} word ends answered ({:.3}%)",
+            rate * 100.0
+        );
+        assert!(words > 0, "{name}: no prose found");
+        assert!(
+            rate <= 0.01,
+            "{name}: {:.2}% answered, e.g. {examples:#?}",
+            rate * 100.0
+        );
+    }
 }

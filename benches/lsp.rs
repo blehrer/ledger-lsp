@@ -3,7 +3,8 @@
 //! `cargo bench --bench lsp -- [--runs N] [--samples N] [--json DIR] [REPO...]`
 //!
 //! Each run starts a fresh server on one corpus repository, then times
-//! definition, references and hover on sampled reference positions, and
+//! definition, references and hover on sampled reference positions,
+//! completion one character before each such reference ends, and
 //! diagnostics as didChange → publishDiagnostics for the edited file. Every
 //! response is checked against the library's own resolution, so work that
 //! did not happen (an empty answer) is counted as an error, not a fast sample.
@@ -16,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use client::{Client, uri};
-use ledger_lsp::workspace::{Resolution, Workspace};
+use ledger_lsp::workspace::{Resolution, Workspace, completion_context};
 use serde_json::{Value, json};
 
 struct Opts {
@@ -88,12 +89,25 @@ fn timed(c: &mut Client, f: impl FnOnce(&mut Client) -> Value) -> (f64, Value) {
 fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>, Vec<f64>, usize) {
     let mut ws = Workspace::new();
     ledger_lsp::server::scan(&mut ws, root);
-    // Resolving references, as (path, line, col, expected definition count).
+    // Resolving references, as (path, line, col, expected definition count,
+    // completion column). Completion is timed one character before the
+    // reference ends, where spec 002's contract says it answers: not on a
+    // bare entity name, "User Story 1", or an id after "/" or inside a range.
     let mut targets = Vec::new();
     for p in ws.paths() {
+        let role = ws.loc(p).unwrap().role;
+        let lines: Vec<&str> = ledger_lsp::text::lines(ws.text(p).unwrap()).collect();
         for r in ws.refs(p) {
             if let Resolution::Resolved(d) = ws.resolve(p, r) {
-                targets.push((p.to_path_buf(), r.range.start.line, r.range.start.character, d.len()));
+                let (line, at) = (r.range.start.line, r.range.end.character - 1);
+                let complete = completion_context(line, lines[line as usize], at, role).map(|_| at);
+                targets.push((
+                    p.to_path_buf(),
+                    r.range.start.line,
+                    r.range.start.character,
+                    d.len(),
+                    complete,
+                ));
             }
         }
     }
@@ -113,7 +127,7 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             .map(|_| targets[rng.next(targets.len())].clone())
             .collect();
         let mut lat: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
-        for (p, line, ch, ndefs) in &picks {
+        for (p, line, ch, ndefs, complete) in &picks {
             let (ms, v) = timed(&mut c, |c| c.definition(p, *line, *ch));
             let ok = v.as_array().is_some_and(|a| a.len() == *ndefs);
             ops.entry("definition").or_default().errors += usize::from(!ok);
@@ -128,6 +142,15 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             // With declarations, at least the definition and this reference.
             ops.entry("references").or_default().errors += usize::from(v.as_array().is_none_or(|a| a.len() < 2));
             lat.entry("references").or_default().push(ms);
+
+            if let Some(at) = complete {
+                let (ms, v) = timed(&mut c, |c| {
+                    c.request("textDocument/completion", Client::at(p, *line, *at))
+                });
+                ops.entry("completion").or_default().errors +=
+                    usize::from(v["items"].as_array().is_none_or(|a| a.is_empty()));
+                lat.entry("completion").or_default().push(ms);
+            }
         }
         // Diagnostics: edit a document so its diagnostics change, and time
         // until the server publishes them.
