@@ -55,4 +55,30 @@ export async function run(): Promise<void> {
   // Five citations plus the declaration (VS Code asks with includeDeclaration).
   assert.strictEqual(refs.length, 6, JSON.stringify(refs.map((r) => r.uri.fsPath)));
   console.log('ok   references');
+
+  // Completion through the editor's own suggest widget: type a prefix,
+  // open the widget, accept the first item. The edit is never saved.
+  const sharing = await vscode.workspace.openTextDocument(path.join(repo, 'tests/fixtures/specs/002-sharing/spec.md'));
+  const editor = await vscode.window.showTextDocument(sharing);
+  const line = sharing.lineCount;
+  await editor.edit((e) => e.insert(new vscode.Position(line - 1, sharing.lineAt(line - 1).text.length), '\nAlso 001:FR-0'));
+  const end = sharing.lineAt(line).range.end;
+  editor.selection = new vscode.Selection(end, end);
+  const list = await waitFor('completion items', async () => {
+    const l = await vscode.commands.executeCommand<vscode.CompletionList>(
+      'vscode.executeCompletionItemProvider', sharing.uri, end);
+    const labels = l.items.map((i) => (typeof i.label === 'string' ? i.label : i.label.label));
+    return labels.includes('001:FR-001') ? l : undefined;
+  });
+  console.log('ok   completion offers', list.items.length, 'items');
+  const inserted = await waitFor('an accepted suggestion', async () => {
+    await vscode.commands.executeCommand('editor.action.triggerSuggest');
+    await new Promise((r) => setTimeout(r, 500));
+    await vscode.commands.executeCommand('acceptSelectedSuggestion');
+    const text = sharing.lineAt(line).text;
+    return text !== 'Also 001:FR-0' ? text : undefined;
+  });
+  assert.strictEqual(inserted, 'Also 001:FR-001');
+  console.log('ok   accepting the first suggestion inserts', inserted);
+  await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
 }
