@@ -101,7 +101,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 - [x] T017 [P] Corpus prose test in `tests/corpus.rs`: at most 1% of word positions on reference-free lines get items (SC-003). If it fails, tune research R2's namespace floor.
 - [x] T018 [P] Add the `completion` operation to `benches/lsp.rs`, timed at each sampled reference with its last character removed:
   - count an answer with no items as an error, as an empty hover is;
-  - check p95 < 10 ms on the largest repository (FR-011, SC-002), and if not, move documentation to `completionItem/resolve` (research R8);
+  - check p95 < 10 ms on the largest repository (FR-011, SC-002), and if not, move documentation to `completionItem/resolve` (research R8), then cap the answer (T022, FR-012);
   - explain the operation, its positions and its error rule in `docs/Benchmark-Method.md`, as principle IV requires before numbers are reported.
 - [x] T019 Amend `.specify/memory/constitution.md` principle IV to list completion among the measured operations; version 1.5.0.
 - [x] T020 [P] Update the `src/workspace.rs` layout line in `CLAUDE.md` to name completion.
@@ -114,7 +114,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 - Phase 2 runs in order: T001, T002, T003, T004. T005 needs only T004's capability to exist.
 - Stories need Phase 2. Story 1 (T006, T007) and story 2 (T008, T009) are independent of each other.
 - Story 3's server task T010 is independent too. Its editor tasks (T012 to T015) need at least one of stories 1 and 2 to produce items.
-- Polish: T016 and T017 need stories 1 and 2, T018 needs T004, T019 goes with T018, and T021 is last.
+- Polish: T016 and T017 need stories 1 and 2, T018 needs T004, T019 goes with T018, T022 needs T006 and T008 and follows T018's measurement, T023 follows T022, and T021 is last.
 
 ## Parallel Examples
 
