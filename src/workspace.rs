@@ -811,6 +811,10 @@ fn id_matches(prefix: &str, key: &Key) -> bool {
     p_typed == p_def && !t.is_empty() && d.starts_with(t)
 }
 
+/// Most items in one answer (FR-012). A short prefix matches thousands in
+/// a large root; the client asks again as the user types.
+const MAX_ITEMS: usize = 200;
+
 /// Whether a feature defines `key` more than once. Data-model entities may
 /// be defined once per file (a heading and a spec.md list item).
 fn defined_twice(key: &Key, defs: &[&DefLoc]) -> bool {
@@ -899,6 +903,7 @@ impl Workspace {
                         ..Default::default()
                     })
                 })
+                .take(MAX_ITEMS)
                 .collect();
         }
 
@@ -951,10 +956,13 @@ impl Workspace {
             }
         }
 
-        // Current feature first, then features by name, then ids in
-        // canonical order; sortText is the rank in that order.
+        // Current feature first, then ids in canonical order, then features
+        // by name; sortText is the rank in that order. Each id comes from
+        // every feature before the next id, so a cut list still spans the
+        // features (FR-012, research R10).
         let own_first = |f: &Feature| !own.is_some_and(|d| *d == f.dir);
-        picks.sort_by_cached_key(|(f, key, _)| (own_first(f), f.name.clone(), sort_key(key)));
+        picks.sort_by_cached_key(|(f, key, _)| (own_first(f), sort_key(key), f.name.clone()));
+        picks.truncate(MAX_ITEMS);
         let width = picks.len().to_string().len();
         picks
             .into_iter()
@@ -1282,6 +1290,30 @@ mod tests {
         // The value rule (leading zeros dropped) still applies: 1 is a prefix of 12.
         assert_eq!(labels(2, 10), ["US1", "US12"]);
         assert_eq!(labels(3, 7), ["US1", "US12"]);
+    }
+
+    #[test]
+    fn completion_keeps_200_items_with_each_id_across_features_first() {
+        let many: String = (1..=250).map(|n| format!("- **FR-{n:03}**: Big {n}\n")).collect();
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", &many),
+            (
+                "/r/specs/002-b/spec.md",
+                "- **FR-001**: Small one\n- **FR-002**: Small two\n",
+            ),
+            ("/r/specs/003-c/spec.md", "- **FR-007**: Own\nsee FR-\n"),
+        ]);
+        let mut items = ws.completion(Path::new("/r/specs/003-c/spec.md"), at(1, 7), true);
+        // 253 match; the first 200 in sortText order are kept (FR-012).
+        assert_eq!(items.len(), 200);
+        items.sort_by(|a, b| a.sort_text.cmp(&b.sort_text));
+        let labels: Vec<&str> = items.iter().map(|i| i.label.as_str()).collect();
+        assert_eq!(
+            labels[..5],
+            ["FR-007", "001:FR-001", "002:FR-001", "001:FR-002", "002:FR-002"]
+        );
+        // Feature by feature, 001's 250 would have pushed 002 out.
+        assert!(labels.contains(&"002:FR-002"));
     }
 
     #[test]

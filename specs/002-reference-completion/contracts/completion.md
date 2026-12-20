@@ -76,10 +76,11 @@ qualified reference takes one word).
 | `data` | For entities, `{"feature": <feature directory>, "id": <canonical id or entity name>}`, which `completionItem/resolve` reads |
 | `kind` | `Reference` (18) for entities, `Module` (9) for namespaces |
 | `filterText` | The token's text at request time (research R3) |
-| `sortText` | The item's rank, zero-padded, in this order: the current feature first, then by feature name, then by canonical id. Ids order by kind first, so a feature's entities are grouped by kind. Namespace items use the feature name |
+| `sortText` | The item's rank, zero-padded, in this order: the current feature first, then by canonical id, then by feature name. Ids order by kind first, so entities are grouped by kind, and each id appears for every feature before the next id. Namespace items use the feature name |
 | `textEdit` | `range`: from the token's start to the end of the reference under the cursor, or to the cursor if there is none (FR-009). `newText`: the insert form |
 
-The list has `isIncomplete: true`.
+The list has `isIncomplete: true` and at most 200 items, the first 200 in
+`sortText` order (FR-012, research R10).
 
 ## Guarantees
 

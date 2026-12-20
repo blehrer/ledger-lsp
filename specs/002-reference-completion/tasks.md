@@ -105,6 +105,7 @@ No setup: the plan adds no crate, dependency, task or tool.
   - explain the operation, its positions and its error rule in `docs/Benchmark-Method.md`, as principle IV requires before numbers are reported.
 - [ ] T019 Amend `.specify/memory/constitution.md` principle IV to list completion among the measured operations; version 1.5.0.
 - [ ] T020 [P] Update the `src/workspace.rs` layout line in `CLAUDE.md` to name completion.
+- [x] T022 Cap answers at 200 items, ordered current feature, then id, then feature name, in `src/workspace.rs` (FR-012, research R10); test the cut and the order, and let the corpus round trip accept an entity missing only from a full answer.
 - [ ] T021 Verify with the project `verify` skill: `mise run check` (001's tests unchanged, SC-005), `mise run test:corpus`, `mise run test:nvim --container`, `mise run test:vscode`. Then mark the finished tasks here and run `/speckit-analyze`.
 
 ## Dependencies

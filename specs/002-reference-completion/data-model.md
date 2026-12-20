@@ -31,7 +31,7 @@ One entity in one feature, or one feature as a namespace.
 | `key` | 001's entity key (kind and normalized value) |
 | `defs` | The feature's definitions of that key; more than one marks a duplicate |
 | `insert` | The Insert Form, below |
-| `rank` | 0 for the document's own feature, else 1; then feature name; then key order |
+| `rank` | 0 for the document's own feature, else 1; then key order; then feature name. Answers keep the first 200 (FR-012) |
 
 **Rules**
 - An item is built only if an Insert Form exists for it.

@@ -249,7 +249,7 @@ fn completion_round_trip_resolves_every_entity() {
                 None => docs.push(p),
             }
         }
-        let (mut checked, mut failed) = (0usize, Vec::new());
+        let (mut checked, mut cut, mut failed) = (0usize, 0usize, Vec::new());
         for doc in &docs {
             let original = ws.text(doc).unwrap().to_string();
             let own = ws.loc(doc).unwrap().feature.clone();
@@ -282,6 +282,8 @@ fn completion_round_trip_resolves_every_entity() {
                             Some(CompletionTextEdit::Edit(e)) => {
                                 inserted.push((e.new_text.clone(), dir.clone(), key.clone(), token.clone()))
                             }
+                            // FR-012: a full answer may cut it, but only on a bare id.
+                            _ if items.len() == 200 && !token.contains(':') => cut += 1,
                             _ => failed.push(format!("{}: {token} offers nothing for {fname}", doc.display())),
                         }
                     }
@@ -311,7 +313,10 @@ fn completion_round_trip_resolves_every_entity() {
             }
             ws.update(doc, &original);
         }
-        eprintln!("{name}: {checked} round trips from {} documents", docs.len());
+        eprintln!(
+            "{name}: {checked} round trips from {} documents; {cut} bare-id requests cut at 200 items",
+            docs.len()
+        );
         assert!(checked > 0, "{name}: nothing checked");
         assert!(
             failed.is_empty(),

@@ -151,8 +151,8 @@ never loads the plugin file.
 - `detail`: the definition's first line.
 - `documentation`: the hover Markdown for that definition.
 - `kind`: `Reference`, or `Module` for namespaces.
-- `sortText`: puts the current feature first, then features by name, then ids
-  by canonical order.
+- `sortText`: puts the current feature first, then ids by canonical order,
+  then features by name (R10).
 
 **Rationale**: The same `describe` function produces the documentation and
 the hover text, so the two cannot drift. If SC-002 fails on large features,
@@ -170,3 +170,27 @@ as a rank rather than the composite key, the answer is about 590 KB.
   end of each sampled reference's id with the id's last character removed.
 - **SC-001 and SC-003**: `tests/corpus.rs` gains a round-trip test and a prose
   test. They are described in [quickstart.md](./quickstart.md).
+
+## R10. A cap of 200 items, ids first (FR-012, SC-002)
+
+**Decision**: An answer holds at most 200 items. They are ordered current
+feature first, then by id, then by feature name, and the first 200 are kept.
+
+**Rationale**: With documentation on resolve, p95 on speckit-companion was
+still 10.1 to 12.2 ms over five runs, because a short prefix matches up to
+1,935 items there. The answer's size grows with the number of features, so
+a larger budget would fail again on a larger repository; a cap bounds it
+(3.6 ms p95 in a trial). Replaying every resolving reference in the corpus
+one character at a time, a 200-item cap cuts 61% of answers on
+speckit-companion, 30% on openelis and skills-viewer, 15% on traderX and none
+on spring-react-demo, and on speckit-companion it keeps cutting until the id
+is complete. Ordered feature by feature, a cut list would hold every match of
+the first twenty or so features and none of the rest; ordered by id, it
+shows each feature's closest ids, so at `FR-` and `00` every one of
+speckit-companion's 146 features appears.
+
+**Alternatives considered**: A completion budget of its own (20 ms), keeping
+every item. Rejected: it grows with the repository, and editors re-filter
+and redraw the whole list on each keystroke. A shorter `detail`. Rejected: it
+stays near the budget and makes every item worse.
+
