@@ -53,7 +53,7 @@ for the decisions and
 | II. Prove it on real specs | Corpus round-trip test (SC-001) and prose test (SC-003) over the five pinned repositories. 001's corpus snapshot is unchanged. |
 | III. Test behavior | Completion is tested over stdio in `tests/lsp.rs` and in both editors' e2e tests (SC-004). There are no unit tests of internal helpers. |
 | IV. Measured latency | `completion` joins `benches/lsp.rs` and is published with the other operations (FR-011). The principle's list of operations gains "completion" in an amendment (see below). |
-| V. Simplicity | No new crate, module or setting. Documentation is inline rather than through `completionItem/resolve`, unless the benchmark says otherwise (research R8). |
+| V. Simplicity | No new crate, module or setting. Documentation comes through `completionItem/resolve`: the benchmark found it was 40% of a 900 KB answer on the largest repository (research R8). |
 | Task Conventions | No new task. Existing `test:*`, `bench` and `check` cover it. |
 | Secrets and CI Permissions | No workflow or secret change |
 

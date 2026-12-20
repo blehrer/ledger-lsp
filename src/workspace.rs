@@ -786,30 +786,11 @@ fn split_id_prefix(prefix: &str) -> Option<(Kind, &str)> {
     None
 }
 
-/// The part of a canonical id after its kind letters (`FR-001` → `001`).
-/// Story numbers have no canonical padding, so they are padded to three
-/// digits here, as the other kinds are: typed `US-00` then reaches `US1`.
-fn id_digits(key: &Key) -> String {
-    let d = key.display();
-    match key.kind {
-        Kind::Fr | Kind::Sc => d[3..].to_string(),
-        Kind::Nfr => d[4..].to_string(),
-        Kind::Story => {
-            let n = &d[2..];
-            let end = n.find(|c: char| !c.is_ascii_digit()).unwrap_or(n.len());
-            if end == 0 {
-                n.to_string()
-            } else {
-                format!("{:0>3}{}", &n[..end], &n[end..])
-            }
-        }
-        Kind::Task => d[1..].to_string(),
-        Kind::Check => d[3..].to_string(),
-        Kind::Entity => d,
-    }
-}
-
-/// Whether a typed id prefix matches `key` (research R4).
+/// Whether a typed id prefix matches `key` (research R4). The typed digits
+/// are compared with the key's number padded to three digits, as
+/// `Key::display` pads every kind but stories: story numbers are padded
+/// here too, so typed `US-00` reaches `US1`. No allocation: this runs for
+/// every key of every feature on each keystroke.
 fn id_matches(prefix: &str, key: &Key) -> bool {
     let Some((kind, typed)) = split_id_prefix(prefix) else {
         return false;
@@ -817,14 +798,27 @@ fn id_matches(prefix: &str, key: &Key) -> bool {
     if kind != key.kind {
         return false;
     }
-    let digits = id_digits(key);
-    if digits.starts_with(typed) {
+    let n = &*key.name;
+    let run = n.bytes().take_while(u8::is_ascii_digit).count();
+    let pad = if run == 0 { 0 } else { 3usize.saturating_sub(run) };
+    let zeros = typed.len().min(pad);
+    if typed.as_bytes()[..zeros].iter().all(|&b| b == b'0') && n.starts_with(&typed[zeros..]) {
         return true;
     }
     let (p_typed, t) = typed.strip_prefix('P').map_or((false, typed), |r| (true, r));
-    let (p_def, d) = digits.strip_prefix('P').map_or((false, digits.as_str()), |r| (true, r));
+    let (p_def, d) = n.strip_prefix('P').map_or((false, n), |r| (true, r));
     let (t, d) = (t.trim_start_matches('0'), d.trim_start_matches('0'));
     p_typed == p_def && !t.is_empty() && d.starts_with(t)
+}
+
+/// Whether a feature defines `key` more than once. Data-model entities may
+/// be defined once per file (a heading and a spec.md list item).
+fn defined_twice(key: &Key, defs: &[&DefLoc]) -> bool {
+    defs.len() > 1
+        && (key.kind != Kind::Entity || {
+            let files: BTreeSet<_> = defs.iter().map(|d| &d.path).collect();
+            files.len() < defs.len()
+        })
 }
 
 /// Text to sort ids by: kind, then the id with its digit run padded.
@@ -957,15 +951,17 @@ impl Workspace {
             }
         }
 
+        // Current feature first, then features by name, then ids in
+        // canonical order; sortText is the rank in that order.
+        let own_first = |f: &Feature| !own.is_some_and(|d| *d == f.dir);
+        picks.sort_by_cached_key(|(f, key, _)| (own_first(f), f.name.clone(), sort_key(key)));
+        let width = picks.len().to_string().len();
         picks
             .into_iter()
-            .map(|(f, key, insert)| {
+            .enumerate()
+            .map(|(rank, (f, key, insert))| {
                 let defs: Vec<&DefLoc> = f.defs[key].iter().collect();
-                let ambiguous = defs.len() > 1
-                    && (key.kind != Kind::Entity || {
-                        let files: BTreeSet<_> = defs.iter().map(|d| &d.path).collect();
-                        files.len() < defs.len()
-                    });
+                let ambiguous = defined_twice(key, &defs);
                 let mut line = defs[0].def.text.to_string();
                 if ambiguous {
                     line = format!("{line} (defined {} times)", defs.len())
@@ -977,7 +973,6 @@ impl Workspace {
                 } else {
                     format!("{} · {line}", f.name)
                 };
-                let mine = own.is_some_and(|d| *d == f.dir);
                 CompletionItem {
                     label: insert.clone(),
                     kind: Some(CompletionItemKind::REFERENCE),
@@ -986,17 +981,34 @@ impl Workspace {
                         detail: None,
                         description: Some(f.name.to_string()),
                     }),
-                    documentation: Some(Documentation::MarkupContent(MarkupContent {
-                        kind: MarkupKind::Markdown,
-                        value: self.defs_text(&defs, ambiguous, &loc.root),
-                    })),
+                    // Documentation comes on completionItem/resolve (research R8).
+                    data: Some(serde_json::json!({ "feature": &*f.dir, "id": key.display() })),
                     filter_text: Some(cx.token.clone()),
-                    sort_text: Some(format!("{}\u{1}{}\u{1}{}", u8::from(!mine), f.name, sort_key(key))),
+                    sort_text: Some(format!("{rank:0width$}")),
                     text_edit: edit(insert),
                     ..Default::default()
                 }
             })
             .collect()
+    }
+
+    /// Fills in an entity item's documentation from its `data`: the hover
+    /// text for the definition it inserts (research R8).
+    pub fn completion_resolve(&self, mut item: CompletionItem) -> CompletionItem {
+        let found = item.data.as_ref().and_then(|d| {
+            let f = self.features.get(Path::new(d["feature"].as_str()?))?;
+            let id = d["id"].as_str()?;
+            let key = syntax::key_of_id(id).unwrap_or_else(|| Key::new(Kind::Entity, id));
+            let defs: Vec<&DefLoc> = f.defs.get(&key)?.iter().collect();
+            Some(self.defs_text(&defs, defined_twice(&key, &defs), &f.root))
+        });
+        if let Some(value) = found {
+            item.documentation = Some(Documentation::MarkupContent(MarkupContent {
+                kind: MarkupKind::Markdown,
+                value,
+            }));
+        }
+        item
     }
 }
 
@@ -1247,17 +1259,29 @@ mod tests {
     }
 
     #[test]
-    fn story_ids_match_typed_zeros_as_if_padded() {
-        let us = |n: &str| Key::new(Kind::Story, n);
-        // US-001 is a common spelling: its zeros reach US1 to US9 (research R4).
-        assert!(id_matches("US-00", &us("1")));
-        assert!(id_matches("US0", &us("12")));
-        assert!(!id_matches("US-00", &us("12")));
-        assert!(id_matches("US-001", &us("1")));
-        assert!(id_matches("US1", &us("12")));
-        assert!(!id_matches("US-0", &us("P1")));
-        // FR ids are padded already.
-        assert!(id_matches("FR-00", &Key::new(Kind::Fr, "7")));
+    fn completion_matches_typed_zeros_against_story_ids() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### User Story 1 - One\n### User Story 12 - Twelve\n### User Story P1 - Top\n",
+            ),
+            ("/r/specs/001-a/tasks.md", "see US-00\nsee US0\nsee US-001\nsee US1\n"),
+        ]);
+        let labels = |line, col| -> Vec<String> {
+            let mut v: Vec<String> = ws
+                .completion(Path::new("/r/specs/001-a/tasks.md"), at(line, col), true)
+                .into_iter()
+                .map(|i| i.label)
+                .collect();
+            v.sort();
+            v
+        };
+        // Stories written US-001 reach US1 the way FR-00 reaches FR-001 (research R4).
+        assert_eq!(labels(0, 9), ["US1"]);
+        assert_eq!(labels(1, 7), ["US1", "US12"]);
+        // The value rule (leading zeros dropped) still applies: 1 is a prefix of 12.
+        assert_eq!(labels(2, 10), ["US1", "US12"]);
+        assert_eq!(labels(3, 7), ["US1", "US12"]);
     }
 
     #[test]

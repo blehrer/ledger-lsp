@@ -158,6 +158,11 @@ never loads the plugin file.
 the hover text, so the two cannot drift. If SC-002 fails on large features,
 documentation moves to `completionItem/resolve`.
 
+**Outcome**: It did. On speckit-companion, typing `T00` matches 1,096
+items, and inline documentation made the answer 900 KB, 40% of it
+documentation; p95 was 14 ms. With documentation on resolve, and `sortText`
+as a rank rather than the composite key, the answer is about 590 KB.
+
 ## R9. Measuring (FR-011, SC-001, SC-002, SC-003)
 
 **Decision**:

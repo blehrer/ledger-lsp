@@ -373,11 +373,19 @@ fn completion_bottom_up_orders_current_feature_first() {
     );
     let theirs = round_trip(&mut c, &doc, 5, &text, item(&v, "001:FR-003"));
     assert_eq!(theirs, [("001-photo-albums/spec.md".to_string(), 20)]);
-    // Documentation is the hover text of that definition.
-    let doc_text = item(&v, "001:FR-003")["documentation"]["value"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    // Documentation comes on resolve, and is the hover text of that definition.
+    assert!(item(&v, "001:FR-003")["documentation"].is_null());
+    let resolved = c.request("completionItem/resolve", item(&v, "001:FR-003").clone());
+    assert_eq!(resolved["label"], "001:FR-003");
+    let doc_text = resolved["documentation"]["value"].as_str().unwrap().to_string();
+    let twice = c.request("completionItem/resolve", own.clone());
+    assert!(
+        twice["documentation"]["value"]
+            .as_str()
+            .unwrap()
+            .starts_with("`FR-003` is ambiguous:"),
+        "{twice}"
+    );
     let (l, col) = find(&spec("001-photo-albums/spec.md"), "FR-003");
     let h = c.hover(&spec("001-photo-albums/spec.md"), l, col + 1);
     assert_eq!(h["contents"]["value"].as_str().unwrap(), doc_text);

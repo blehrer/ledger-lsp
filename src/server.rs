@@ -177,7 +177,7 @@ impl LanguageServer for Backend {
                             .map(String::from)
                             .to_vec(),
                     ),
-                    resolve_provider: Some(false),
+                    resolve_provider: Some(true),
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -344,6 +344,10 @@ impl LanguageServer for Backend {
             is_incomplete: true,
             items,
         })))
+    }
+
+    async fn completion_resolve(&self, item: CompletionItem) -> Result<CompletionItem> {
+        Ok(self.state.read().unwrap().ws.completion_resolve(item))
     }
 }
 

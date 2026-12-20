@@ -10,7 +10,7 @@ contract adds no syntax (FR-006). See [research.md](../research.md) for why.
 ```json
 "completionProvider": {
   "triggerCharacters": [":", "-", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
-  "resolveProvider": false
+  "resolveProvider": true
 }
 ```
 
@@ -72,10 +72,11 @@ qualified reference takes one word).
 | `label` | The inserted text |
 | `labelDetails.description` | Feature directory name, when the client declares `labelDetailsSupport` |
 | `detail` | For entities, the definition's first line; when the feature defines the id more than once, `(defined N times)` is appended. Without `labelDetailsSupport`, it starts with the feature directory name and ` · `. For features offered as namespaces, the feature's title |
-| `documentation` | Markdown, the same text `hover` shows for that definition (FR-004) |
+| `documentation` | Sent on `completionItem/resolve`, not in the list: Markdown, the same text `hover` shows for that definition (FR-004, research R8) |
+| `data` | For entities, `{"feature": <feature directory>, "id": <canonical id or entity name>}`, which `completionItem/resolve` reads |
 | `kind` | `Reference` (18) for entities, `Module` (9) for namespaces |
 | `filterText` | The token's text at request time (research R3) |
-| `sortText` | The current feature first, then by feature name, then by canonical id. Ids order by kind first, so a feature's entities are grouped by kind |
+| `sortText` | The item's rank, zero-padded, in this order: the current feature first, then by feature name, then by canonical id. Ids order by kind first, so a feature's entities are grouped by kind. Namespace items use the feature name |
 | `textEdit` | `range`: from the token's start to the end of the reference under the cursor, or to the cursor if there is none (FR-009). `newText`: the insert form |
 
 The list has `isIncomplete: true`.
