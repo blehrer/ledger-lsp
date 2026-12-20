@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -34,4 +34,4 @@
 - The spec names ripgrep, `specs/`, Claude Code and spec 003 because the
   user's description fixes them as the arms and the surface being
   measured; no language, library or code structure is named.
-- One clarification remains (FR-008: which hook).
+- The one clarification (which hook) is answered: the agent harness's own hook.

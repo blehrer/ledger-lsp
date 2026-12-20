@@ -6,6 +6,12 @@
 
 **Status**: Draft
 
+## Clarifications
+
+### Session 2026-12-20
+
+- Q: Which hook runs the check after spec edits? → A: The agent harness's own hook after file edits (Claude Code's), not SpecKit's extension hooks; those are a follow-up.
+
 **Input**: User description: "ledger-lsp for agents. Agents don't open documents over LSP, so give them the server's lookups another way and measure whether it helps. P1: CLI query subcommands over the same index as the server (definition, references, hover, list of a feature's ids, completion), plain text and JSON, run from the repo root. P2: a check hook after spec edits that runs `ledger-lsp check --strict` on the edited feature (a SpecKit extension hook after specify/plan/tasks/converge, and/or a Claude Code hook after edits under specs/), so broken or ambiguous references surface while the agent works. P3: a benchmark of agent tasks framed as real work (for example implementing a spec or analyzing coverage), with a task set written and frozen before spec 003 is implemented, code-lookup tasks included, and three arms: ripgrep only (ripgrep pinned via mise), the server as built before 003 (Markdown only), and the server with 003; measure tokens read, tool calls, time and answer correctness. Out of scope for now: an MCP server and MCP resources, hover showing a definition's whole entry, reporting the enclosing definition of a reference, and before_analyze coverage tables (record as follow-ups). Only P1 and P2 are built first (the thin slice), so the server is used while 003 is built."
 
 ## User Scenarios & Testing *(mandatory)*
@@ -112,7 +118,7 @@ task, and that a person can grade each answer against the task's answer key.
 - **FR-005**: A query MUST report through its exit status whether it found an answer, found nothing, or found an ambiguity.
 - **FR-006**: Queries MUST run from the repository root, or any directory inside it, without a running server or editor.
 - **FR-007**: A query MUST answer within the same latency budget the server's operations are held to, on the corpus.
-- **FR-008**: The project MUST provide a hook that, after an agent edits a file under `specs/`, runs the strict check on that file's feature and shows the agent the diagnostics it finds. [NEEDS CLARIFICATION: which hook: the agent harness's own hook after file edits (any edit, by any skill or none), SpecKit's extension hooks after specify, plan, tasks and converge (agent-neutral, but only after those commands), or both?]
+- **FR-008**: The project MUST provide a hook in the agent harness that, after an agent edits a file under `specs/` (by any command or none), runs the strict check on that file's feature and shows the agent the diagnostics it finds.
 - **FR-009**: The hook MUST show nothing, or at most one line, when the edited feature is clean, and MUST not block or undo the edit in any case.
 - **FR-010**: The hook MUST be installable in this repository and documented so another SpecKit repository can install it.
 - **FR-011**: The project MUST provide a set of agent tasks framed as real work (for example implementing part of a spec, or analyzing a feature's coverage), each with an answer key, including tasks that need lookups in code.
@@ -151,4 +157,5 @@ task, and that a person can grade each answer against the task's answer key.
 - The pre-003 arm uses the ledger-lsp release that contains stories 1 and 2, so it can be installed again later by version.
 - ripgrep is pinned in the project's tool versions so every arm and CI run one version.
 - Grading is done by a person against the answer keys, as for other slow evaluations judged by a person; it is never part of the fast checks.
+- The edit check is the agent harness's own hook after file edits, which sees every edit under `specs/` whichever command made it. SpecKit's extension hooks, which work with any agent SpecKit supports but run only after its commands, are a follow-up for when another agent needs it.
 - Out of scope, kept as follow-ups: an MCP server and MCP resources, hover showing a definition's whole entry, reporting the definition that encloses a reference, coverage tables handed to analyze, and recently used ids.
