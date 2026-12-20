@@ -78,8 +78,8 @@ the typed digits with leading zeros removed are a non-empty prefix of the
 entity's number without leading zeros. So typing `FR-` and `1` offers the
 requirements numbered 1, 10 to 19, and 100 and up, while `FR-` and `00`
 offers those numbered 1 to 9. Story numbers, which `Key::display` does not
-pad, are padded to three digits for this comparison, so `US-00` offers
-`US1` to `US9` the way `FR-00` offers FR-001 to FR-009.
+pad, are padded to three digits for this comparison, so typing `US-` and
+`00` offers stories 1 to 9 the way `FR-` and `00` offers requirements 1 to 9.
 Inserted ids use the canonical spelling, which keeps the definition's zero
 padding.
 
