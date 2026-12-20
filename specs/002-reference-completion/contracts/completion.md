@@ -62,8 +62,9 @@ A namespace that matches no feature, or several, gets no items.
 
 Id matching follows research R4. Insert forms follow research R5. An entity
 that no namespace names alone is not offered, and neither is a data-model
-entity whose name 001's `entity-name` cannot spell ("Storage Box": a
-qualified reference takes one word).
+entity whose qualified reference would not read back as that entity ("Storage
+Box": a qualified reference takes one word; an entity spelled like a story or
+task id reads as that id).
 
 ## Each item
 

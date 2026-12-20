@@ -803,9 +803,16 @@ pub fn completion_context(line_no: u32, line: &str, col: u32, role: FileRole) ->
         && TASK_LEAD.find(line).is_some_and(|m| m.end() < start)
         && MARKER_PREFIX.is_match(token)
     {
+        // Replace the rest of a story id under the cursor, but not the P of
+        // a `[P]` marker the cursor sits in front of.
+        let end = if MARKER_PREFIX.is_match(&line[start..end]) {
+            end
+        } else {
+            cursor
+        };
         return Some(CompletionContext {
             token: token.to_string(),
-            replace,
+            replace: text::range(line_no, line, start, end),
             namespace: None,
             prefix: token.to_string(),
             marker: true,
@@ -877,8 +884,11 @@ fn id_matches(prefix: &str, key: &Key, spelling: Spelling) -> bool {
     if p_typed != p_def {
         return t.is_empty() && !p_typed;
     }
+    // Story ids are stored upper-cased (US1A); a suffix may be typed in
+    // either case, as 001's grammar reads it.
+    let starts = |d: &str, t: &str| d.len() >= t.len() && d.as_bytes()[..t.len()].eq_ignore_ascii_case(t.as_bytes());
     if !t.starts_with('0') {
-        return d.trim_start_matches('0').starts_with(t);
+        return starts(d.trim_start_matches('0'), t);
     }
     let run = d.bytes().take_while(u8::is_ascii_digit).count();
     if run == 0 {
@@ -889,7 +899,7 @@ fn id_matches(prefix: &str, key: &Key, spelling: Spelling) -> bool {
     let typed_run = t.bytes().take_while(u8::is_ascii_digit).count();
     let padded_starts = |width: usize| {
         let (lead, rest) = t.split_at((width - run).min(t.len()));
-        lead.bytes().all(|b| b == b'0') && d.starts_with(rest)
+        lead.bytes().all(|b| b == b'0') && starts(d, rest)
     };
     padded_starts(typed_run.max(run)) || padded_starts(spelling.width.unwrap_or(3).max(run))
 }
@@ -1026,9 +1036,11 @@ impl Workspace {
             };
             for key in f.defs.keys() {
                 let hit = if key.kind == Kind::Entity {
-                    // 001's entity-name, which `name-prefix` also spells, is one
-                    // word: "001:Storage Box" would reference 001:Storage.
-                    NAME_PREFIX.is_match(&key.name) && key.name.starts_with(cx.prefix.as_str())
+                    // Only names the qualified reference reads back as this
+                    // entity: "001:Storage Box" would reference 001:Storage,
+                    // and "001:T1000" a task.
+                    key.name.starts_with(cx.prefix.as_str())
+                        && syntax::key_of_id(&format!("{ns}:{}", key.name)).as_ref() == Some(key)
                 } else {
                     cx.prefix.is_empty() || id_matches(&cx.prefix, key, f.spelling(key.kind))
                 };
@@ -1068,11 +1080,11 @@ impl Workspace {
         }
 
         // Current feature first, then ids in canonical order, then features
-        // by name; sortText is the rank in that order. Each id comes from
+        // by name, then the id itself (US1 before USP1, never hash order); sortText is the rank in that order. Each id comes from
         // every feature before the next id, so a cut list still spans the
         // features (FR-012, research R10).
         let own_first = |f: &Feature| !own.is_some_and(|d| *d == f.dir);
-        picks.sort_by_cached_key(|(f, key, _)| (own_first(f), sort_key(key), f.name.clone()));
+        picks.sort_by_cached_key(|(f, key, _)| (own_first(f), sort_key(key), f.name.clone(), key.name.clone()));
         picks.truncate(MAX_ITEMS);
         let width = picks.len().to_string().len();
         picks
@@ -1101,7 +1113,7 @@ impl Workspace {
                         description: Some(f.name.to_string()),
                     }),
                     // Documentation comes on completionItem/resolve (research R8).
-                    data: Some(serde_json::json!({ "feature": &*f.dir, "id": key.display() })),
+                    data: Some(serde_json::json!({ "feature": f.dir.to_string_lossy(), "id": key.display() })),
                     filter_text: Some(cx.token.clone()),
                     sort_text: Some(format!("{rank:0width$}")),
                     text_edit: edit(insert),
@@ -1115,7 +1127,12 @@ impl Workspace {
     /// text for the definition it inserts (research R8).
     pub fn completion_resolve(&self, mut item: CompletionItem) -> CompletionItem {
         let found = item.data.as_ref().and_then(|d| {
-            let f = self.features.get(Path::new(d["feature"].as_str()?))?;
+            let dir = d["feature"].as_str()?;
+            // A lossy path names a directory that is not UTF-8 (`data` is JSON).
+            let f = self
+                .features
+                .get(Path::new(dir))
+                .or_else(|| self.features.values().find(|f| f.dir.to_string_lossy() == dir))?;
             let id = d["id"].as_str()?;
             let key = syntax::key_of_id(id).unwrap_or_else(|| Key::new(Kind::Entity, id));
             let defs: Vec<&DefLoc> = f.defs.get(&key)?.iter().collect();
@@ -1487,5 +1504,76 @@ mod tests {
         // "001:Storage Box" would read as 001:Storage: only one word can follow.
         assert_eq!(labels(0, 8), ["001:Sample"]);
         assert_eq!(labels(1, 9), ["001:Sample"]);
+    }
+
+    #[test]
+    fn completion_offers_no_entity_a_qualified_reference_reads_as_an_id() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### Key Entities\n\n- **US2**: A unit\n- **Sample**: One tube\n",
+            ),
+            ("/r/specs/002-b/spec.md", "see 001:\n"),
+        ]);
+        // "001:US2" references story 2, not the entity.
+        assert_eq!(labels_at(&ws, "/r/specs/002-b/spec.md", 0, 8), ["001:Sample"]);
+    }
+
+    #[test]
+    fn completion_matches_a_story_suffix_typed_in_lower_case() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### User Story 1a - One\n### User Story 2 - Two\n",
+            ),
+            ("/r/specs/001-a/tasks.md", "- [ ] T001 [US1a] Do it\n"),
+            ("/r/specs/002-b/spec.md", "see US1a\n"),
+        ]);
+        assert_eq!(labels_at(&ws, "/r/specs/002-b/spec.md", 0, 8), ["001:US1A"]);
+        assert_eq!(labels_at(&ws, "/r/specs/001-a/tasks.md", 0, 16), ["US1A"]);
+    }
+
+    #[test]
+    fn completion_in_front_of_a_parallel_marker_keeps_it() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "### User Story 1 - One\n"),
+            ("/r/specs/001-a/tasks.md", "- [ ] T001 [P] [US1] Do it\n"),
+        ]);
+        let items = ws.completion(Path::new("/r/specs/001-a/tasks.md"), at(0, 12), true);
+        let Some(CompletionTextEdit::Edit(edit)) = &items[0].text_edit else {
+            panic!("no edit: {items:?}");
+        };
+        // Accepting inserts before the P instead of replacing it.
+        assert_eq!((edit.range.start, edit.range.end), (at(0, 12), at(0, 12)));
+    }
+
+    #[test]
+    fn completion_orders_ids_that_differ_only_by_priority() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### User Story P1 - Top\n### User Story 1 - One\n",
+            ),
+            ("/r/specs/002-b/spec.md", "see US\n"),
+        ]);
+        let mut items = ws.completion(Path::new("/r/specs/002-b/spec.md"), at(0, 6), true);
+        items.sort_by(|a, b| a.sort_text.cmp(&b.sort_text));
+        let labels: Vec<&str> = items.iter().map(|i| i.label.as_str()).collect();
+        assert_eq!(labels, ["001:US1", "001:USP1"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn completion_resolves_items_of_a_feature_whose_path_is_not_utf8() {
+        use std::os::unix::ffi::OsStrExt;
+        let spec = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b"/r\xe9/specs/001-a/spec.md"));
+        let doc = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b"/r\xe9/specs/002-b/spec.md"));
+        let mut ws = Workspace::new();
+        assert!(ws.update(&spec, "- **FR-001**: One thing\n"));
+        assert!(ws.update(&doc, "see FR-0\n"));
+        let items = ws.completion(&doc, at(0, 8), true);
+        assert_eq!(items.len(), 1);
+        let item = ws.completion_resolve(items.into_iter().next().unwrap());
+        assert!(item.documentation.is_some(), "{item:?}");
     }
 }
