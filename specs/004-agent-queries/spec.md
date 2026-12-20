@@ -72,7 +72,7 @@ is told the feature is clean or told nothing.
 1. **Given** the hook is installed, **When** an agent edits a file under `specs/` so that a reference resolves to nothing, **Then** the agent is shown that diagnostic, with file and line, in the same turn.
 2. **Given** the hook is installed, **When** an agent edits a file outside `specs/`, **Then** nothing is checked and nothing is shown.
 3. **Given** an edit that leaves the feature clean, **When** the hook runs, **Then** it adds nothing to the agent's context beyond, at most, one line.
-4. **Given** the ledger-lsp binary is missing, **When** the hook runs, **Then** it says so once and does not block the edit.
+4. **Given** the ledger-lsp binary is missing, **When** the hook runs, **Then** the edit stands, nothing is added to the agent's context, and the harness reports the hook's failure to the person (research R6).
 
 ---
 
@@ -117,7 +117,7 @@ task, and that a person can grade each answer against the task's answer key.
 - **FR-004**: Each query MUST print short plain text by default and, on request, structured data whose shape is documented.
 - **FR-005**: A query MUST report through its exit status whether it found an answer, found nothing, or found an ambiguity.
 - **FR-006**: Queries MUST run from the repository root, or any directory inside it, without a running server or editor.
-- **FR-007**: A query MUST answer within the same latency budget the server's operations are held to, on the corpus.
+- **FR-007**: A query MUST answer within SC-002's budget on the corpus, measured by the project's benchmark.
 - **FR-008**: The project MUST provide a hook in the agent harness that, after an agent edits a file under `specs/` (by any command or none), runs the strict check on that file's feature and shows the agent the diagnostics it finds.
 - **FR-009**: The hook MUST show nothing, or at most one line, when the edited feature is clean, and MUST not block or undo the edit in any case.
 - **FR-010**: The hook MUST be installable in this repository and documented so another SpecKit repository can install it.
@@ -142,7 +142,7 @@ task, and that a person can grade each answer against the task's answer key.
 ### Measurable Outcomes
 
 - **SC-001**: For every reference sampled from the corpus, each query's answer matches the server's answer for the same reference and feature, with no differences.
-- **SC-002**: Queries answer within 100 ms at the 95th percentile on the largest corpus repository, index time included.
+- **SC-002**: Queries answer within 300 ms at the 95th percentile on the largest corpus repository, process start and indexing included (research R3).
 - **SC-003**: Every broken reference an agent's edit introduces in the edited feature is shown to the agent before its next step, in 100% of trials in the hook's test.
 - **SC-004**: The hook adds no more than one line to the agent's context after an edit that leaves the feature clean.
 - **SC-005**: The task set holds at least 12 tasks, at least a third of them needing lookups in code, and is frozen before spec 003's first implementation commit.
