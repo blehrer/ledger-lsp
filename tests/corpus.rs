@@ -425,7 +425,7 @@ fn queries_match_the_server_on_sampled_references() {
             }
         }
         let step = (refs.len() / 60).max(1);
-        let rel = |p: &Path| p.strip_prefix(&root).unwrap().display().to_string();
+        let rel = |p: &Path| p.strip_prefix(&root).unwrap().display().to_string().replace('\\', "/");
         let mut asked = 0;
         for (p, feature, written, pos, (line, col)) in refs.into_iter().step_by(step) {
             let server_def: Vec<String> = ws

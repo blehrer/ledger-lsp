@@ -239,6 +239,15 @@ fn find_feature<'a>(ws: &'a Workspace, specs: &Path, cwd: &Path, name: &str) -> 
         .ok_or_else(|| format!("no feature {name} in {}", specs.display()))
 }
 
+/// A relative path with `/` between its parts on every platform, as the
+/// contract prints it.
+fn slashed(path: &Path) -> String {
+    path.components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 /// Relative path and 1-based line and column of a location, with the text
 /// of its line from that column.
 fn item(ws: &Workspace, base: &Path, path: &Path, range: Range) -> Item {
@@ -247,7 +256,7 @@ fn item(ws: &Workspace, base: &Path, path: &Path, range: Range) -> Item {
         .and_then(|t| text::lines(t).nth(range.start.line as usize))
         .unwrap_or("");
     Item {
-        path: path.strip_prefix(base).unwrap_or(path).display().to_string(),
+        path: slashed(path.strip_prefix(base).unwrap_or(path)),
         line: range.start.line + 1,
         column: range.start.character + 1,
         text: line.trim().to_string(),
@@ -443,11 +452,17 @@ pub fn hook(input: &str) -> Option<String> {
     let (specs, feature) = feature_of(&file)?;
     let name = feature.file_name()?.to_str()?;
     let (lines, _) = crate::check::report(std::slice::from_ref(&specs));
-    let prefix = format!("{name}/");
+    // `check` prints paths with the platform's separator; the hook, like the
+    // queries, prints `/`.
     let lines: Vec<String> = lines
         .iter()
-        .filter(|l| l.starts_with(&prefix))
-        .map(|l| format!("specs/{l}"))
+        .filter_map(|l| {
+            let (path, rest) = l.split_once(':')?;
+            let path = slashed(Path::new(path));
+            path.strip_prefix(name)?
+                .starts_with('/')
+                .then(|| format!("specs/{path}:{rest}"))
+        })
         .collect();
     if lines.is_empty() {
         return None;
