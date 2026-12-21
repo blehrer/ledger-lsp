@@ -973,6 +973,21 @@ impl Workspace {
         NAMESPACE.is_match(&ns).then_some(ns)
     }
 
+    /// Every definition `f` holds, in id order (the order completion ranks
+    /// ids in), then by file and line.
+    pub fn ids<'a>(&'a self, f: &'a Feature) -> Vec<&'a DefLoc> {
+        let mut v: Vec<&DefLoc> = f.defs.values().flatten().collect();
+        v.sort_by_cached_key(|d| {
+            (
+                sort_key(&d.def.key),
+                d.def.key.name.clone(),
+                d.path.clone(),
+                d.def.range.start.line,
+            )
+        });
+        v
+    }
+
     fn sorted_features(&self, root: &Path) -> Vec<&Feature> {
         let mut v: Vec<&Feature> = self.features.values().filter(|f| &*f.root == root).collect();
         v.sort_by(|a, b| a.name.cmp(&b.name));

@@ -41,6 +41,8 @@ overrides the bundled binary.
 
 **CI:** `ledger-lsp check [DIR]` prints every diagnostic and exits 1 on errors; add `--strict` to fail on warnings too.
 
+**Agents:** `ledger-lsp def|refs|hover|complete REF` and `ledger-lsp ids FEATURE` answer from the command line what the server answers in an editor, and `ledger-lsp hook` shows a Claude Code agent the broken references in a spec it just edited. See [Agent Setup](docs/Agent-Setup.md).
+
 ## Develop
 
 Tools are in [`mise.toml`](mise.toml), tasks in [`mise-tasks/`](mise-tasks) (`test/nvim` is `test:nvim`); `mise tasks` lists them.

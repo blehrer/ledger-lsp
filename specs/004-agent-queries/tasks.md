@@ -1,0 +1,105 @@
+---
+description: "Tasks for ledger-lsp for Agents"
+---
+
+# Tasks: ledger-lsp for Agents
+
+**Input**: Design documents from `/specs/004-agent-queries/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/cli.md, quickstart.md
+
+**Tests**: The constitution asks for behavior tests (principle III) and corpus checks (principle II), and SC-001 to SC-004 are measured by tests, so stories 1 and 2 have test tasks. Tests run the binary as an agent does and compare with the server over stdio.
+
+**Scope**: Stories 1 and 2 are the thin slice and are tasked in full. Story 3 is tasked in outline only (research R8): its tasks are detailed in a later `/speckit-tasks` run, before the task set is frozen.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: can run in parallel (different files, no dependency on an unfinished task)
+- **[Story]**: the user story the task serves
+
+Fixture facts the tests rely on (`tests/fixtures/specs/`, as in 002's tasks):
+- 001-photo-albums and 002-sharing both define the third functional requirement, and 002-sharing defines it twice;
+- 003-import-a and 003-import-b share a number;
+- `specs/README.md` sits at the top of the root.
+
+## Phase 1: Setup
+
+No setup: the plan adds no crate, dependency, task or tool.
+
+## Phase 2: Foundational (blocks every story)
+
+- [x] T001 Add `src/query.rs` (`pub mod query` in `src/lib.rs`) with the repository root and feature lookup of research R4: the root is the nearest ancestor of the working directory holding `specs/`; the feature comes from `--in` (a namespace through `Workspace::features_named`, or a path inside a feature through `workspace::classify`), else from the working directory. Index the root with `server::scan`, as `check::report` does. Arguments follow data-model.md `Query.command`, `Query.feature` and `Query.format`; no `specs/` above, an unknown flag or a missing argument is exit 2 (contracts/cli.md, Exit status).
+- [x] T002 Build the unsaved query document in `src/query.rs` (research R2): `specs/<feature>/.query.md`, or `specs/.query.md` with no feature, holding the argument as its only line, indexed with `Workspace::update` and never written to disk. The argument must parse as one whole 001 `reference` (data-model.md `Query.reference`), else exit 2. The cursor sits on the reference's id, not its namespace. Every answer drops the query document's own locations (data-model.md `Answer item.path`).
+- [x] T003 Print answers in `src/query.rs` per contracts/cli.md: text lines `path:line:col: text` relative to the root, as `check` prints; `--json` one object with data-model.md `Answer.status`, `Answer.items`, `Answer.hover` and `Answer.note`, each item holding only the `Answer item` fields that apply; and the exit status of data-model.md `Answer.status` (0 found, 1 nothing, 3 ambiguous).
+- [x] T004 Dispatch `def`, `refs`, `hover`, `complete`, `ids` and `hook` from `src/main.rs` to `src/query.rs`, and list them in `--help`.
+- [x] T005 [P] Add `tests/cli.rs` with helpers: run the binary in a directory with arguments and stdin, returning exit code, stdout and parsed JSON; and ask the server the same question by opening the unsaved document over stdio (`tests/common/client.rs`) and converting its answer to the CLI's relative `path:line:col` form.
+
+**Checkpoint**: the subcommands parse and find the root and feature; no query answers yet.
+
+## Phase 3: User Story 1 - Ask what a reference means from the command line (Priority: P1) 🎯 MVP
+
+**Goal**: An agent runs one command and gets the server's definition, references, hover, completions or a feature's ids.
+
+**Independent Test**: On `tests/fixtures`, each query's answer equals the server's answer for the same reference in the same feature.
+
+- [x] T006 [US1] `def` in `src/query.rs`: `Workspace::definition` on the query document, each location with its definition's first line (contracts/cli.md, Answers). More than one definition is `ambiguous` (exit 3), none is `nothing` (exit 1), with the server's hover text for the failure as the note (spec story 1 scenario 7).
+- [x] T007 [US1] `refs` in `src/query.rs`: `Workspace::references` with the declaration included, each location with its line's text.
+- [x] T008 [US1] `hover` in `src/query.rs`: `Workspace::hover` text printed as is (research R7); `--json` puts it in `hover`. Status follows the resolution, as in T006.
+- [x] T009 [US1] `complete` in `src/query.rs`: the argument must be a 002 `reference-prefix` (data-model.md `Query.prefix` narrows `Query.reference` for this command); cursor at its end; `Workspace::completion` items in `sortText` order, printed `LABEL\tFEATURE\tFIRST LINE` with data-model.md `Answer item.label` and `Answer item.feature`.
+- [x] T010 [US1] `ids` in `src/query.rs`, with a `Workspace` accessor in `src/workspace.rs` for a feature's definitions: each id in id order (the completion sort key), with data-model.md `Answer item.id` and `Answer item.kind`, its first line and location, printed `ID\tKIND\tpath:line:col: FIRST LINE`.
+- [x] T011 [US1] The bare id with no feature (spec, Edge Cases) in `src/query.rs`: answers `nothing` with a note listing the features that define the id, so the caller retries with `--in`.
+- [x] T012 [US1] Parity tests in `tests/cli.rs` for spec story 1's scenarios 1 to 7 and its edge cases: qualified and bare definitions, `--in` by number, by name and by path, and from a working directory inside a feature; references; ids in id order; completion order; JSON for each command; exit 1 for an undefined id, 3 for the twice-defined requirement in 002-sharing, 2 outside a repository and for an argument that is not a whole reference; the ambiguous `003:` namespace; the bare-id note.
+- [x] T013 [P] [US1] Query parity on the corpus in `tests/corpus.rs` (SC-001): for sampled references in each corpus repository, `def`, `refs` and `hover` through the query code equal the server's `Workspace` answers at the reference's own position.
+- [x] T014 [P] [US1] Query latency in `benches/lsp.rs` (SC-002): time `def` and `refs` as separate processes on each corpus repository and report their p50 and p95 beside the LSP operations; update `docs/Benchmark-Method.md`.
+
+**Checkpoint**: story 1 works on its own; quickstart story 1 passes.
+
+## Phase 4: User Story 2 - See broken references right after editing a spec (Priority: P2)
+
+**Goal**: After an agent edits a file under `specs/`, the strict check's diagnostics for that feature come back as added context.
+
+**Independent Test**: Pipe hook events into `ledger-lsp hook` for a clean feature, a broken one and a path outside `specs/`.
+
+- [x] T015 [US2] `hook` in `src/query.rs` (research R6, contracts/cli.md, The edit hook): read data-model.md `Check hook event.file_path` from stdin; a path not inside a feature under a `specs/` directory prints nothing; otherwise run `check::report` on the parent of that `specs/` directory and keep the warnings and errors (the strict check) in the edited feature's files. None prints nothing; some print the `hookSpecificOutput` JSON whose `additionalContext` is one line naming the feature and then those lines (data-model.md `Hook result`). Exit 0 always, unreadable input included.
+- [x] T016 [US2] Hook tests in `tests/cli.rs` (SC-003, SC-004): a temporary repository like `tests/check.rs` builds; a clean feature gives no output; an undefined citation gives that line's diagnostic in `additionalContext`; a broken citation in another feature is not reported; a path outside `specs/` and invalid JSON give no output and exit 0.
+- [x] T017 [US2] Register the hook in `.claude/settings.json`: `PostToolUse`, matcher `Edit|Write`, command `"${CLAUDE_PROJECT_DIR}"/target/release/ledger-lsp hook`, timeout 10 (research R6).
+- [x] T018 [P] [US2] Write `docs/Agent-Setup.md` (FR-010): the query commands, exit statuses and JSON, and how another SpecKit repository installs the hook with the `ledger-lsp` on its PATH; link it from `docs/README.md` and `README.md`.
+
+**Checkpoint**: stories 1 and 2 both work; quickstart story 2 steps 1 to 3 pass.
+
+## Phase 5: User Story 3 - Measure whether the server helps agents (Priority: P3), outline
+
+**Goal**: The benchmark of research R8. These tasks are placeholders, detailed by a later `/speckit-tasks` run after stories 1 and 2 ship.
+
+- [ ] T019 [US3] Add the target word `agents` to `mise-tasks/lint/tasks`, with the reason in the commit (constitution, Task Conventions), and pin ripgrep in `mise.toml`.
+- [x] T020 [US3] Write the task set in `bench/agents/`: at least 12 tasks framed as real work, a third or more needing lookups in code, each with its prompt, repository revision and answer key (FR-011, SC-005). Drafted as v1 (15 tasks), not yet frozen.
+- [ ] T021 [US3] Freeze the set with the git tag `agent-tasks-v1` before spec 003's first implementation commit (FR-012).
+- [ ] T022 [US3] Add `mise-tasks/eval/agents`: run Claude Code headless per task and arm, record tokens read, tool calls, wall time and the answer, and name the tool versions, model and revision (FR-013 to FR-015, SC-006, SC-007).
+
+## Phase 6: Polish
+
+- [ ] T023 Run the quickstart's story 1 and story 2 scenarios, including step 4 of story 2 in Claude Code (missing binary: the edit stands and the harness reports the failure), and the project `verify` skill.
+- [ ] T024 Mark finished tasks `[x]` here and run `/speckit-analyze`.
+
+## Dependencies & Execution Order
+
+- Phase 2 (T001 to T005) blocks both stories. T005 is independent of T001 to T004.
+- Story 1 (T006 to T014) needs Phase 2. T006 to T011 touch `src/query.rs` in order; T012 follows them; T013 and T014 can run beside T012.
+- Story 2 (T015 to T018) needs only T001 and T004 from Phase 2, not story 1. T018 can run any time after T015's behavior is fixed.
+- Story 3 needs stories 1 and 2 released (spec, Assumptions); T021 must land before spec 003's implementation begins.
+- Polish follows the stories it checks.
+
+## Parallel Example
+
+```text
+After T004: T005 (tests/cli.rs helpers) beside T006 (src/query.rs def)
+After T012: T013 (tests/corpus.rs) beside T014 (benches/lsp.rs)
+After T015: T016 (tests/cli.rs) beside T018 (docs/Agent-Setup.md)
+```
+
+## Implementation Strategy
+
+1. Phase 2, then story 1: the MVP. Validate with quickstart story 1.
+2. Story 2: the hook. Validate with quickstart story 2.
+3. Release stories 1 and 2 together, so the pre-003 arm has a version to install (spec, Assumptions).
+4. Task story 3 in detail, write and freeze the set, then build spec 003.

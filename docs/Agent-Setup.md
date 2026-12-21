@@ -1,0 +1,110 @@
+# Agent Setup
+
+Coding agents read files and run commands; they do not open documents in an
+editor, so the language server's answers never reach them. ledger-lsp gives
+them the same answers two ways: query commands they can run, and a hook that
+shows them broken references right after they edit a spec
+([spec 004](../specs/004-agent-queries/spec.md)).
+
+Install the binary as in [Editor Setup](Editor-Setup.md) and put it on `PATH`.
+
+## Queries
+
+Run from the repository root or any directory inside it. The root is the
+nearest directory above that holds `specs/`.
+
+```text
+ledger-lsp def      REF    [--in FEATURE] [--json]   where REF is defined, with the line
+ledger-lsp refs     REF    [--in FEATURE] [--json]   every place that cites it, the definition included
+ledger-lsp hover    REF    [--in FEATURE] [--json]   the editor's hover text
+ledger-lsp complete PREFIX [--in FEATURE] [--json]   what a partly typed reference completes to
+ledger-lsp ids      FEATURE               [--json]   every id the feature defines, in id order
+```
+
+- `REF` is written as in a document: `001:FR-003`, `002-sharing:Album`, or a
+  bare `FR-003`, `US1`, `User Story 2`, `Album`.
+- A bare id needs a feature: `--in 004`, `--in 004-agent-queries`,
+  `--in specs/004-agent-queries/plan.md`, or run it from inside that
+  feature's directory. Without one, the answer lists the features that define
+  the id.
+- Each answer is what the server answers for a document in that feature
+  holding the reference, so it is what an editor user sees.
+
+Text output is one line per location, `path:line:col: line text`, with
+paths relative to the root, like `ledger-lsp check`:
+
+```console
+$ ledger-lsp def 001:FR-003
+specs/001-ledger-lsp/spec.md:117:5: - **FR-003**: The server MUST resolve a local reference ...
+$ ledger-lsp ids 004 | head -2
+FR-001	Fr	specs/004-agent-queries/spec.md:114:5: - **FR-001**: ledger-lsp MUST answer ...
+FR-002	Fr	specs/004-agent-queries/spec.md:115:5: - **FR-002**: Each query MUST give ...
+```
+
+`complete` prints `LABEL<tab>FEATURE<tab>FIRST LINE` per item, in the order
+the editor shows them. `--json` prints one object:
+
+```json
+{ "status": "found", "items": [ { "path": "specs/001-ledger-lsp/spec.md", "line": 117, "column": 5, "text": "..." } ] }
+```
+
+`items` also holds `id` and `kind` for `ids`, `label` and `feature` for
+`complete`; `hover` holds the hover text; `note` explains an answer of
+nothing. The full shape is in the [contract](../specs/004-agent-queries/contracts/cli.md).
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | found |
+| 1 | nothing found (the note says why) |
+| 3 | ambiguous: defined more than once, or a namespace that names two features |
+| 2 | usage error, or no `specs/` above the working directory |
+
+Each command indexes the repository and exits: about 110 ms on a
+760-file `specs/`, measured in [Benchmark Method](Benchmark-Method.md).
+
+## The edit hook (Claude Code)
+
+`ledger-lsp hook` reads a Claude Code `PostToolUse` event on stdin. When the
+edited file is inside a feature under `specs/`, it runs the strict check
+(`ledger-lsp check --strict`) and hands that feature's diagnostics back to
+the agent as added context. A clean feature, or any other file, adds
+nothing. It never blocks the edit and always exits 0.
+
+Add it to the repository's `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "ledger-lsp hook", "timeout": 10 }]
+      }
+    ]
+  }
+}
+```
+
+After an edit that cites a requirement the feature does not define, the
+agent sees:
+
+```text
+ledger-lsp check --strict: 1 diagnostic in specs/004-agent-queries
+specs/004-agent-queries/plan.md:12:5: undefined FR-404 is not defined in 004-agent-queries
+```
+
+Claude Code loads hooks when a session starts, and only in a folder it
+trusts: start the session after adding the hook, and accept the folder-trust
+prompt, or the hook is skipped without a message.
+
+If `ledger-lsp` is not on `PATH`, the hook command fails: the edit stands,
+the agent is told nothing, and Claude Code reports the failed hook to you.
+
+A broken citation in another feature (say, a definition the edit removed that
+another feature cites) shows up when that feature is next edited, or in
+`ledger-lsp check` in CI.
+
+This repository runs its own release build instead
+(`"${CLAUDE_PROJECT_DIR}"/target/release/ledger-lsp hook`), so agents check
+specs with the version being built; run `cargo build --release` before
+starting the session.

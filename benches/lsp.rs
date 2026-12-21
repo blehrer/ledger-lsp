@@ -8,6 +8,10 @@
 //! diagnostics as didChange → publishDiagnostics for the edited file. Every
 //! response is checked against the library's own resolution, so work that
 //! did not happen (an empty answer) is counted as an error, not a fast sample.
+//!
+//! The query subcommands of spec 004 (`def`, `refs`) are timed as separate
+//! processes on the same references, process start and indexing included
+//! (SC-002); a run that does not exit 0 counts as an error.
 
 #[path = "../tests/common/client.rs"]
 mod client;
@@ -17,6 +21,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use client::{Client, uri};
+use ledger_lsp::syntax::Role;
 use ledger_lsp::workspace::{Resolution, Workspace, completion_context};
 use serde_json::{Value, json};
 
@@ -101,12 +106,23 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             if let Resolution::Resolved(d) = ws.resolve(p, r) {
                 let (line, at) = (r.range.start.line, r.range.end.character - 1);
                 let complete = completion_context(line, lines[line as usize], at, role).map(|_| at);
+                // The query an agent would run for this reference: its text
+                // and the feature it is resolved in.
+                let text = lines[line as usize];
+                let (a, b) = (
+                    ledger_lsp::text::byte_of_col(text, r.range.start.character),
+                    ledger_lsp::text::byte_of_col(text, r.range.end.character),
+                );
+                let feature = ws.loc(p).unwrap().feature.as_ref().map(|f| f.to_path_buf());
+                let query = (r.role != Role::Parent && (r.namespace.is_some() || feature.is_some()))
+                    .then(|| (text[a..b].to_string(), feature));
                 targets.push((
                     p.to_path_buf(),
                     r.range.start.line,
                     r.range.start.character,
                     d.len(),
                     complete,
+                    query,
                 ));
             }
         }
@@ -127,7 +143,7 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             .map(|_| targets[rng.next(targets.len())].clone())
             .collect();
         let mut lat: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
-        for (p, line, ch, ndefs, complete) in &picks {
+        for (p, line, ch, ndefs, complete, _) in &picks {
             let (ms, v) = timed(&mut c, |c| c.definition(p, *line, *ch));
             let ok = v.as_array().is_some_and(|a| a.len() == *ndefs);
             ops.entry("definition").or_default().errors += usize::from(!ok);
@@ -184,6 +200,21 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             c.notify("textDocument/didClose", json!({ "textDocument": { "uri": uri(p) } }));
         }
         c.shutdown();
+        // Queries as processes: fewer samples, each one indexes the repository.
+        for (_, _, _, _, _, query) in picks.iter().take(o.samples.min(30)) {
+            let Some((written, feature)) = query else { continue };
+            for (cmd, op) in [("def", "query def"), ("refs", "query refs")] {
+                let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"));
+                command.current_dir(root).arg(cmd).arg(written);
+                if let Some(f) = feature {
+                    command.arg("--in").arg(f);
+                }
+                let t = Instant::now();
+                let out = command.output().expect("run ledger-lsp");
+                lat.entry(op).or_default().push(t.elapsed().as_secs_f64() * 1e3);
+                ops.entry(op).or_default().errors += usize::from(!out.status.success());
+            }
+        }
         for (op, mut v) in lat {
             v.sort_by(f64::total_cmp);
             let e = ops.entry(op).or_default();

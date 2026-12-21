@@ -47,10 +47,11 @@ lists the features that define it, so the caller can retry with `--in`.
 One line per location, as `ledger-lsp check` prints:
 
 ```text
-specs/001-ledger-lsp/spec.md:88:3: **FR-003**: The server MUST resolve ...
+specs/001-ledger-lsp/spec.md:117:5: - **FR-003**: The server MUST resolve ...
 ```
 
-Paths are relative to the root; line and column count from 1. `hover`
+Paths are relative to the root; line and column count from 1, at the start
+of the id; the text is the whole line, trimmed. `hover`
 prints its text as is. `complete` prints one item per line:
 `LABEL\tFEATURE\tFIRST LINE`. `ids` prints `ID\tKIND\tpath:line:col: FIRST LINE`.
 
@@ -81,6 +82,10 @@ text output has a note, as in the bare-id case above.
 | 1 | nothing found |
 | 3 | ambiguous: the reference resolves to more than one definition |
 | 2 | usage error, or no `specs/` above the working directory |
+
+A `--in` that names no feature, or a namespace that names two, is a usage
+error. For `ids`, the feature is the answer: one it does not find is
+nothing found, and a namespace that names two is ambiguous.
 
 ## The edit hook
 
