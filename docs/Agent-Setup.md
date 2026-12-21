@@ -93,6 +93,10 @@ ledger-lsp check --strict: 1 diagnostic in specs/004-agent-queries
 specs/004-agent-queries/plan.md:12:5: undefined FR-404 is not defined in 004-agent-queries
 ```
 
+Claude Code loads hooks when a session starts, and only in a folder it
+trusts: start the session after adding the hook, and accept the folder-trust
+prompt, or the hook is skipped without a message.
+
 If `ledger-lsp` is not on `PATH`, the hook command fails: the edit stands,
 the agent is told nothing, and Claude Code reports the failed hook to you.
 
@@ -102,4 +106,5 @@ another feature cites) shows up when that feature is next edited, or in
 
 This repository runs its own release build instead
 (`"${CLAUDE_PROJECT_DIR}"/target/release/ledger-lsp hook`), so agents check
-specs with the version being built; run `cargo build --release` first.
+specs with the version being built; run `cargo build --release` before
+starting the session.
