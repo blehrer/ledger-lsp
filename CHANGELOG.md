@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.1.1...ledger-lsp-v0.2.0) (2026-12-20)
+
+
+### Features
+
+* complete entity references (spec 002) ([#9](https://github.com/blehrer/ledger-lsp/issues/9)) ([a2e894d](https://github.com/blehrer/ledger-lsp/commit/a2e894db9781585ffacc3cbb81c0786a9a621201))
+
 ## [0.1.1](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.1.0...ledger-lsp-v0.1.1) (2026-12-20)
 
 

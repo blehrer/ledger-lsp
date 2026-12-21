@@ -28,6 +28,24 @@ local function at()
   return params
 end
 
+-- test:nvim and the Dockerfile set NVIM_APPNAME: Neovim's own paths must
+-- follow it, and no default (nvim) config may sit on runtimepath.
+local appname = vim.env.NVIM_APPNAME
+local paths = { config = vim.fn.stdpath('config'), data = vim.fn.stdpath('data'), state = vim.fn.stdpath('state') }
+local isolated = appname ~= nil and appname ~= '' and appname ~= 'nvim'
+for _, path in pairs(paths) do
+  isolated = isolated and vim.fs.basename(path) == appname
+end
+-- The default app's directories, e.g. ~/.config/nvim and ~/.local/share/nvim.
+local default = { vim.fs.dirname(paths.config) .. '/nvim', vim.fs.dirname(paths.data) .. '/nvim' }
+for _, dir in ipairs(vim.api.nvim_list_runtime_paths()) do
+  for _, d in ipairs(default) do
+    if dir == d or vim.startswith(dir, d .. '/') then isolated = false end
+  end
+end
+check(('runs under NVIM_APPNAME=%s, no user config on runtimepath'):format(appname), isolated,
+  { NVIM_APPNAME = appname, paths = paths, rtp = vim.api.nvim_list_runtime_paths() })
+
 vim.cmd.edit(specs .. 'tasks.md')
 local attached = vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
 check('client attaches to a SpecKit markdown file', attached)

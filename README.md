@@ -33,7 +33,7 @@ cargo install --git https://github.com/blehrer/ledger-lsp
 [`versions.txt`](editors/nvim/test/versions.txt)): uses the built-in
 `vim.lsp`, no plugin manager needed. Add `editors/nvim` to `runtimepath`, or
 copy [`lsp/ledger_lsp.lua`](editors/nvim/lsp/ledger_lsp.lua) into
-`~/.config/nvim/lsp/` and call `vim.lsp.enable('ledger_lsp')`. See
+`~/.config/${NVIM_APPNAME:-nvim}/lsp/` and call `vim.lsp.enable('ledger_lsp')`. See
 [Editor Setup](docs/Editor-Setup.md) for both, and for plugin managers.
 
 **VS Code:** install the `.vsix` for your platform. `ledger.serverPath`
