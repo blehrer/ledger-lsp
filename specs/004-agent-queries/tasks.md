@@ -73,8 +73,8 @@ No setup: the plan adds no crate, dependency, task or tool.
 **Goal**: The benchmark of research R8. These tasks are placeholders, detailed by a later `/speckit-tasks` run after stories 1 and 2 ship.
 
 - [ ] T019 [US3] Add the target word `agents` to `mise-tasks/lint/tasks`, with the reason in the commit (constitution, Task Conventions), and pin ripgrep in `mise.toml`.
-- [x] T020 [US3] Write the task set in `bench/agents/`: at least 12 tasks framed as real work, a third or more needing lookups in code, each with its prompt, repository revision and answer key (FR-011, SC-005). v1 (15 tasks), frozen as is; T021 tags it.
-- [ ] T021 [US3] Freeze the set with the git tag `agent-tasks-v1` before spec 003's first implementation commit (FR-012).
+- [x] T020 [US3] Write the task set in `bench/agents/`: at least 12 tasks framed as real work, a third or more needing lookups in code, each with its prompt, repository revision and answer key (FR-011, SC-005). v1 (15 tasks), frozen as is (T021).
+- [x] T021 [US3] Freeze the set with the git tag `agent-tasks-v1` before spec 003's first implementation commit (FR-012). Tagged at 0e468aa.
 - [ ] T022 [US3] Add `mise-tasks/eval/agents`: run Claude Code headless per task and arm, record tokens read, tool calls, wall time and the answer, and name the tool versions, model and revision (FR-013 to FR-015, SC-006, SC-007).
 
 ## Phase 6: Polish
