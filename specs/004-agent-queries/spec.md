@@ -105,7 +105,7 @@ task, and that a person can grade each answer against the task's answer key.
 - A query run outside a SpecKit repository (no `specs/` found): a clear error and a failing exit status.
 - An edit that breaks a reference in another feature (a definition removed that others cite): the hook checks the edited feature, so the others' broken citations show up at the next check of those features or in CI.
 - An edit to a file directly under `specs/`, such as `specs/README.md`: it belongs to no feature, so the hook shows that file's own diagnostics.
-- Several edits in quick succession: each runs the check; none may make the agent wait noticeably.
+- Several edits in quick succession: each runs the check; none may make the agent wait noticeably (SC-008).
 - A benchmark task whose answer depends on code: under the arms without spec 003 the agent must still be able to answer with text search; the task is not dropped from those arms.
 
 ## Requirements *(mandatory)*
@@ -149,6 +149,7 @@ task, and that a person can grade each answer against the task's answer key.
 - **SC-005**: The task set holds at least 12 tasks, at least a third of them needing lookups in code, and is frozen before spec 003's first implementation commit.
 - **SC-006**: Each benchmark arm completes every task in the set, and every answer receives a grade.
 - **SC-007**: The benchmark reports, per arm, the median tokens read and tool calls per task and the share of answers graded correct, so the arms can be compared directly.
+- **SC-008**: The hook answers within 300 ms at the 95th percentile on every corpus repository, process start and indexing included, measured by the project's benchmark.
 
 ## Assumptions
 

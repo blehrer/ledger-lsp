@@ -24,7 +24,7 @@ root after `cargo build --release`; `L=target/release/ledger-lsp`.
 Automated: `tests/cli.rs` (each query against the server's answer over
 stdio, on `tests/fixtures`), and the corpus parity test in
 `tests/corpus.rs` (SC-001). Latency: `mise run bench` reports query p50 and
-p95 per repository (SC-002).
+p95 per repository (SC-002), and the hook's (SC-008).
 
 ## Story 2: the edit hook
 

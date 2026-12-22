@@ -64,6 +64,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 - [x] T016 [US2] Hook tests in `tests/cli.rs` (SC-003, SC-004): a temporary repository like `tests/check.rs` builds; a clean feature gives no output; an undefined citation gives that line's diagnostic in `additionalContext`; a broken citation in another feature is not reported; a file directly under `specs/` gives its own diagnostics; a path outside `specs/` and invalid JSON give no output and exit 0.
 - [x] T017 [US2] Register the hook in `.claude/settings.json`: `PostToolUse`, matcher `Edit|Write`, command `"${CLAUDE_PROJECT_DIR}"/target/release/ledger-lsp hook`, timeout 10 (research R6).
 - [x] T018 [P] [US2] Write `docs/Agent-Setup.md` (FR-010): the query commands, exit statuses and JSON, and how another SpecKit repository installs the hook with the `ledger-lsp` on its PATH; link it from `docs/README.md` and `README.md`.
+- [x] T025 [P] [US2] Hook latency in `benches/lsp.rs` (SC-008): time `ledger-lsp hook` as a separate process on each corpus repository, for edits to sampled spec files, and report its p50 and p95 beside the queries; update `docs/Benchmark-Method.md`.
 
 **Checkpoint**: stories 1 and 2 both work; quickstart story 2 steps 1 to 3 pass.
 
@@ -85,7 +86,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 - Phase 2 (T001 to T005) blocks both stories. T005 is independent of T001 to T004.
 - Story 1 (T006 to T014) needs Phase 2. T006 to T011 touch `src/query.rs` in order; T012 follows them; T013 and T014 can run beside T012.
-- Story 2 (T015 to T018) needs only T001 and T004 from Phase 2, not story 1. T018 can run any time after T015's behavior is fixed.
+- Story 2 (T015 to T018) needs only T001 and T004 from Phase 2, not story 1. T018 can run any time after T015's behavior is fixed. T025 needs T015 and T014's timing harness.
 - Story 3 needs stories 1 and 2 released (spec, Assumptions); T021 must land before spec 003's implementation begins.
 - Polish follows the stories it checks.
 
