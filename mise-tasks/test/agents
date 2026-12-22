@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 #MISE description="The agent benchmark's runner end to end against a fake model API (needs Docker; bills nothing)"
 set -euo pipefail
-node bench/agents/run.mjs setup
-exec node --test tests/agents/runner.test.mjs
+uv run --script bench/agents/run.py setup
+exec uv run --no-project --python 3.13 tests/agents/test_runner.py

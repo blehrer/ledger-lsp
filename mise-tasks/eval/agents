@@ -3,4 +3,4 @@
 # Every task of the frozen set under every arm, each in its own container.
 # Needs Docker 28+ and gh. A person grades the answers.
 set -euo pipefail
-exec node bench/agents/run.mjs "$@"
+exec uv run --script bench/agents/run.py "$@"
