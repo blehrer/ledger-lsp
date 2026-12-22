@@ -88,7 +88,7 @@ only worth running once stories 1 and 2 exist, and its last arm waits for
 spec 003.
 
 **Independent Test**: Run the task set under the bare arm and the
-pre-003 server arm, and confirm each run yields the measures below for every
+pre-003 server arms, and confirm each run yields the measures below for every
 task, and that a person can grade each answer against the task's answer key.
 
 **Acceptance Scenarios**:
@@ -104,6 +104,7 @@ task, and that a person can grade each answer against the task's answer key.
 - A reference to a feature that does not exist, or a namespace that names two features: the answer says which, as the server's diagnostic does.
 - A query run outside a SpecKit repository (no `specs/` found): a clear error and a failing exit status.
 - An edit that breaks a reference in another feature (a definition removed that others cite): the hook checks the edited feature, so the others' broken citations show up at the next check of those features or in CI.
+- A name search that matches very many definitions (a single letter, a whole large feature): the best 200 are answered, exact matches first.
 - Several edits in quick succession: each runs the check; none may make the agent wait noticeably.
 - A benchmark task whose answer depends on code: under the arms without spec 003 the agent must still be able to answer with text search; the task is not dropped from those arms.
 
@@ -123,9 +124,10 @@ task, and that a person can grade each answer against the task's answer key.
 - **FR-010**: The hook MUST be installable in this repository and documented so another SpecKit repository can install it.
 - **FR-011**: The project MUST provide a set of agent tasks framed as real work (for example implementing part of a spec, or analyzing a feature's coverage), each with an answer key, including tasks that need lookups in code.
 - **FR-012**: The task set MUST be frozen, with a recorded revision, before spec 003's implementation begins; later changes make a new version of the set.
-- **FR-013**: The benchmark MUST run the task set under these arms: the agent harness as shipped, the same with the ledger-lsp release built before spec 003 and a rule to always use it, and the same with ledger-lsp with spec 003.
+- **FR-013**: The benchmark MUST run the task set under these arms: the agent harness as shipped, the same with a ledger-lsp release without spec 003 and a rule to always use it, once through its commands and once through the harness's own language server support, and the same with ledger-lsp with spec 003.
 - **FR-014**: For each task and arm the benchmark MUST record tokens read, tool calls, wall time and the agent's answer, and a person MUST grade the answers against the answer keys.
 - **FR-015**: Benchmark results MUST name each arm's tool versions, the model and agent harness, and the repository revision.
+- **FR-016**: The server MUST answer a workspace symbol search for an id or entity name, alone or qualified by a feature, with the matching definitions in every feature, so an agent or editor that has only the name needs no position first.
 
 ### Key Entities
 
@@ -154,7 +156,7 @@ task, and that a person can grade each answer against the task's answer key.
 - Only stories 1 and 2 are built first (the thin slice), so the server is used while spec 003 is built; story 3's task set is written and frozen next, and its runs follow spec 003.
 - "Hover text" for a query is the server's hover text as it is now (a definition's first line); showing a definition's whole entry is a follow-up.
 - The agent harness for the benchmark is Claude Code run without an editor; the model is named with the results, and every arm uses the same one.
-- The pre-003 arm uses the ledger-lsp release that contains stories 1 and 2, so it can be installed again later by version.
+- The pre-003 arms use the ledger-lsp release that contains stories 1 and 2, so it can be installed again later by version.
 - Text search is whatever the pinned agent harness ships; the benchmark neither adds nor removes a search tool.
 - Grading is done by a person against the answer keys, as for other slow evaluations judged by a person; it is never part of the fast checks.
 - The edit check is the agent harness's own hook after file edits, which sees every edit under `specs/` whichever command made it. SpecKit's extension hooks, which work with any agent SpecKit supports but run only after its commands, are a follow-up for when another agent needs it.

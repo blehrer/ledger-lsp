@@ -13,6 +13,8 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
   sample is taken only where [spec 002's contract](../specs/002-reference-completion/contracts/completion.md)
   says the server answers: not on a bare entity name, a "User Story 1"
   phrase, or an id after `/` or inside a range like `T001-T004`.
+- **symbol**: a `workspace/symbol` request → response, for the text of each
+  sampled reference a query can ask about (as for `query def` below).
 - **initial index**: `initialize` → the "indexed" log message.
 - **query def, query refs**: the [agent queries](Agent-Setup.md) of spec 004
   as separate processes, `ledger-lsp def REF --in FEATURE` from the
@@ -29,7 +31,7 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
   library's own resolution: a definition must return as many locations as
   there are definitions, a hover must have text, references must include the
   definition, the diagnostics must name the id that was added, and a
-  completion must offer at least one item. Failures
+  completion or a symbol search must offer at least one item. Failures
   are counted in the `errors` column and are not dropped from the timings.
 - **Debug builds.** Benchmarks build with the release profile.
 - **Noise.** Five runs; the p95 range shows the spread. A difference inside

@@ -463,3 +463,25 @@ fn queries_match_the_server_on_sampled_references() {
         eprintln!("{name}: {asked} references asked");
     }
 }
+
+/// Spec 004 FR-016: every definition is found by the name symbol search gives it.
+#[test]
+fn symbol_search_finds_every_definition_by_its_name() {
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root);
+        for f in ws.features() {
+            let Some(ns) = ws.namespace_for(f) else { continue };
+            for d in ws.ids(f) {
+                let query = format!("{ns}:{}", d.def.key.display());
+                let found = ws.find_symbols(&query);
+                assert!(
+                    found.iter().any(|s| s.path == d.path && s.range == d.def.range),
+                    "{name}: {query} does not find {}:{}",
+                    d.path.display(),
+                    d.def.range.start.line + 1
+                );
+            }
+        }
+    }
+}
