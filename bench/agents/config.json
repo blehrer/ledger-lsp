@@ -1,0 +1,46 @@
+{
+  "images": {
+    "agent": "docker.io/library/node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298",
+    "gateway": "docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
+  },
+  "limits": {
+    "max_turns": 40,
+    "max_budget_usd": 1,
+    "timeout_minutes": 15
+  },
+  "harness_tools": [
+    "Bash",
+    "Edit",
+    "Read"
+  ],
+  "pins": {
+    "claude": {
+      "version": "2.1.355",
+      "amd64": {
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.355.tgz",
+        "sha256": "b117921a1b74f2c6a3f97325ec3ca185cdc0180ab8d83eeba8441947632f831f"
+      },
+      "arm64": {
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.355.tgz",
+        "sha256": "eae57362424a75a9fea45cbaa5fa3f932f88e512c9b36296136be90abb3ef4e2"
+      }
+    },
+    "ledger-lsp": {
+      "version": "0.3.0",
+      "amd64": {
+        "url": "https://api.github.com/repos/blehrer/ledger-lsp/releases/assets/914233190",
+        "sha256": "1ced7bcd32ce41658057efa88c3c8a45d2d5d3ac39a80d77bca060a9c394e224"
+      },
+      "arm64": {
+        "url": "https://api.github.com/repos/blehrer/ledger-lsp/releases/assets/914233145",
+        "sha256": "1eec676fc6329748d8a9fa13f675fd48e4255fe52134da5397df092b8bd1668a"
+      }
+    }
+  },
+  "arms": {
+    "bare": [],
+    "lsp-pre-003": [
+      "ledger-lsp"
+    ]
+  }
+}

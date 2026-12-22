@@ -32,24 +32,29 @@ the v0.2.0 server, before any arm was run.
 Each run, one task under one arm, starts with nothing that an earlier run,
 the maintainer's machine or this repository's agent setup put there:
 
-1. **Its own checkout.** Export the pinned revision with `git archive` into a
-   new temporary directory that has no `CLAUDE.md` or `AGENTS.md` above it.
-   The export has no `.git`, so no other revision, `bench/` included, is
-   reachable.
-2. **Bare mode.** Run `claude --bare -p` with `ANTHROPIC_API_KEY`, a new
-   empty `CLAUDE_CONFIG_DIR` and `--no-session-persistence`. Bare mode loads
-   no CLAUDE.md, auto memory, hooks, skills, plugins, subagents or MCP
-   servers, from the checkout or the machine. The checkout's own `CLAUDE.md`
-   and `.claude/` stay as files the agent may read, the same in every arm.
-3. **The arm only through flags.** Every run passes the same `--model`,
-   `--max-turns` and prompt. The arm adds only its `PATH` (the pinned `rg`
-   always, `ledger-lsp` at the arm's version in the ledger-lsp arms) and one
-   `--append-system-prompt-file bench/agents/arms/<arm>.md` that names those
-   tools.
-4. **No network** but the model API, so the keys can't be fetched.
-5. **Proof kept.** The run's `system/init` event (`--output-format
-   stream-json --verbose`) is stored with its result. A run whose init lists
-   a plugin, MCP server or tool outside its arm is discarded and run again.
+1. **Its own checkout and container.** Export the pinned revision with
+   `git archive` into a new temporary directory and mount it read-only, alone,
+   in a new container. The export has no `.git`, so no other revision,
+   `bench/` included, is reachable, and no `CLAUDE.md` or `AGENTS.md` sits
+   above it.
+2. **Bare mode.** Run `claude --bare -p` with a new empty `CLAUDE_CONFIG_DIR`
+   and `--no-session-persistence`. Bare mode loads no CLAUDE.md, auto memory,
+   hooks, plugins or MCP servers, from the checkout or the machine. The
+   checkout's own `CLAUDE.md` and `.claude/` stay as files the agent may
+   read, the same in every arm.
+3. **The arm only through a tool and a rule.** Every run passes the same
+   `--model`, limits and prompt, with bare mode's own tools (Bash, Edit and
+   Read). An arm other than `bare` adds only `ledger-lsp` on `PATH` and
+   `--append-system-prompt-file bench/agents/arms/<arm>.md`, its rule.
+4. **No network** but the model API. The container is on an isolated Docker
+   network whose only other member is a gateway: Caddy, a stock reverse proxy,
+   configured by `Caddyfile`. It forwards Messages API calls and adds the API
+   key, so the agent can fetch nothing else and never holds the key.
+5. **Proof kept.** The whole event stream, the `system/init` event included,
+   is stored with the results. A run whose init lists a tool, an MCP server or
+   a plugin that should not be there (Claude Code's own built-in plugins
+   aside), or that ends in an API error or a timeout, is discarded and run
+   once more.
 
 ## Task kinds
 
@@ -80,12 +85,83 @@ the maintainer's machine or this repository's agent setup put there:
 | [T14](tasks/T14.md) | code-uncited | where 001:FR-010 is implemented |
 | [T15](tasks/T15.md) | code-uncited | what implements 001:FR-017 |
 
+## Arms
+
+| Arm | What the agent gets |
+| --- | --- |
+| `bare` | Claude Code as shipped: no added tool or instruction |
+| `lsp-pre-003` | the same, with ledger-lsp 0.3.0 on `PATH` and a rule to always use it for entity references ([`arms/lsp-pre-003.md`](arms/lsp-pre-003.md)) |
+
+ledger-lsp 0.3.0 is the release with the spec 004 queries and without spec
+003. Nothing that Claude Code ships is removed or replaced in either arm: its own `grep`
+and `rg` stay, so following the rule is up to the agent. The report counts
+the search commands each arm ran, which shows how often it did.
+
+`config.json` names each arm's tools and pins ledger-lsp and Claude Code by
+version and checksum.
+
+Every arm searches the same v0.2.0 checkout; ledger-lsp 0.3.0 is the tool, not
+the revision under study, since 0.2.0 has no query commands. The arm with
+spec 003 (FR-013) joins `config.json` when a release has it. All arms are then
+run again together: a comparison is always within one run.
+
+## Running it
+
+The same script runs in GitHub Actions and on a personal machine: Linux or a
+Mac, with Docker 28 or later and a signed-in `gh`. The agents always run in Linux
+containers, so a Mac with Apple silicon uses the `arm64` Linux pins, not macOS
+builds. The script asks Docker which processor to use.
+
+- **GitHub Actions** (Linux only): start the
+  [agent benchmark workflow](../../.github/workflows/agents.yml) by hand. The
+  key is the repository secret `ANTHROPIC_API_KEY`.
+- **Your machine:** the key comes from `ANTHROPIC_API_KEY`, or on a Mac from
+  the login keychain; the script prints the command that stores it there.
+
+```bash
+mise run eval:agents setup                                      # fetch the pinned tools
+mise run eval:agents run --model claude-opus-5-6 --task T01     # bills the key
+mise run eval:agents report                                     # after grading
+```
+
+Start with one task to see the cost. A run of one task under one arm stops
+at 40 turns, 1 USD or 15 minutes, whichever comes first; reaching the turn or
+cost limit counts as an answer not given.
+
+`mise run test:agents` drives the runner against a fake model API and bills nothing.
+
+## Measures
+
+Per run, from Claude Code's result event, summed over every model it called:
+
+- **Tokens read**: uncached input + cache reads + cache writes, that is,
+  everything the model was given to read. The sum does not depend on how warm
+  the prompt cache was; its three parts are stored beside it, and output
+  tokens separately.
+- **Tool calls**: distinct tool uses in the event stream.
+- **Searches**: how often `grep`, `rg`, `find` and `ledger-lsp`
+  started a command in the agent's shell calls.
+- **Wall time**: Claude Code's own duration, container start excluded.
+- **Cost**: Claude Code's estimate in USD. It does depend on the cache.
+
 ## Grading
+
+A run writes two directories, and the workflow uploads them as two artifacts:
+
+- `grading/`: `grading.md` has each task's prompt, key and answers, labelled
+  `T01-A`, `T01-B` in an order drawn at random per task, and `grades.csv` has a row
+  per answer. Neither names an arm, and the rule tells the agent not to say
+  that it used ledger-lsp.
+- `results/`: `results.json` and the transcripts. They name the arms, so
+  leave them closed until the grades are in.
 
 A person grades each answer against its key as `correct`, `partial` or
 `wrong`, using the task's grading note. SC-007's share of correct answers
 counts `correct` only. Line numbers may be off by a few lines and still
 count; file and function names must match.
+
+`report` refuses a sheet with a grade missing (SC-006), then prints each arm's
+medians and its share of `correct` (SC-007).
 
 ## Decisions at the freeze
 
