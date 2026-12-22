@@ -10,7 +10,7 @@ description: "Tasks for ledger-lsp for Agents"
 
 **Tests**: The constitution asks for behavior tests (principle III) and corpus checks (principle II), and SC-001 to SC-004 are measured by tests, so stories 1 and 2 have test tasks. Tests run the binary as an agent does and compare with the server over stdio.
 
-**Scope**: Stories 1 and 2 are the thin slice and are tasked in full. Story 3 is tasked in outline only (research R8): its tasks are detailed in a later `/speckit-tasks` run, before the task set is frozen.
+**Scope**: Stories 1 and 2 are the thin slice and are tasked in full. Story 3 was detailed after they shipped (research R8).
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -68,14 +68,22 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 **Checkpoint**: stories 1 and 2 both work; quickstart story 2 steps 1 to 3 pass.
 
-## Phase 5: User Story 3 - Measure whether the server helps agents (Priority: P3), outline
+## Phase 5: User Story 3 - Measure whether the server helps agents (Priority: P3)
 
-**Goal**: The benchmark of research R8. These tasks are placeholders, detailed by a later `/speckit-tasks` run after stories 1 and 2 ship.
+**Goal**: The benchmark of research R8: each task under each arm, measured and graded blind.
 
-- [ ] T019 [US3] Add the target word `agents` to `mise-tasks/lint/tasks`, with the reason in the commit (constitution, Task Conventions), and pin ripgrep in `mise.toml`.
+**Independent Test**: `mise run test:agents` runs every arm against a fake model API and checks what each run records and can reach.
+
+- [x] T019 [US3] Add the target word `agents` to `mise-tasks/lint/tasks`, with the reason in the commit (constitution, Task Conventions).
 - [x] T020 [US3] Write the task set in `bench/agents/`: at least 12 tasks framed as real work, a third or more needing lookups in code, each with its prompt, repository revision and answer key (FR-011, SC-005). v1 (15 tasks), frozen as is (T021).
 - [x] T021 [US3] Freeze the set with the git tag `agent-tasks-v1` before spec 003's first implementation commit (FR-012). Tagged at 0e468aa.
-- [ ] T022 [US3] Add `mise-tasks/eval/agents`: run Claude Code headless per task and arm, record tokens read, tool calls, wall time and the answer, and name the tool versions, model and revision (FR-013 to FR-015, SC-006, SC-007).
+- [x] T022 [US3] Add `mise-tasks/eval/agents` and `bench/agents/run.py` (`setup`, `run`): run Claude Code headless per task and arm under the fresh-session rules of `bench/agents/README.md`, record data-model.md `Run result`, and name the tool versions, model, harness and revision (FR-013 to FR-015). The arms are `bare` and `lsp-pre-003` in `bench/agents/config.json` and `bench/agents/arms/`.
+- [x] T026 [US3] Isolate each run in `bench/agents/run.py` and `bench/agents/Caddyfile` (research R8): a container that sees only the exported revision and its arm's tools, on a network whose only way out is the gateway, which holds the API key.
+- [x] T027 [US3] Write the blind grading sheet and add `report` in `bench/agents/run.py`: refuse a missing grade (SC-006) and print each arm's medians and share of correct answers (SC-007).
+- [x] T028 [US3] Test the runner end to end in `tests/agents/` with a fake model API, as `mise-tasks/test/agents` and a job in `.github/workflows/ci.yml`.
+- [x] T029 [US3] Add `.github/workflows/agents.yml`, started by hand, and allow its secret in `.specify/memory/constitution.md` (Secrets and CI Permissions).
+- [ ] T030 [US3] Run both arms on every task, grade the answers and report them (SC-006, SC-007). Bills the maintainer's key.
+- [ ] T031 [US3] After spec 003 ships, add its arm to `bench/agents/config.json` and `bench/agents/arms/`, and run all arms (FR-013).
 
 ## Phase 6: Polish
 
@@ -87,7 +95,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 - Phase 2 (T001 to T005) blocks both stories. T005 is independent of T001 to T004.
 - Story 1 (T006 to T014) needs Phase 2. T006 to T011 touch `src/query.rs` in order; T012 follows them; T013 and T014 can run beside T012.
 - Story 2 (T015 to T018) needs only T001 and T004 from Phase 2, not story 1. T018 can run any time after T015's behavior is fixed. T025 needs T015 and T014's timing harness.
-- Story 3 needs stories 1 and 2 released (spec, Assumptions); T021 must land before spec 003's implementation begins.
+- Story 3 needs stories 1 and 2 released (spec, Assumptions); T021 must land before spec 003's implementation begins. T019 comes before T022, and T022 before T026 to T029. T030 needs T029 on `main`; T031 needs spec 003.
 - Polish follows the stories it checks.
 
 ## Parallel Example
@@ -103,4 +111,4 @@ After T015: T016 (tests/cli.rs) beside T018 (docs/Agent-Setup.md)
 1. Phase 2, then story 1: the MVP. Validate with quickstart story 1.
 2. Story 2: the hook. Validate with quickstart story 2.
 3. Release stories 1 and 2 together, so the pre-003 arm has a version to install (spec, Assumptions).
-4. Task story 3 in detail, write and freeze the set, then build spec 003.
+4. Write and freeze story 3's task set, then build spec 003. Its runner and the first two arms (T022 to T030) don't wait for spec 003.
