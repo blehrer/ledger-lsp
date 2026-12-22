@@ -37,22 +37,25 @@ the maintainer's machine or this repository's agent setup put there:
    in a new container. The export has no `.git`, so no other revision,
    `bench/` included, is reachable, and no `CLAUDE.md` or `AGENTS.md` sits
    above it.
-2. **Bare mode.** Run `claude --bare -p` with a new empty `CLAUDE_CONFIG_DIR`
-   and `--no-session-persistence`. Bare mode loads no CLAUDE.md, auto memory,
-   hooks, plugins or MCP servers, from the checkout or the machine. The
-   checkout's own `CLAUDE.md` and `.claude/` stay as files the agent may
-   read, the same in every arm.
+2. **Nothing from the machine.** Run `claude -p` with a new empty
+   `CLAUDE_CONFIG_DIR` and `--no-session-persistence`, so no memory, settings,
+   plugins or MCP servers of the maintainer's are there. The checkout's own
+   `CLAUDE.md` and `.claude/` load as they would for anyone working in it, the
+   same in every arm. Not `--bare`: it leaves out the `LSP` tool that one arm
+   is about (research R9), and every arm must run the same way.
 3. **The arm only through a tool and a rule.** Every run passes the same
-   `--model`, limits and prompt, with bare mode's own tools (Bash, Edit and
-   Read). An arm other than `bare` adds only `ledger-lsp` on `PATH` and
-   `--append-system-prompt-file bench/agents/arms/<arm>.md`, its rule.
+   `--model`, limits and prompt, with the tools Claude Code ships. An arm
+   other than `bare` adds only `ledger-lsp`, on `PATH` or through a plugin,
+   and `--append-system-prompt-file bench/agents/arms/<arm>.md`, its rule.
 4. **No network** but the model API. The container is on an isolated Docker
    network whose only other member is a gateway: Caddy, a stock reverse proxy,
    configured by `Caddyfile`. It forwards Messages API calls and adds the API
-   key, so the agent can fetch nothing else and never holds the key.
+   key, so the agent can fetch nothing else and never holds the key. Claude Code's
+   web search and fetch tools are turned off in every arm, because the model
+   API runs searches itself, out of the gateway's reach.
 5. **Proof kept.** The whole event stream, the `system/init` event included,
-   is stored with the results. A run whose init lists a tool, an MCP server or
-   a plugin that should not be there (Claude Code's own built-in plugins
+   is stored with the results. A run whose init lists other tools, MCP servers
+   or plugins than its arm should have (Claude Code's own built-in plugins
    aside), or that ends in an API error or a timeout, is discarded and run
    once more.
 
@@ -90,14 +93,15 @@ the maintainer's machine or this repository's agent setup put there:
 | Arm | What the agent gets |
 | --- | --- |
 | `bare` | Claude Code as shipped: no added tool or instruction |
-| `lsp-pre-003` | the same, with ledger-lsp 0.3.0 on `PATH` and a rule to always use it for entity references ([`arms/lsp-pre-003.md`](arms/lsp-pre-003.md)) |
+| `commands-pre-003` | the same, with ledger-lsp 0.3.0 on `PATH` and a rule to always use its commands for entity references ([`arms/commands-pre-003.md`](arms/commands-pre-003.md)) |
+| `lsp-tool-pre-003` | the same, with ledger-lsp 0.3.0 as Claude Code's language server for Markdown ([`plugins/ledger-lsp`](plugins/ledger-lsp/.lsp.json)) and a rule to always use the `LSP` tool for entity references ([`arms/lsp-tool-pre-003.md`](arms/lsp-tool-pre-003.md)) |
 
 ledger-lsp 0.3.0 is the release with the spec 004 queries and without spec
-003. Nothing that Claude Code ships is removed or replaced in either arm: its own `grep`
-and `rg` stay, so following the rule is up to the agent. The report counts
+003. Apart from the web tools, nothing that Claude Code ships is removed or
+replaced in any arm: its own `grep` and `rg` stay, so following the rule is up to the agent. The report counts
 the search commands each arm ran, which shows how often it did.
 
-`config.json` names each arm's tools and pins ledger-lsp and Claude Code by
+`config.json` names each arm's tools and plugin, and pins ledger-lsp and Claude Code by
 version and checksum.
 
 Every arm searches the same v0.2.0 checkout; ledger-lsp 0.3.0 is the tool, not
@@ -140,7 +144,8 @@ Per run, from Claude Code's result event, summed over every model it called:
   tokens separately.
 - **Tool calls**: distinct tool uses in the event stream.
 - **Searches**: how often `grep`, `rg`, `find` and `ledger-lsp`
-  started a command in the agent's shell calls.
+  started a command in the agent's shell calls, and how often it called the
+  `LSP` tool.
 - **Wall time**: Claude Code's own duration, container start excluded.
 - **Cost**: Claude Code's estimate in USD. It does depend on the cache.
 
@@ -150,8 +155,8 @@ A run writes two directories, and the workflow uploads them as two artifacts:
 
 - `grading/`: `grading.md` has each task's prompt, key and answers, labelled
   `T01-A`, `T01-B` in an order drawn at random per task, and `grades.csv` has a row
-  per answer. Neither names an arm, and the rule tells the agent not to say
-  that it used ledger-lsp.
+  per answer. Neither names an arm, and a rule tells the agent not to say
+  how it looked the ids up.
 - `results/`: `results.json` and the transcripts. They name the arms, so
   leave them closed until the grades are in.
 

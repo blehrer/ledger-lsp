@@ -183,14 +183,19 @@ def rule_file(arm):
 
 
 def agent_command(arm, model, work, network):
-    tools = ARMS[arm]
+    tools = ARMS[arm]["tools"]
     mounts = {work: "/work"} | {TOOLS / tool: f"/opt/{tool}" for tool in ["claude", *tools]}
-    rule = []
+    on_path = tools
+    added = []
     if path := rule_file(arm):
         mounts[path] = "/opt/rule.md"
-        rule = ["--append-system-prompt-file", "/opt/rule.md"]
+        added += ["--append-system-prompt-file", "/opt/rule.md"]
+    if plugin := ARMS[arm].get("plugin"):
+        mounts[HERE / "plugins" / plugin] = "/opt/plugin"
+        added += ["--plugin-dir", "/opt/plugin"]
+        on_path = []  # the plugin runs the tool, by its full path
     env = {
-        "PATH": ":".join([*(f"/opt/{tool}" for tool in tools), "/usr/local/bin", "/usr/bin", "/bin"]),
+        "PATH": ":".join([*(f"/opt/{tool}" for tool in on_path), "/usr/local/bin", "/usr/bin", "/bin"]),
         "CLAUDE_CONFIG_DIR": "/home/node/claude-config",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         "ANTHROPIC_BASE_URL": "http://gateway:8080",
@@ -202,11 +207,14 @@ def agent_command(arm, model, work, network):
         *(arg for source, target in mounts.items() for arg in ("-v", f"{source}:{target}:ro")),
         *(arg for name, value in env.items() for arg in ("-e", f"{name}={value}")),
         image("agent"), "/opt/claude/claude",
-        "--bare", "-p", "--no-session-persistence", "--output-format", "stream-json", "--verbose",
+        "-p", "--no-session-persistence", "--output-format", "stream-json", "--verbose",
         "--model", model,
         "--max-turns", str(LIMITS["max_turns"]), "--max-budget-usd", str(LIMITS["max_budget_usd"]),
-        "--allowedTools", ",".join(CONFIG["harness_tools"]),  # what bare mode has; nobody is there to approve
-        *rule,
+        # Nobody is there to approve a call.
+        "--allowedTools", ",".join([*CONFIG["allowed_tools"], *ARMS[arm].get("plugin_tools", [])]),
+        # The model API runs web searches itself, so the network rule can't stop them.
+        "--disallowedTools", ",".join(CONFIG["disallowed_tools"]),
+        *added,
     ]  # fmt: skip
 
 
@@ -256,20 +264,21 @@ def run_agent(task, arm, model, network, log):
     return seen
 
 
-def why_invalid(seen, model):
+def why_invalid(seen, arm, model):
     """Why a run doesn't count (README, Fresh session per task), or None."""
     init, result = seen["init"], seen["result"]
     if seen["timed_out"]:
         return f"no answer in {LIMITS['timeout_minutes']} minutes"
     if not init:
         return "no init event"
-    if sorted(init["tools"]) != sorted(CONFIG["harness_tools"]):
+    if sorted(init["tools"]) != sorted([*CONFIG["harness_tools"], *ARMS[arm].get("plugin_tools", [])]):
         return f"tools were {init['tools']}"
     if init["mcp_servers"]:
         return "an MCP server was loaded"
     # Built-in plugins ship with the pinned harness.
-    if extra := [p["name"] for p in init["plugins"] if p["path"] != "builtin"]:
-        return f"plugins were loaded: {extra}"
+    plugins = [p["name"] for p in init["plugins"] if p["path"] != "builtin"]
+    if plugins != [name for name in [ARMS[arm].get("plugin")] if name]:
+        return f"plugins were {plugins}"
     if init["claude_code_version"] != PINS["claude"]["version"]:
         return f"Claude Code was {init['claude_code_version']}"
     if init["model"] != model:
@@ -279,6 +288,15 @@ def why_invalid(seen, model):
     if result["is_error"] and result["subtype"] not in OUT_OF_LIMIT:
         return f"failed: {result.get('result', result['subtype'])}"
     return None
+
+
+def searches_in(call):
+    match call:
+        case {"name": "Bash", "input": {"command": command}}:
+            return SEARCH_COMMAND.findall(command)
+        case {"name": "LSP"}:
+            return ["LSP"]
+    return []
 
 
 def measure(seen):
@@ -298,7 +316,7 @@ def measure(seen):
         **parts,
         "output_tokens": total("outputTokens"),
         "tool_calls": len(calls),
-        "searches": Counter(c for call in calls if call["name"] == "Bash" for c in SEARCH_COMMAND.findall(call["input"]["command"])),
+        "searches": Counter(search for call in calls for search in searches_in(call)),
         "turns": result["num_turns"],
         "wall_ms": result["duration_ms"],
         "cost_usd": result["total_cost_usd"],
@@ -337,7 +355,8 @@ def run(args):
         "limits": LIMITS,
         "arms": {
             arm: {
-                "tools": {tool: PINS[tool]["version"] for tool in ARMS[arm]},
+                "tools": {tool: PINS[tool]["version"] for tool in ARMS[arm]["tools"]},
+                "plugin": ARMS[arm].get("plugin"),
                 "rule_sha256": hashlib.sha256(rule.read_bytes()).hexdigest() if (rule := rule_file(arm)) else None,
             }
             for arm in arms
@@ -362,7 +381,7 @@ def run(args):
                     log = transcripts / f"{task['id']}.{arm}.{attempt}.jsonl"
                     seen = run_agent(task, arm, args.model, network, log)
                     label = {"task": task["id"], "kind": task["kind"], "arm": arm, "attempt": attempt}
-                    if reason := why_invalid(seen, args.model):
+                    if reason := why_invalid(seen, arm, args.model):
                         results["discarded"].append({**label, "reason": reason})
                         print(f"{task['id']} {arm}: discarded, {reason}", flush=True)
                         continue
@@ -456,7 +475,7 @@ def report(args):
             f"{median('tokens_read'):,.0f}",
             f"{median('output_tokens'):,.0f}",
             f"{median('tool_calls'):g}",
-            ", ".join(f"{command} {searches[command]}" for command in SEARCHES if searches[command]),
+            ", ".join(f"{command} {searches[command]}" for command in [*SEARCHES, "LSP"] if searches[command]),
             seconds(median("wall_ms")),
             f"${sum(r['cost_usd'] for r in runs):.2f}",
             *(f"{graded[g]} ({graded[g] / len(runs):.0%})" if graded else "not graded" for g in GRADES),
