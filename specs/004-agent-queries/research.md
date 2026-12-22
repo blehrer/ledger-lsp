@@ -177,3 +177,38 @@ that changes the server and the CLI together.
 **Rationale**: FR-011 to FR-015. Fixing the set and its answer keys before
 any arm runs keeps the comparison honest; the tag records the revision
 FR-012 asks for.
+
+## R9. What Claude Code does with a language server
+
+**Decision** (proposed, the maintainer's to confirm): the ledger-lsp arm uses
+the query commands and a rule, not Claude Code's language server support.
+
+**What was found**, in Claude Code 2.1.355 with ledger-lsp 0.3.0, driven by a
+scripted stand-in for the API, so it shows what the tools do, not what a model
+chooses:
+
+- A language server is connected by a
+  [plugin](https://code.claude.com/docs/en/plugins/components#lsp-servers)
+  whose `.lsp.json` maps file extensions to a command. Claude then gets an
+  [`LSP` tool](https://code.claude.com/docs/en/tools-reference#lsp-tool-behavior),
+  and new diagnostics after an edit.
+- Nothing found in the docs, the tool's description or the system prompt
+  tells Claude to prefer that tool to a text search. A preference is an
+  instruction the user writes.
+- ledger-lsp works there: `goToDefinition`, `findReferences` and `hover`
+  answered correctly for 001:FR-009, and an edit citing an undefined id brought back its
+  `undefined` diagnostic. The other operations tried failed with "Method not
+  found".
+- Those three need a file, line and column. A task that names `001:FR-009`
+  has no position, so Claude must find one first, by text search.
+  `workspaceSymbol` takes a name, but ledger-lsp doesn't implement it.
+- `--bare` doesn't offer the `LSP` tool or send the diagnostics, even with the
+  plugin loaded and the tool named in `--tools`.
+
+**Rationale**: `ledger-lsp refs 001:FR-009` takes the id itself and prints
+each citing line, and it works in `--bare`, which the README's fresh-session
+rule requires.
+
+**Alternatives considered**: connecting the server through a plugin. Every arm
+would have to leave `--bare`, which changes the baseline too: Claude Code then
+sends a longer system prompt and loads the checkout's own `CLAUDE.md`.
