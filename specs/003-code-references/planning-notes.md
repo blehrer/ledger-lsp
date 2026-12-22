@@ -47,7 +47,7 @@ decides each one. Sources:
    | Crate | Latest release | Notes |
    | --- | --- | --- |
    | `tower-lsp` (used now) | 0.20.0, 2023-08-11 | No release since |
-   | `tower-lsp-server` | 0.23.0, 2026-09-11 | Maintained community fork of `tower-lsp`; a small migration |
+   | `tower-lsp-server` | 0.23.0, 2025-12-07 (0.24.0-rc.1 on 2026-09-11) | Maintained community fork of `tower-lsp`; a small migration. **Chosen** on 2026-12-22 (research R1) |
    | `lsp-server` | 0.10.0, 2026-10-08 | rust-analyzer's message loop |
 
    `lsp-server` lets the server decide what runs on background threads and
