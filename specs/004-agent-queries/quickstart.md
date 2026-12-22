@@ -18,7 +18,7 @@ root after `cargo build --release`; `L=target/release/ledger-lsp`.
    typing `001:FR-01`, in the same order.
 6. JSON: each command with `--json` parses with `jq .status`.
 7. Failure: a requirement 001 does not define (`FR-` and `999` after
-   `001:`) prints nothing and exits 1; a reference to
+   `001:`) prints one line saying it is not defined and exits 1; a reference to
    an ambiguous id exits 3; outside a repository, exit 2.
 
 Automated: `tests/cli.rs` (each query against the server's answer over
