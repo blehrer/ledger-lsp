@@ -87,7 +87,7 @@ several arms and compare what each arm cost and how correct its answers were.
 only worth running once stories 1 and 2 exist, and its last arm waits for
 spec 003.
 
-**Independent Test**: Run the task set under the ripgrep-only arm and the
+**Independent Test**: Run the task set under the bare arm and the
 pre-003 server arm, and confirm each run yields the measures below for every
 task, and that a person can grade each answer against the task's answer key.
 
@@ -96,7 +96,7 @@ task, and that a person can grade each answer against the task's answer key.
 1. **Given** the task set, **When** a maintainer runs the benchmark for one arm, **Then** each task yields tokens read, tool calls, wall time and the agent's answer.
 2. **Given** a finished run, **When** a person grades it, **Then** each answer is scored against the answer key written with the task, before any arm was run.
 3. **Given** the task set was frozen before spec 003's implementation began, **When** someone changes a task later, **Then** the change makes a new version of the set, and results from different versions are not compared.
-4. **Given** the arms, **When** results are reported, **Then** they name the tool versions each arm ran (the ripgrep version, the ledger-lsp versions) and the repository revision.
+4. **Given** the arms, **When** results are reported, **Then** they name the tool versions each arm ran (the agent harness, the ledger-lsp versions) and the repository revision.
 
 ### Edge Cases
 
@@ -123,7 +123,7 @@ task, and that a person can grade each answer against the task's answer key.
 - **FR-010**: The hook MUST be installable in this repository and documented so another SpecKit repository can install it.
 - **FR-011**: The project MUST provide a set of agent tasks framed as real work (for example implementing part of a spec, or analyzing a feature's coverage), each with an answer key, including tasks that need lookups in code.
 - **FR-012**: The task set MUST be frozen, with a recorded revision, before spec 003's implementation begins; later changes make a new version of the set.
-- **FR-013**: The benchmark MUST run the task set under these arms: text search without ripgrep, text search with a pinned ripgrep, the ledger-lsp release built before spec 003, that release together with ast-grep, and ledger-lsp with spec 003.
+- **FR-013**: The benchmark MUST run the task set under these arms: the agent harness as shipped, the same with the ledger-lsp release built before spec 003 and a rule to always use it, and the same with ledger-lsp with spec 003.
 - **FR-014**: For each task and arm the benchmark MUST record tokens read, tool calls, wall time and the agent's answer, and a person MUST grade the answers against the answer keys.
 - **FR-015**: Benchmark results MUST name each arm's tool versions, the model and agent harness, and the repository revision.
 
@@ -134,7 +134,7 @@ task, and that a person can grade each answer against the task's answer key.
 - **Check hook**: a hook that runs after an agent's edit and passes the strict check's diagnostics for the edited feature back to the agent.
 - **Benchmark task**: a prompt framed as real work, its repository and revision, and its answer key.
 - **Task set**: the frozen collection of benchmark tasks, with a version and the revision it was frozen at.
-- **Arm**: the tools an agent is given for a run: ripgrep only, ripgrep, or ripgrep plus a given ledger-lsp version, with or without ast-grep.
+- **Arm**: what an agent is given for a run: the harness as shipped, or that plus a given ledger-lsp version and a rule to use it.
 - **Run result**: for one task and arm, the tokens read, tool calls, wall time, answer and grade.
 
 ## Success Criteria *(mandatory)*
@@ -155,7 +155,7 @@ task, and that a person can grade each answer against the task's answer key.
 - "Hover text" for a query is the server's hover text as it is now (a definition's first line); showing a definition's whole entry is a follow-up.
 - The agent harness for the benchmark is Claude Code run without an editor; the model is named with the results, and every arm uses the same one.
 - The pre-003 arm uses the ledger-lsp release that contains stories 1 and 2, so it can be installed again later by version.
-- ripgrep and ast-grep are pinned with the benchmark's other tools, so every arm runs one version on every machine.
+- Text search is whatever the pinned agent harness ships; the benchmark neither adds nor removes a search tool.
 - Grading is done by a person against the answer keys, as for other slow evaluations judged by a person; it is never part of the fast checks.
 - The edit check is the agent harness's own hook after file edits, which sees every edit under `specs/` whichever command made it. SpecKit's extension hooks, which work with any agent SpecKit supports but run only after its commands, are a follow-up for when another agent needs it.
 - Out of scope, kept as follow-ups: an MCP server and MCP resources, hover showing a definition's whole entry, reporting the definition that encloses a reference, coverage tables handed to analyze, and recently used ids.

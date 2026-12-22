@@ -1,5 +1,0 @@
-#!/bin/sh
-# Mounted on PATH in an arm without ripgrep: Claude Code brings its own `rg`
-# and offers it to the agent's shell whenever PATH has none.
-echo "rg: command not found" >&2
-exit 127

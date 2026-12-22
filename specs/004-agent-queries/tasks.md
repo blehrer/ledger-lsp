@@ -76,12 +76,12 @@ No setup: the plan adds no crate, dependency, task or tool.
 - [x] T019 [US3] Add the target word `agents` to `mise-tasks/lint/tasks`, with the reason in the commit (constitution, Task Conventions).
 - [x] T020 [US3] Write the task set in `bench/agents/`: at least 12 tasks framed as real work, a third or more needing lookups in code, each with its prompt, repository revision and answer key (FR-011, SC-005). Drafted as v1 (15 tasks), not yet frozen.
 - [ ] T021 [US3] Freeze the set with the git tag `agent-tasks-v1` before spec 003's first implementation commit (FR-012).
-- [x] T022 [US3] Add `mise-tasks/eval/agents` and `bench/agents/run.py` (`setup`, `run`): run Claude Code headless per task and arm under the fresh-session rules of `bench/agents/README.md`, record data-model.md `Run result`, and name the tool versions, model, harness and revision (FR-013 to FR-015). The arms are `grep`, `rg`, `lsp-pre-003` and `lsp-ast-grep` in `bench/agents/config.json` and `bench/agents/arms/`.
+- [x] T022 [US3] Add `mise-tasks/eval/agents` and `bench/agents/run.py` (`setup`, `run`): run Claude Code headless per task and arm under the fresh-session rules of `bench/agents/README.md`, record data-model.md `Run result`, and name the tool versions, model, harness and revision (FR-013 to FR-015). The arms are `bare` and `lsp-pre-003` in `bench/agents/config.json` and `bench/agents/arms/`.
 - [x] T026 [US3] Isolate each run in `bench/agents/run.py` and `bench/agents/Caddyfile` (research R8): a container that sees only the exported revision and its arm's tools, on a network whose only way out is the gateway, which holds the API key.
 - [x] T027 [US3] Write the blind grading sheet and add `report` in `bench/agents/run.py`: refuse a missing grade (SC-006) and print each arm's medians and share of correct answers (SC-007).
 - [x] T028 [US3] Test the runner end to end in `tests/agents/` with a fake model API, as `mise-tasks/test/agents` and a job in `.github/workflows/ci.yml`.
 - [x] T029 [US3] Add `.github/workflows/agents.yml`, started by hand, and allow its secret in `.specify/memory/constitution.md` (Secrets and CI Permissions).
-- [ ] T030 [US3] Run the four arms on every task, grade the answers and report them (SC-006, SC-007). Bills the maintainer's key.
+- [ ] T030 [US3] Run both arms on every task, grade the answers and report them (SC-006, SC-007). Bills the maintainer's key.
 - [ ] T031 [US3] After spec 003 ships, add its arm to `bench/agents/config.json` and `bench/agents/arms/`, and run all arms (FR-013).
 
 ## Phase 6: Polish

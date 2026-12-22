@@ -14,8 +14,6 @@ KEY = "the-real-key"
 USAGE = {"input_tokens": 10, "cache_read_input_tokens": 200, "cache_creation_input_tokens": 3000, "output_tokens": 7}
 
 PROBE = r"""
-echo "rg: $(rg --version 2>&1 | head -1)"
-echo "ast-grep: $(ast-grep --version 2>&1 | head -1)"
 echo "ledger-lsp: $(ledger-lsp refs 001:FR-009 2>&1 | wc -l)"
 echo "key: $ANTHROPIC_API_KEY"
 echo "keys in reach: $(ls -d /work/bench /work/.git 2>/dev/null | wc -l)"
@@ -57,7 +55,8 @@ class Handler(BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(int(self.headers["content-length"])))
         session = self.headers["x-claude-code-session-id"]
         self.server.requests.append(
-            {"key": self.headers["x-api-key"], "session": session, "tools": [t["name"] for t in request["tools"]]}
+            {"key": self.headers["x-api-key"], "session": session, "tools": [t["name"] for t in request["tools"]],
+             "rule": "Always use `ledger-lsp`" in json.dumps(request["system"])}
         )
         self.server.refused = self.server.refused or session
         if session == self.server.refused:

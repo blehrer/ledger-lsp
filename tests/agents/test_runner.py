@@ -13,7 +13,7 @@ from fake_api import KEY, USAGE, FakeApi
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = "claude-opus-5-6"
-ARMS = ["grep", "rg", "lsp-pre-003", "lsp-ast-grep"]
+ARMS = ["bare", "lsp-pre-003"]
 
 
 class RunnerTest(unittest.TestCase):
@@ -53,29 +53,29 @@ class RunnerTest(unittest.TestCase):
             self.assertEqual(r["cache_read_tokens"], 2 * USAGE["cache_read_input_tokens"])
             self.assertEqual(r["output_tokens"], 2 * USAGE["output_tokens"])
             self.assertEqual(r["tool_calls"], 1)
-            self.assertEqual(r["searches"], {"rg": 1, "ledger-lsp": 1, "ast-grep": 1})  # what the probe runs
+            self.assertEqual(r["searches"], {"ledger-lsp": 1})  # what the probe runs
             self.assertGreater(r["wall_ms"], 0)
             self.assertGreater(r["cost_usd"], 0)
         self.assertEqual(self.results["model"], MODEL)
-        self.assertEqual(self.results["arms"]["lsp-pre-003"]["tools"], {"rg": "15.2.0", "ledger-lsp": "0.3.0"})
+        self.assertEqual(self.results["arms"]["bare"], {"tools": {}, "rule_sha256": None})
+        self.assertEqual(self.results["arms"]["lsp-pre-003"]["tools"], {"ledger-lsp": "0.3.0"})
 
     def test_a_run_that_the_api_refused_is_discarded_and_run_again(self):
         [discarded] = self.results["discarded"]
         self.assertIn("refused by the fake", discarded["reason"])
         self.assertEqual(self.runs[0]["attempt"], 2)
 
-    def test_each_run_is_a_fresh_session_and_only_the_arm_decides_its_tools(self):
+    def test_each_run_is_a_fresh_session_and_only_the_arm_adds_a_tool_and_a_rule(self):
         sessions = {r["session"] for r in self.api.requests}
         self.assertEqual(len(sessions), len(self.runs) + len(self.results["discarded"]))
         for request in self.api.requests:
-            self.assertEqual(request["tools"], ["Bash", "Read"])
-        missing = "command not found$"
+            self.assertEqual(sorted(request["tools"]), ["Bash", "Edit", "Read"])
+        # T01 bare (refused), T01 bare, T01 lsp-pre-003, T09 lsp-pre-003, T09 bare
+        rules = {r["session"]: r["rule"] for r in self.api.requests}
+        self.assertEqual(list(rules.values()), [False, False, True, True, False])
         for r in self.runs:
-            arm, answer = r["arm"], r["answer"]
-            self.assertRegex(answer, r"(?m)^rg: .*" + (missing if arm == "grep" else r"ripgrep 15\.2\.0"))
-            self.assertRegex(answer, r"(?m)^ast-grep: .*" + (r"ast-grep 0\.51\.4$" if arm == "lsp-ast-grep" else missing))
             # 001:FR-009's definition and four citations, or one line of "not found".
-            self.assertRegex(answer, r"(?m)^ledger-lsp: " + ("5$" if arm.startswith("lsp-") else "1$"))
+            self.assertIn(f"ledger-lsp: {1 if r['arm'] == 'bare' else 5}", r["answer"].splitlines())
 
     def test_the_agent_sees_no_answer_keys_no_network_and_no_api_key(self):
         for r in self.runs:
@@ -88,8 +88,8 @@ class RunnerTest(unittest.TestCase):
 
     def test_the_grading_sheet_does_not_name_an_arm(self):
         for text in self.files(self.out / "grading"):
-            for arm in ["lsp-pre-003", "lsp-ast-grep"]:
-                self.assertNotIn(arm, text)
+            for arm in ARMS:
+                self.assertNotRegex(text, rf"\b{arm}\b(?! id)")
 
     def test_the_report_needs_every_grade_then_gives_each_arms_share(self):
         self.assertIn("not graded", self.cli("report").stdout)
@@ -101,11 +101,11 @@ class RunnerTest(unittest.TestCase):
         grade(lambda r: "correct" if r["task"] == "T01" else "")
         refused = self.cli("report")
         self.assertEqual(refused.returncode, 1)
-        self.assertRegex(refused.stderr, r"T09-[A-D] needs a grade")
+        self.assertRegex(refused.stderr, r"T09-[AB] needs a grade")
 
-        grade(lambda r: "wrong" if (r["task"], r["arm"]) == ("T09", "rg") else "correct")
+        grade(lambda r: "wrong" if (r["task"], r["arm"]) == ("T09", "bare") else "correct")
         graded = self.cli("report").stdout
-        self.assertRegex(graded, r"(?m)^\| rg \| 2 of 15 \| 6,420 .* \| 1 \(50%\) \| 0 \(0%\) \| 1 \(50%\) \|$")
+        self.assertRegex(graded, r"(?m)^\| bare \| 2 of 15 \| 6,420 .* \| 1 \(50%\) \| 0 \(0%\) \| 1 \(50%\) \|$")
         self.assertRegex(graded, r"(?m)^\| lsp-pre-003 \| 2 of 15 .* \| 2 \(100%\) \| 0 \(0%\) \| 0 \(0%\) \|$")
 
 

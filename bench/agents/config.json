@@ -10,6 +10,7 @@
   },
   "harness_tools": [
     "Bash",
+    "Edit",
     "Read"
   ],
   "pins": {
@@ -22,28 +23,6 @@
       "arm64": {
         "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.355.tgz",
         "sha256": "eae57362424a75a9fea45cbaa5fa3f932f88e512c9b36296136be90abb3ef4e2"
-      }
-    },
-    "rg": {
-      "version": "15.2.0",
-      "amd64": {
-        "url": "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz",
-        "sha256": "33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c"
-      },
-      "arm64": {
-        "url": "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-aarch64-unknown-linux-gnu.tar.gz",
-        "sha256": "a740b91c82eaf9914cfedd353572f2791cbe0162c84101ee0951058f4dcbc90d"
-      }
-    },
-    "ast-grep": {
-      "version": "0.51.4",
-      "amd64": {
-        "url": "https://registry.npmjs.org/@ast-grep/cli-linux-x64-gnu/-/cli-linux-x64-gnu-0.51.4.tgz",
-        "sha256": "a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826"
-      },
-      "arm64": {
-        "url": "https://registry.npmjs.org/@ast-grep/cli-linux-arm64-gnu/-/cli-linux-arm64-gnu-0.51.4.tgz",
-        "sha256": "51cc8733302461990b4297230da01dd29757d5d7bf4ded10581fd65b6eac0156"
       }
     },
     "ledger-lsp": {
@@ -59,18 +38,9 @@
     }
   },
   "arms": {
-    "grep": [],
-    "rg": [
-      "rg"
-    ],
+    "bare": [],
     "lsp-pre-003": [
-      "rg",
       "ledger-lsp"
-    ],
-    "lsp-ast-grep": [
-      "rg",
-      "ledger-lsp",
-      "ast-grep"
     ]
   }
 }

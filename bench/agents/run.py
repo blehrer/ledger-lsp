@@ -37,7 +37,7 @@ LIMITS = CONFIG["limits"]
 PINS = CONFIG["pins"]
 ARMS = CONFIG["arms"]
 KEYCHAIN_ITEM = "ledger-lsp-agent-benchmark"
-SEARCHES = ["grep", "rg", "find", "ast-grep", "ledger-lsp"]
+SEARCHES = ["grep", "rg", "find", "ledger-lsp"]
 # A search command where a command starts: after a line start, |, ;, &, ( or `, or xargs.
 SEARCH_COMMAND = re.compile(rf"(?:^|[|;&(`\n]|\bxargs)\s*({'|'.join(SEARCHES)})(?=\s)")
 GRADES = ["correct", "partial", "wrong"]
@@ -176,22 +176,26 @@ def gateway(key):
         docker_quietly("network", "rm", network)
 
 
+def rule_file(arm):
+    """What the arm adds to the system prompt; the bare arm has no file."""
+    path = HERE / "arms" / f"{arm}.md"
+    return path if path.exists() else None
+
+
 def agent_command(arm, model, work, network):
     tools = ARMS[arm]
-    mounts = {work: "/work", HERE / "arms" / f"{arm}.md": "/opt/tools.md"}
-    mounts |= {TOOLS / tool: f"/opt/{tool}" for tool in ["claude", *tools]}
-    path = [f"/opt/{tool}" for tool in tools]
-    if "rg" not in tools:  # Claude Code would supply its own
-        mounts[HERE / "no-rg"] = "/opt/no-rg"
-        path.append("/opt/no-rg")
+    mounts = {work: "/work"} | {TOOLS / tool: f"/opt/{tool}" for tool in ["claude", *tools]}
+    rule = []
+    if path := rule_file(arm):
+        mounts[path] = "/opt/rule.md"
+        rule = ["--append-system-prompt-file", "/opt/rule.md"]
     env = {
-        "PATH": ":".join([*path, "/usr/local/bin", "/usr/bin", "/bin"]),
+        "PATH": ":".join([*(f"/opt/{tool}" for tool in tools), "/usr/local/bin", "/usr/bin", "/bin"]),
         "CLAUDE_CONFIG_DIR": "/home/node/claude-config",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         "ANTHROPIC_BASE_URL": "http://gateway:8080",
         "ANTHROPIC_API_KEY": "held-by-the-gateway",
     }
-    harness_tools = ",".join(CONFIG["harness_tools"])
     return [
         "docker", "run", "--rm", "-i", "--init", "--name", f"{network}-run", "--network", network,
         "--user", "node", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-w", "/work",
@@ -201,8 +205,8 @@ def agent_command(arm, model, work, network):
         "--bare", "-p", "--no-session-persistence", "--output-format", "stream-json", "--verbose",
         "--model", model,
         "--max-turns", str(LIMITS["max_turns"]), "--max-budget-usd", str(LIMITS["max_budget_usd"]),
-        "--tools", harness_tools, "--allowedTools", harness_tools,
-        "--append-system-prompt-file", "/opt/tools.md",
+        "--allowedTools", ",".join(CONFIG["harness_tools"]),  # what bare mode has; nobody is there to approve
+        *rule,
     ]  # fmt: skip
 
 
@@ -334,7 +338,7 @@ def run(args):
         "arms": {
             arm: {
                 "tools": {tool: PINS[tool]["version"] for tool in ARMS[arm]},
-                "prompt_sha256": hashlib.sha256((HERE / "arms" / f"{arm}.md").read_bytes()).hexdigest(),
+                "rule_sha256": hashlib.sha256(rule.read_bytes()).hexdigest() if (rule := rule_file(arm)) else None,
             }
             for arm in arms
         },
@@ -459,7 +463,7 @@ def report(args):
         ])
 
     versions = [
-        f"- `{arm}`: {', '.join(' '.join(tool) for tool in v['tools'].items()) or "Claude Code's own grep"}"
+        f"- `{arm}`: {', '.join(' '.join(tool) for tool in v['tools'].items()) or 'Claude Code as shipped'}"
         for arm, v in results["arms"].items()
     ]
     per_task = [

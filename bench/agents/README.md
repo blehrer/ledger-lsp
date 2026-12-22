@@ -42,10 +42,10 @@ the maintainer's machine or this repository's agent setup put there:
    hooks, plugins or MCP servers, from the checkout or the machine. The
    checkout's own `CLAUDE.md` and `.claude/` stay as files the agent may
    read, the same in every arm.
-3. **The arm only through its tools and one prompt file.** Every run passes
-   the same `--model`, limits, `--tools Bash,Read` and prompt. The arm adds
-   only its tools on `PATH` and `--append-system-prompt-file
-   bench/agents/arms/<arm>.md`, which names those tools.
+3. **The arm only through a tool and a rule.** Every run passes the same
+   `--model`, limits and prompt, with bare mode's own tools (Bash, Edit and
+   Read). An arm other than `bare` adds only `ledger-lsp` on `PATH` and
+   `--append-system-prompt-file bench/agents/arms/<arm>.md`, its rule.
 4. **No network** but the model API. The container is on an isolated Docker
    network whose only other member is a gateway: Caddy, a stock reverse proxy,
    configured by `Caddyfile`. It forwards Messages API calls and adds the API
@@ -87,25 +87,18 @@ the maintainer's machine or this repository's agent setup put there:
 
 ## Arms
 
-`config.json` names each arm's tools and pins every tool, Claude Code
-included, by version and checksum.
-
-| Arm | Tools |
+| Arm | What the agent gets |
 | --- | --- |
-| `grep` | Claude Code's own `grep`; no ripgrep |
-| `rg` | ripgrep |
-| `lsp-pre-003` | ripgrep, and ledger-lsp 0.3.0: the release with the spec 004 queries and without spec 003 |
-| `lsp-ast-grep` | the same, and ast-grep for code. The two are separate commands; ledger-lsp does not call ast-grep |
+| `bare` | Claude Code as shipped: no added tool or instruction |
+| `lsp-pre-003` | the same, with ledger-lsp 0.3.0 on `PATH` and a rule to always use it for entity references ([`arms/lsp-pre-003.md`](arms/lsp-pre-003.md)) |
 
-An arm steers the agent in two ways:
+ledger-lsp 0.3.0 is the release with the spec 004 queries and without spec
+003. Nothing that Claude Code ships is removed or replaced in either arm: its own `grep`
+and `rg` stay, so following the rule is up to the agent. The report counts
+the search commands each arm ran, which shows how often it did.
 
-- **What exists.** A tool outside the arm is not in the container. ripgrep
-  needs one step more: Claude Code carries its own copy and offers it as `rg`
-  when `PATH` has none, so the `grep` arm puts a "command not found" stub there.
-- **What it is told.** `arms/<arm>.md` says which tool to use instead of which.
-  `grep` can't be taken away in the same way (Claude Code provides that too), so
-  following this is up to the agent. The report counts the search commands each arm
-  ran, which shows how often it did.
+`config.json` names each arm's tools and pins ledger-lsp and Claude Code by
+version and checksum.
 
 Every arm searches the same v0.2.0 checkout; ledger-lsp 0.3.0 is the tool, not
 the revision under study, since 0.2.0 has no query commands. The arm with
@@ -146,7 +139,7 @@ Per run, from Claude Code's result event, summed over every model it called:
   the prompt cache was; its three parts are stored beside it, and output
   tokens separately.
 - **Tool calls**: distinct tool uses in the event stream.
-- **Searches**: how often `grep`, `rg`, `find`, `ast-grep` and `ledger-lsp`
+- **Searches**: how often `grep`, `rg`, `find` and `ledger-lsp`
   started a command in the agent's shell calls.
 - **Wall time**: Claude Code's own duration, container start excluded.
 - **Cost**: Claude Code's estimate in USD. It does depend on the cache.
@@ -157,8 +150,8 @@ A run writes two directories, and the workflow uploads them as two artifacts:
 
 - `grading/`: `grading.md` has each task's prompt, key and answers, labelled
   `T01-A`, `T01-B` in an order drawn at random per task, and `grades.csv` has a row
-  per answer. Neither names an arm, and every arm's prompt tells the agent
-  not to say which tools it used.
+  per answer. Neither names an arm, and the rule tells the agent not to say
+  that it used ledger-lsp.
 - `results/`: `results.json` and the transcripts. They name the arms, so
   leave them closed until the grades are in.
 

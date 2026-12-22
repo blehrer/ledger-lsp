@@ -95,7 +95,7 @@ docs/Agent-Setup.md         # new: queries and the hook for other repositories (
 
 **Structure Decision**: One new module, `src/query.rs`, holds the
 subcommands; `main.rs` only dispatches. Story 3's files (`bench/agents/`,
-`mise-tasks/eval/agents`, ripgrep in `mise.toml`) come with its tasks.
+`mise-tasks/eval/agents`) come with its tasks.
 
 ## Complexity Tracking
 
