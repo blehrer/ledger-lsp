@@ -64,6 +64,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 - [x] T016 [US2] Hook tests in `tests/cli.rs` (SC-003, SC-004): a temporary repository like `tests/check.rs` builds; a clean feature gives no output; an undefined citation gives that line's diagnostic in `additionalContext`; a broken citation in another feature is not reported; a path outside `specs/` and invalid JSON give no output and exit 0.
 - [x] T017 [US2] Register the hook in `.claude/settings.json`: `PostToolUse`, matcher `Edit|Write`, command `"${CLAUDE_PROJECT_DIR}"/target/release/ledger-lsp hook`, timeout 10 (research R6).
 - [x] T018 [P] [US2] Write `docs/Agent-Setup.md` (FR-010): the query commands, exit statuses and JSON, and how another SpecKit repository installs the hook with the `ledger-lsp` on its PATH; link it from `docs/README.md` and `README.md`.
+- [ ] T025 [P] [US2] Cover the spec's edge case of several edits in quick succession: in `benches/lsp.rs`, time `ledger-lsp hook` as a separate process on each corpus repository for an edit to one spec file, and report its p50 and p95 beside the query timings; update `docs/Benchmark-Method.md`. The budget is SC-002's 300 ms p95 unless a decision sets another; one hook run must not wait on another.
 
 **Checkpoint**: stories 1 and 2 both work; quickstart story 2 steps 1 to 3 pass.
 
@@ -74,7 +75,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 - [ ] T019 [US3] Add the target word `agents` to `mise-tasks/lint/tasks`, with the reason in the commit (constitution, Task Conventions), and pin ripgrep in `mise.toml`.
 - [x] T020 [US3] Write the task set in `bench/agents/`: at least 12 tasks framed as real work, a third or more needing lookups in code, each with its prompt, repository revision and answer key (FR-011, SC-005). Drafted as v1 (15 tasks), not yet frozen.
 - [ ] T021 [US3] Freeze the set with the git tag `agent-tasks-v1` before spec 003's first implementation commit (FR-012).
-- [ ] T022 [US3] Add `mise-tasks/eval/agents`: run Claude Code headless per task and arm, record tokens read, tool calls, wall time and the answer, and name the tool versions, model and revision (FR-013 to FR-015, SC-006, SC-007).
+- [ ] T022 [US3] Add `mise-tasks/eval/agents`: run Claude Code headless per task and arm, record tokens read, tool calls, wall time and the answer, and name the tool versions, model and revision (FR-013 to FR-015, SC-006, SC-007). It also (a) writes a grading sheet per run, one row per task with the answer, the key and an empty `correct`, `partial` or `wrong` column, for a person to fill in (FR-014; scale in `bench/agents/README.md`), and (b) prints the per-arm summary of SC-007 from the filled sheet: median tokens read, median tool calls and the share graded `correct`. The first two arms run before spec 003; the third arm (ledger-lsp with spec 003, FR-013) is added to the same task after spec 003 ships.
 
 ## Phase 6: Polish
 
@@ -85,8 +86,8 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 - Phase 2 (T001 to T005) blocks both stories. T005 is independent of T001 to T004.
 - Story 1 (T006 to T014) needs Phase 2. T006 to T011 touch `src/query.rs` in order; T012 follows them; T013 and T014 can run beside T012.
-- Story 2 (T015 to T018) needs only T001 and T004 from Phase 2, not story 1. T018 can run any time after T015's behavior is fixed.
-- Story 3 needs stories 1 and 2 released (spec, Assumptions); T021 must land before spec 003's implementation begins.
+- Story 2 (T015 to T018) needs only T001 and T004 from Phase 2, not story 1. T018 can run any time after T015's behavior is fixed. T025 needs T015 and T014's timing harness.
+- Story 3 needs stories 1 and 2 released (spec, Assumptions); T021 must land before spec 003's implementation begins. T019 comes before T022, because a new task word is added to `mise-tasks/lint/tasks` before a task uses it (constitution, Task Conventions).
 - Polish follows the stories it checks.
 
 ## Parallel Example

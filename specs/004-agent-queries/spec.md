@@ -69,8 +69,8 @@ is told the feature is clean or told nothing.
 
 **Acceptance Scenarios**:
 
-1. **Given** the hook is installed, **When** an agent edits a file under `specs/` so that a reference resolves to nothing, **Then** the agent is shown that diagnostic, with file and line, in the same turn.
-2. **Given** the hook is installed, **When** an agent edits a file outside `specs/`, **Then** nothing is checked and nothing is shown.
+1. **Given** the hook is installed, **When** an agent edits a file inside a feature under `specs/` so that a reference resolves to nothing, **Then** the agent is shown that diagnostic, with file and line, in the same turn.
+2. **Given** the hook is installed, **When** an agent edits a file outside a feature under `specs/` (outside `specs/`, or directly in it, such as `specs/README.md`), **Then** nothing is checked and nothing is shown.
 3. **Given** an edit that leaves the feature clean, **When** the hook runs, **Then** it adds nothing to the agent's context beyond, at most, one line.
 4. **Given** the ledger-lsp binary is missing, **When** the hook runs, **Then** the edit stands, nothing is added to the agent's context, and the harness reports the hook's failure to the person (research R6).
 
@@ -118,7 +118,7 @@ task, and that a person can grade each answer against the task's answer key.
 - **FR-005**: A query MUST report through its exit status whether it found an answer, found nothing, or found an ambiguity.
 - **FR-006**: Queries MUST run from the repository root, or any directory inside it, without a running server or editor.
 - **FR-007**: A query MUST answer within SC-002's budget on the corpus, measured by the project's benchmark.
-- **FR-008**: The project MUST provide a hook in the agent harness that, after an agent edits a file under `specs/` (by any command or none), runs the strict check on that file's feature and shows the agent the diagnostics it finds.
+- **FR-008**: The project MUST provide a hook in the agent harness that, after an agent edits a file inside a feature under `specs/` (by any command or none), runs the strict check on that file's feature and shows the agent the diagnostics it finds.
 - **FR-009**: The hook MUST show nothing, or at most one line, when the edited feature is clean, and MUST not block or undo the edit in any case.
 - **FR-010**: The hook MUST be installable in this repository and documented so another SpecKit repository can install it.
 - **FR-011**: The project MUST provide a set of agent tasks framed as real work (for example implementing part of a spec, or analyzing a feature's coverage), each with an answer key, including tasks that need lookups in code.
