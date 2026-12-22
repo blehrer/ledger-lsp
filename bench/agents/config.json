@@ -10,8 +10,38 @@
   },
   "harness_tools": [
     "Bash",
+    "CronCreate",
+    "CronDelete",
+    "CronList",
+    "Edit",
+    "EnterWorktree",
+    "ExitWorktree",
+    "ListAgents",
+    "Monitor",
+    "NotebookEdit",
+    "Read",
+    "ReportFindings",
+    "ScheduleWakeup",
+    "SendMessage",
+    "Skill",
+    "Task",
+    "TaskCreate",
+    "TaskGet",
+    "TaskList",
+    "TaskStop",
+    "TaskUpdate",
+    "ToolSearch",
+    "Workflow",
+    "Write"
+  ],
+  "allowed_tools": [
+    "Bash",
     "Edit",
     "Read"
+  ],
+  "disallowed_tools": [
+    "WebFetch",
+    "WebSearch"
   ],
   "pins": {
     "claude": {
@@ -38,9 +68,22 @@
     }
   },
   "arms": {
-    "bare": [],
-    "lsp-pre-003": [
-      "ledger-lsp"
-    ]
+    "bare": {
+      "tools": []
+    },
+    "commands-pre-003": {
+      "tools": [
+        "ledger-lsp"
+      ]
+    },
+    "lsp-tool-pre-003": {
+      "tools": [
+        "ledger-lsp"
+      ],
+      "plugin": "ledger-lsp",
+      "plugin_tools": [
+        "LSP"
+      ]
+    }
   }
 }

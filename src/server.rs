@@ -8,6 +8,7 @@ use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer, LspService, Server};
 
+use crate::syntax::Kind;
 use crate::workspace::Workspace;
 
 pub struct Backend {
@@ -171,6 +172,7 @@ impl LanguageServer for Backend {
                 definition_provider: Some(OneOf::Left(true)),
                 references_provider: Some(OneOf::Left(true)),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
+                workspace_symbol_provider: Some(OneOf::Left(true)),
                 completion_provider: Some(CompletionOptions {
                     trigger_characters: Some(
                         [":", "-", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
@@ -330,6 +332,25 @@ impl LanguageServer for Backend {
             }),
             range: Some(range),
         }))
+    }
+
+    async fn symbol(&self, params: WorkspaceSymbolParams) -> Result<Option<Vec<SymbolInformation>>> {
+        let st = self.state.read().unwrap();
+        let symbols = st.ws.find_symbols(&params.query).into_iter().filter_map(|s| {
+            #[allow(deprecated)] // `deprecated` has no default to fall back on
+            Some(SymbolInformation {
+                name: s.name,
+                kind: match s.kind {
+                    Kind::Entity => SymbolKind::CLASS,
+                    _ => SymbolKind::KEY,
+                },
+                tags: None,
+                deprecated: None,
+                location: location(&s.path, s.range)?,
+                container_name: Some(s.feature),
+            })
+        });
+        Ok(Some(symbols.collect()))
     }
 
     async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {

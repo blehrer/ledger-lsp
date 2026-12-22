@@ -56,6 +56,12 @@ export async function run(): Promise<void> {
   assert.strictEqual(refs.length, 6, JSON.stringify(refs.map((r) => r.uri.fsPath)));
   console.log('ok   references');
 
+  const symbols = await vscode.commands.executeCommand<vscode.SymbolInformation[]>(
+    'vscode.executeWorkspaceSymbolProvider', '001:FR-002');
+  assert.ok(symbols.some((s) => s.name === '001:FR-002' && s.location.uri.fsPath === spec.uri.fsPath),
+    JSON.stringify(symbols));
+  console.log('ok   symbol');
+
   // Completion through the editor's own suggest widget: type a prefix,
   // open the widget, accept the first item. The edit is never saved.
   const sharing = await vscode.workspace.openTextDocument(path.join(repo, 'tests/fixtures/specs/002-sharing/spec.md'));

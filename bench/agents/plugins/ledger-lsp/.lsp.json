@@ -1,0 +1,8 @@
+{
+  "ledger-lsp": {
+    "command": "/opt/ledger-lsp/ledger-lsp",
+    "extensionToLanguage": {
+      ".md": "markdown"
+    }
+  }
+}

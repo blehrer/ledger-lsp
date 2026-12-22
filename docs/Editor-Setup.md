@@ -59,6 +59,8 @@ With lazy.nvim:
 Default keys work: `K` hovers, `Ctrl-]` jumps to a definition, `grr` lists
 references, `]d` moves between diagnostics. Completion opens as you type an
 id after `:`, `-` or a digit; `Ctrl-x Ctrl-o` asks for it anywhere.
+`:lua vim.lsp.buf.workspace_symbol('FR-003')` lists that id's definitions in
+every feature.
 
 **Test:** `mise run test:nvim` (headless), or `mise run test:nvim --container`,
 which runs the same test inside the VHS image and records the GIF in [the docs index](README.md). The container needs an x86_64 Linux host, since it runs the host's server build; elsewhere, use the headless test.
@@ -66,8 +68,9 @@ which runs the same test inside the VHS image and records the GIF in [the docs i
 ## VS Code
 
 Install the `.vsix` for your platform from the release. It bundles the
-server. To use another binary, set `ledger.serverPath`.
+server. To use another binary, set `ledger.serverPath`. "Go to Symbol in
+Workspace" (`Ctrl+T`, `Cmd+T` on a Mac) finds a definition by its id.
 
 **Test:** `mise run test:vscode` launches VS Code on `tests/fixtures` with a
-fresh profile and checks diagnostics, definition, hover, references and
-accepting a completion.
+fresh profile and checks diagnostics, definition, hover, references,
+accepting a completion and finding a symbol.

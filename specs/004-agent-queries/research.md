@@ -153,10 +153,11 @@ that changes the server and the CLI together.
   which tokens and tool calls are counted. Every arm uses the same model,
   named in the results.
 - The bare arm is Claude Code as shipped. The others add a `ledger-lsp`
-  release and a rule to always use it (maintainer's decision, 2026-12-22:
+  release and a rule to always use it, once through its commands and once
+  through Claude Code's `LSP` tool (R9; maintainer's decision, 2026-12-22:
   don't change what Claude Code ships, and leave ast-grep out for now). Pins
   are in `bench/agents/config.json`, not `mise.toml`: agents run in Linux
-  containers, and on a Mac mise would install macOS builds. The pre-003 arm runs the 0.3.0
+  containers, and on a Mac mise would install macOS builds. The pre-003 arms run the 0.3.0
   binary on the v0.2.0 checkout, because 0.2.0 has no query commands.
 - It runs on GitHub Actions, in a workflow started by hand, with
   `ANTHROPIC_API_KEY` as a repository secret (maintainer's decision,
@@ -182,8 +183,8 @@ FR-012 asks for.
 
 ## R9. What Claude Code does with a language server
 
-**Decision** (proposed, the maintainer's to confirm): the ledger-lsp arm uses
-the query commands and a rule, not Claude Code's language server support.
+**Decision** (maintainer's, 2026-12-22): measure both ways, in separate arms:
+the query commands, and Claude Code's `LSP` tool. No arm runs in `--bare`.
 
 **What was found**, in Claude Code 2.1.355 with ledger-lsp 0.3.0, driven by a
 scripted stand-in for the API, so it shows what the tools do, not what a model
@@ -203,14 +204,35 @@ chooses:
   found".
 - Those three need a file, line and column. A task that names `001:FR-009`
   has no position, so Claude must find one first, by text search.
-  `workspaceSymbol` takes a name, but ledger-lsp doesn't implement it.
+  `workspaceSymbol` takes a name, but ledger-lsp 0.3.0 doesn't implement it
+  (R10 adds it).
 - `--bare` doesn't offer the `LSP` tool or send the diagnostics, even with the
   plugin loaded and the tool named in `--tools`.
 
 **Rationale**: `ledger-lsp refs 001:FR-009` takes the id itself and prints
-each citing line, and it works in `--bare`, which the README's fresh-session
-rule requires.
+each citing line; the `LSP` tool is how Claude Code connects any other language
+server, and adds diagnostics after edits. Which helps more is what the
+benchmark is for. Leaving `--bare` changes the baseline: Claude Code sends a
+longer system prompt and loads the checkout's own `CLAUDE.md`, in every arm.
 
-**Alternatives considered**: connecting the server through a plugin. Every arm
-would have to leave `--bare`, which changes the baseline too: Claude Code then
-sends a longer system prompt and loads the checkout's own `CLAUDE.md`.
+**Alternatives considered**: the commands alone, in `--bare`: cheaper to run,
+but it leaves the usual way to connect a language server unmeasured.
+
+## R10. Finding an id by name (`workspace/symbol`)
+
+**Decision**: the server answers `workspace/symbol` (FR-016) with definitions.
+A query is an id or name, optionally after a namespace, or a namespace alone.
+Ids match by value and by prefix, as in completion; entity names match on any
+part; case is ignored. Exact matches come first, and an answer holds at most
+200, like completion's. A symbol's name is the id qualified by the shortest
+namespace that is unique (002's R5), and its container is the feature.
+
+**Rationale**: an agent, or a person in an editor's "go to symbol in
+workspace", often holds an id and no position. Every other LSP request
+ledger-lsp answers needs one. An undefined id finds nothing.
+
+**Known limit**: Claude Code 2.1.355 shows a symbol's line but not its column,
+so an agent still has to work out the column before it asks for references.
+
+**Alternatives considered**: a query command for it. `ledger-lsp def` and `ids`
+already take names.

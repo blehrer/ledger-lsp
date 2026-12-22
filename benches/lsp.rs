@@ -4,7 +4,8 @@
 //!
 //! Each run starts a fresh server on one corpus repository, then times
 //! definition, references and hover on sampled reference positions,
-//! completion one character before each such reference ends, and
+//! completion one character before each such reference ends, a workspace
+//! symbol search for each such reference's text, and
 //! diagnostics as didChange → publishDiagnostics for the edited file. Every
 //! response is checked against the library's own resolution, so work that
 //! did not happen (an empty answer) is counted as an error, not a fast sample.
@@ -157,7 +158,7 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             .map(|_| targets[rng.next(targets.len())].clone())
             .collect();
         let mut lat: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
-        for (p, line, ch, ndefs, complete, _) in &picks {
+        for (p, line, ch, ndefs, complete, query) in &picks {
             let (ms, v) = timed(&mut c, |c| c.definition(p, *line, *ch));
             let ok = v.as_array().is_some_and(|a| a.len() == *ndefs);
             ops.entry("definition").or_default().errors += usize::from(!ok);
@@ -180,6 +181,12 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                 ops.entry("completion").or_default().errors +=
                     usize::from(v["items"].as_array().is_none_or(|a| a.is_empty()));
                 lat.entry("completion").or_default().push(ms);
+            }
+            // By name, as an agent holding only the reference's text asks.
+            if let Some((written, _)) = query {
+                let (ms, v) = timed(&mut c, |c| c.request("workspace/symbol", json!({ "query": written })));
+                ops.entry("symbol").or_default().errors += usize::from(v.as_array().is_none_or(|a| a.is_empty()));
+                lat.entry("symbol").or_default().push(ms);
             }
         }
         // Diagnostics: edit a document so its diagnostics change, and time
