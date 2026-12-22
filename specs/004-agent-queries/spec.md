@@ -104,6 +104,7 @@ task, and that a person can grade each answer against the task's answer key.
 - A reference to a feature that does not exist, or a namespace that names two features: the answer says which, as the server's diagnostic does.
 - A query run outside a SpecKit repository (no `specs/` found): a clear error and a failing exit status.
 - An edit that breaks a reference in another feature (a definition removed that others cite): the hook checks the edited feature, so the others' broken citations show up at the next check of those features or in CI.
+- An edit to a file directly under `specs/`, such as `specs/README.md`: it belongs to no feature, so the hook shows that file's own diagnostics.
 - Several edits in quick succession: each runs the check; none may make the agent wait noticeably.
 - A benchmark task whose answer depends on code: under the arms without spec 003 the agent must still be able to answer with text search; the task is not dropped from those arms.
 

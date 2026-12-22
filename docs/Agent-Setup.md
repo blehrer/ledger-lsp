@@ -65,10 +65,11 @@ Each command indexes the repository and exits: about 110 ms on a
 ## The edit hook (Claude Code)
 
 `ledger-lsp hook` reads a Claude Code `PostToolUse` event on stdin. When the
-edited file is inside a feature under `specs/`, it runs the strict check
-(`ledger-lsp check --strict`) and hands that feature's diagnostics back to
-the agent as added context. A clean feature, or any other file, adds
-nothing. It never blocks the edit and always exits 0.
+edited file is under `specs/`, it runs the strict check
+(`ledger-lsp check --strict`) and hands the diagnostics of that file's
+feature back to the agent as added context. For a file directly under
+`specs/`, such as `specs/README.md`, it hands back that file's own. A clean
+result, or a file outside `specs/`, adds nothing. It never blocks the edit and always exits 0.
 
 Add it to the repository's `.claude/settings.json`:
 

@@ -399,13 +399,40 @@ fn hook_is_silent_on_a_clean_feature_and_reports_a_broken_one() {
 }
 
 #[test]
-fn hook_ignores_paths_outside_features_and_bad_input() {
+fn hook_reports_a_file_directly_under_specs() {
+    let root = repo("top-level");
+    let readme = root.join("specs/README.md");
+    std::fs::write(&readme, "See 001:FR-001.\n").unwrap();
+    let out = hook(&root, &readme);
+    assert_eq!(
+        (out.code, out.stdout.as_str()),
+        (0, ""),
+        "clean file, though 002-b is broken"
+    );
+
+    std::fs::write(&readme, "See 001:FR-001.\nAnd 001:FR-404.\n").unwrap();
+    let out = hook(&root, &readme);
+    assert_eq!(out.code, 0);
+    let v = out.json();
+    let context = v["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
+    let lines: Vec<&str> = context.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "ledger-lsp check --strict: 1 diagnostic in specs/README.md",
+            "specs/README.md:2:5: undefined FR-404 is not defined in 001-a"
+        ]
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn hook_ignores_paths_outside_specs_and_bad_input() {
     let root = repo("ignore");
-    for file in [
-        root.join("src/main.rs"),
-        root.join("README.md"),
-        root.join("specs/README.md"),
-    ] {
+    // Broken citations that would be reported if these files were checked.
+    std::fs::write(root.join("README.md"), "See 001:FR-404.\n").unwrap();
+    std::fs::write(root.join("src/main.rs"), "// 001:FR-404\n").unwrap();
+    for file in [root.join("src/main.rs"), root.join("README.md")] {
         let out = hook(&root, &file);
         assert_eq!((out.code, out.stdout.as_str()), (0, ""), "{}", file.display());
     }
