@@ -8,8 +8,8 @@ the v0.2.0 server, before any arm was run.
 
 | | |
 | --- | --- |
-| Set version | `v1` (draft, not yet frozen) |
-| Freeze | git tag `agent-tasks-v1` on the commit that adds this set, before spec 003's first implementation commit (FR-012) |
+| Set version | `v1`, frozen |
+| Freeze | git tag `agent-tasks-v1`, made before spec 003's first implementation commit (FR-012) |
 | Repository | this one, `blehrer/ledger-lsp` |
 | Revision | `ledger-lsp-v0.2.0` = `2535dd90486678e9e3dda683dc5273d2f7ebbc97` (specs 001 and 002 shipped, code present) |
 | Tasks | 15: 8 answered from `specs/`, 7 needing lookups in code (SC-005 asks for 12 and a third) |
@@ -87,16 +87,14 @@ A person grades each answer against its key as `correct`, `partial` or
 counts `correct` only. Line numbers may be off by a few lines and still
 count; file and function names must match.
 
-## Open before freezing (draft only; this section goes when the tag is made)
+## Decisions at the freeze
 
-Guesses in this draft, each for the maintainer to confirm or change:
+The maintainer accepted these when the set was frozen:
 
-1. **Revision** is `ledger-lsp-v0.2.0`, the last release, because it has
-   both shipped specs and the code they describe. A later `main` commit
-   works too if it lands first.
+1. **Revision** is `ledger-lsp-v0.2.0`, the last release with both shipped
+   specs and the code they describe, and none of spec 003.
 2. **Prompts are the lookup step of real work** ("before I reword X, list
-   ..."), not whole implementations, so each has one checkable answer. Full
-   "implement this spec" tasks would need a test suite as their key.
+   ..."), not whole implementations, so each has one checkable answer.
 3. **Two controls** (T14, T15) need code that cites no id, so spec 003
    cannot help them. They count toward SC-005's third.
 4. **Grades** are correct, partial or wrong; SC-007 counts correct only.
