@@ -44,6 +44,18 @@ parsed until a spec asks for them.
 - Versions follow SemVer and are cut by release-please from Conventional
   Commits. A breaking change to the reference syntax is a major bump.
 
+## Languages
+
+Which language new code is written in is the maintainer's choice.
+
+- Before writing a program, script or test in a language that the repository
+  does not already use for that kind of work, ask the maintainer. The question
+  comes with a rundown of each language in the repository and what it is used
+  for, and says what each option would add.
+- Extending code that exists, in its own language, needs no question.
+- A program the project would have to maintain is weighed against an existing
+  tool that does the job, and the pull request says why it was written.
+
 ## Documentation Conventions
 
 - Docs name Neovim's config directory as `~/.config/${NVIM_APPNAME:-nvim}`

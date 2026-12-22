@@ -18,6 +18,6 @@ Story 3 (research R8), in `bench/agents/`:
 | --- | --- | --- |
 | Benchmark task | id, set, kind, repo, revision, prompt, answer key, grading note | One file in `tasks/` |
 | Task set | version, freeze tag (`agent-tasks-<version>`) | The runner refuses tasks that differ from the tag (FR-012) |
-| Arm | name, ledger-lsp version and checksum (none for text search only), prompt file | `config.json` and `arms/<name>.md` |
-| Run result | task, arm, attempt, outcome, tokens read and its three parts, output tokens, tool calls, turns, wall time, cost, answer, label | In `results.json`, with the set, revision, model, harness and each arm's versions (FR-015). The label is the answer's name on the grading sheet |
+| Arm | name, tools (each pinned by version, and by checksum per processor), prompt file | `config.json` and `arms/<name>.md` |
+| Run result | task, arm, attempt, outcome, tokens read and its three parts, output tokens, tool calls, search commands used, turns, wall time, cost, answer, label | In `results.json`, with the set, revision, model, harness and each arm's versions (FR-015). The label is the answer's name on the grading sheet |
 | Grade | label, `correct`, `partial` or `wrong` | `grades.csv`, filled in by a person |

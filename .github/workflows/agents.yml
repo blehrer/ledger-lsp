@@ -35,8 +35,8 @@ jobs:
           fetch-depth: 0  # the frozen tag and the revision the tasks run on
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
         with:
-          install_args: node aqua:BurntSushi/ripgrep
-      # Installs packages, so it gets no API key.
+          install_args: node
+      # Downloads the pinned tools, so it gets no API key.
       - run: mise run eval:agents setup
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,7 +53,7 @@ jobs:
           mise run eval:agents run "${args[@]}"
       - name: Summary
         if: always()
-        run: mise run eval:agents report >>"$GITHUB_STEP_SUMMARY"
+        run: mise run eval:agents report
       # Two artifacts, so a grader can open the sheet without seeing the arms.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

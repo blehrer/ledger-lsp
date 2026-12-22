@@ -5,7 +5,9 @@
 //                                 every task under every arm; needs ANTHROPIC_API_KEY and bills it
 //   report [--out DIR]            per-arm summary, with grades once grading/grades.csv is filled in
 //
-// README.md beside this file has the rules it follows. Linux x64 with Docker.
+// README.md beside this file has the rules it follows. The same script runs in
+// GitHub Actions and on a personal Linux machine or Mac: the agents always run in
+// Linux containers, so only the processor (amd64 or arm64) picks other pins.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomInt } from "node:crypto";
 import fs from "node:fs";
@@ -18,6 +20,9 @@ const here = import.meta.dirname;
 const root = path.resolve(here, "../..");
 const toolsDir = path.join(root, "target/agents-tools");
 const config = JSON.parse(fs.readFileSync(path.join(here, "config.json"), "utf8"));
+const KEYCHAIN_ITEM = "ledger-lsp-agent-benchmark";
+const SEARCHES = ["grep", "rg", "find", "ast-grep", "ledger-lsp"];
+const { limits, pins } = config;
 const GRADES = ["correct", "partial", "wrong"];
 
 function fail(message) {
@@ -64,48 +69,56 @@ function checkFrozen(set) {
 
 // --- Tools -------------------------------------------------------------
 
-const lspDir = (version) => path.join(toolsDir, `ledger-lsp-${version}`);
+/** The processor of the machine Docker runs containers on. */
+const arch = () => sh("docker", ["version", "--format", "{{.Server.Arch}}"]);
+const toolDir = (tool) => path.join(toolsDir, tool);
 
-function setup() {
-  if (process.platform !== "linux" || process.arch !== "x64") fail("the pinned tools are Linux x64 builds");
+async function setup() {
   fs.rmSync(toolsDir, { recursive: true, force: true });
-
-  const pinned = fs.readFileSync(path.join(root, "mise.toml"), "utf8").match(/"aqua:BurntSushi\/ripgrep" = "(.+)"/)[1];
-  const installed = sh("rg", ["--version"]).split(/\s/)[1];
-  if (installed !== pinned) fail(`rg on PATH is ${installed}, mise.toml pins ${pinned}; use mise run`);
-  fs.mkdirSync(path.join(toolsDir, "rg"), { recursive: true });
-  fs.copyFileSync(fs.realpathSync(sh("which", ["rg"])), path.join(toolsDir, "rg/rg"));
-
-  const claude = path.join(toolsDir, "claude");
-  fs.mkdirSync(claude);
-  sh("npm", ["install", "--prefix", claude, "--no-fund", "--no-audit", `@anthropic-ai/claude-code@${config.claude_code}`]);
-
-  for (const { ledger_lsp: version, sha256 } of Object.values(config.arms)) {
-    if (!version) continue;
-    // The repository is private, so the asset comes through the API.
-    const repo = "repos/blehrer/ledger-lsp/releases";
-    const name = `ledger-lsp-v${version}-x86_64-unknown-linux-gnu`;
-    const release = JSON.parse(sh("gh", ["api", `${repo}/tags/ledger-lsp-v${version}`]));
-    const asset = release.assets.find((a) => a.name === `${name}.tar.gz`);
-    const archive = execFileSync("gh", ["api", "-H", "Accept: application/octet-stream", `${repo}/assets/${asset.id}`], {
-      maxBuffer: 1 << 28,
-    });
+  const cpu = arch();
+  for (const [tool, pin] of Object.entries(config.pins)) {
+    if (!pin[cpu]) fail(`config.json pins no ${tool} for linux/${cpu}`);
+    const { url, sha256 } = pin[cpu];
+    // This repository is private, so its release assets come through gh's sign-in.
+    const archive = url.startsWith("https://api.github.com/")
+      ? execFileSync("gh", ["api", "-H", "Accept: application/octet-stream", url], { maxBuffer: 1 << 28 })
+      : await download(url);
     const actual = createHash("sha256").update(archive).digest("hex");
-    if (actual !== sha256) fail(`${name}.tar.gz has sha256 ${actual}, config.json pins ${sha256}`);
-    fs.mkdirSync(lspDir(version));
-    execFileSync("tar", ["xz", "-C", lspDir(version), "--strip-components=1", `${name}/ledger-lsp`], { input: archive });
+    if (actual !== sha256) fail(`${url} has sha256 ${actual}, config.json pins ${sha256}`);
+    const unpacked = fs.mkdtempSync(path.join(os.tmpdir(), "agents-tool-"));
+    execFileSync("tar", ["xz", "-C", unpacked, "--strip-components=1"], { input: archive });
+    fs.mkdirSync(toolDir(tool), { recursive: true });
+    fs.copyFileSync(path.join(unpacked, tool), path.join(toolDir(tool), tool));
+    fs.rmSync(unpacked, { recursive: true });
   }
-  sh("docker", ["pull", "--quiet", image()]);
-  console.log(`tools ready in ${path.relative(root, toolsDir)}`);
+  for (const name of Object.keys(config.images)) sh("docker", ["pull", "--quiet", image(name)]);
+  console.log(`tools for linux/${cpu} ready in ${path.relative(root, toolsDir)}`);
 }
 
-/** The pinned image; AGENTS_IMAGE names the same image on another registry. */
-const image = () => process.env.AGENTS_IMAGE || config.image;
+async function download(url) {
+  const res = await fetch(url);
+  if (!res.ok) fail(`${url}: HTTP ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/** The pinned image; AGENTS_REGISTRY names a Docker Hub mirror to pull it from. */
+const image = (name) => config.images[name].replace(/^docker\.io/, process.env.AGENTS_REGISTRY || "docker.io");
+
+/** The key from the environment (CI's secret), or on a Mac from the login keychain. */
+function apiKey() {
+  if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
+  if (process.platform !== "darwin") fail("ANTHROPIC_API_KEY is not set");
+  try {
+    return sh("security", ["find-generic-password", "-s", KEYCHAIN_ITEM, "-w"], { stdio: "pipe" });
+  } catch {
+    fail(`set ANTHROPIC_API_KEY, or store it once: security add-generic-password -s ${KEYCHAIN_ITEM} -a "$USER" -w`);
+  }
+}
 
 // --- One run: a task under an arm, in its own container ------------------
 
 /** Starts the network and gateway; returns what a run needs and a cleanup. */
-function startGateway() {
+function startGateway(key) {
   const name = `agents-${process.pid}`;
   // Internal and isolated: no route out, and none to the host either.
   sh("docker", ["network", "create", "--internal", "-o", "com.docker.network.bridge.gateway_mode_ipv4=isolated", name]);
@@ -125,9 +138,9 @@ function startGateway() {
       "run", "-d", "--name", `${name}-gateway`,
       "-e", "ANTHROPIC_API_KEY", // the value stays out of the command line
       ...(upstream ? ["-e", `UPSTREAM=${upstream}`, "--add-host", "host.docker.internal:host-gateway"] : []),
-      "-v", `${path.join(here, "gateway.mjs")}:/gateway.mjs:ro`,
-      image(), "node", "/gateway.mjs",
-    ]);
+      "-v", `${path.join(here, "Caddyfile")}:/etc/caddy/Caddyfile:ro`,
+      image("gateway"),
+    ], { env: { ...process.env, ANTHROPIC_API_KEY: key } });
     sh("docker", ["network", "connect", "--alias", "gateway", name, `${name}-gateway`]);
   } catch (e) {
     stop();
@@ -149,27 +162,27 @@ function checkout(revision) {
 /** Runs the agent once; every stdout line goes to `log`. Returns the events that matter. */
 async function runAgent({ task, arm, model, network, log }) {
   const { work, remove } = checkout(task.revision);
-  const version = config.arms[arm].ledger_lsp;
+  const tools = config.arms[arm];
   const name = `${network}-run`;
-  const bin = ["/opt/rg", ...(version ? ["/opt/ledger-lsp"] : []), "/usr/local/bin", "/usr/bin", "/bin"];
+  const hideRg = !tools.includes("rg"); // Claude Code would supply its own
+  const bin = [...(hideRg ? ["/opt/no-rg"] : []), ...tools.map((tool) => `/opt/${tool}`), "/usr/local/bin", "/usr/bin", "/bin"];
   const mount = (from, to) => ["-v", `${from}:${to}:ro`];
   const args = [
     "run", "--rm", "-i", "--init", "--name", name, "--network", network,
     "--user", "node", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
     ...mount(work, "/work"), "-w", "/work",
-    ...mount(path.join(toolsDir, "claude"), "/opt/claude"),
-    ...mount(path.join(toolsDir, "rg"), "/opt/rg"),
-    ...(version ? mount(lspDir(version), "/opt/ledger-lsp") : []),
+    ...(hideRg ? mount(path.join(here, "no-rg"), "/opt/no-rg") : []),
+    ...["claude", ...tools].flatMap((tool) => mount(toolDir(tool), `/opt/${tool}`)),
     ...mount(path.join(here, "arms", `${arm}.md`), "/opt/tools.md"),
     "-e", `PATH=${bin.join(":")}`,
     "-e", "CLAUDE_CONFIG_DIR=/home/node/claude-config",
     "-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
     "-e", "ANTHROPIC_BASE_URL=http://gateway:8080",
     "-e", "ANTHROPIC_API_KEY=held-by-the-gateway",
-    image(), "/opt/claude/node_modules/.bin/claude",
+    image("agent"), "/opt/claude/claude",
     "--bare", "-p", "--no-session-persistence", "--output-format", "stream-json", "--verbose",
-    "--model", model, "--max-turns", String(config.max_turns), "--max-budget-usd", String(config.max_budget_usd),
-    "--tools", config.tools.join(","), "--allowedTools", config.tools.join(","),
+    "--model", model, "--max-turns", String(limits.max_turns), "--max-budget-usd", String(limits.max_budget_usd),
+    "--tools", config.harness_tools.join(","), "--allowedTools", config.harness_tools.join(","),
     "--append-system-prompt-file", "/opt/tools.md",
   ];
   const child = spawn("docker", args, { stdio: ["pipe", "pipe", "inherit"] });
@@ -180,10 +193,10 @@ async function runAgent({ task, arm, model, network, log }) {
   const timer = setTimeout(() => {
     timedOut = true;
     spawn("docker", ["kill", name], { stdio: "ignore" });
-  }, config.timeout_minutes * 60_000);
+  }, limits.timeout_minutes * 60_000);
 
   const out = fs.createWriteStream(log);
-  const seen = { init: null, result: null, toolCalls: new Set() };
+  const seen = { init: null, result: null, toolCalls: new Map() };
   try {
     for await (const line of readline.createInterface({ input: child.stdout })) {
       out.write(`${line}\n`);
@@ -196,7 +209,7 @@ async function runAgent({ task, arm, model, network, log }) {
       if (event.type === "system" && event.subtype === "init") seen.init = event;
       if (event.type === "result") seen.result = event;
       if (event.type === "assistant") {
-        for (const block of event.message.content) if (block.type === "tool_use") seen.toolCalls.add(block.id);
+        for (const block of event.message.content) if (block.type === "tool_use") seen.toolCalls.set(block.id, block);
       }
     }
     await closed;
@@ -210,14 +223,14 @@ async function runAgent({ task, arm, model, network, log }) {
 
 /** Why a run doesn't count (README, Fresh session per task), or null. */
 function invalid({ init, result, timedOut }, model) {
-  if (timedOut) return `no answer in ${config.timeout_minutes} minutes`;
+  if (timedOut) return `no answer in ${limits.timeout_minutes} minutes`;
   if (!init) return "no init event";
   const tools = [...init.tools].sort().join();
-  if (tools !== [...config.tools].sort().join()) return `tools were ${tools}`;
+  if (tools !== [...config.harness_tools].sort().join()) return `tools were ${tools}`;
   if (init.mcp_servers.length) return "an MCP server was loaded";
   const plugin = init.plugins.find((p) => p.path !== "builtin"); // built-ins ship with the pinned harness
   if (plugin) return `plugin ${plugin.name} was loaded`;
-  if (init.claude_code_version !== config.claude_code) return `Claude Code was ${init.claude_code_version}`;
+  if (init.claude_code_version !== pins.claude.version) return `Claude Code was ${init.claude_code_version}`;
   if (init.model !== model) return `the model was ${init.model}`;
   if (!result) return "no result event";
   // Running out of turns or budget is a run without an answer; an API error is no run.
@@ -225,6 +238,17 @@ function invalid({ init, result, timedOut }, model) {
     return `failed: ${result.result ?? result.subtype}`;
   }
   return null;
+}
+
+/** How often each search command starts a command in the agent's shell calls. */
+function searches(toolCalls) {
+  const counts = {};
+  for (const { name, input } of toolCalls.values()) {
+    if (name !== "Bash") continue;
+    const pattern = new RegExp(`(?:^|[|;&(\`\\n]|\\bxargs)\\s*(${SEARCHES.join("|")})(?=\\s)`, "g");
+    for (const [, command] of input.command.matchAll(pattern)) counts[command] = (counts[command] ?? 0) + 1;
+  }
+  return counts;
 }
 
 function measure({ result, toolCalls }) {
@@ -240,6 +264,7 @@ function measure({ result, toolCalls }) {
     cache_creation_tokens: cacheCreation,
     output_tokens: sum("outputTokens"),
     tool_calls: toolCalls.size,
+    searches: searches(toolCalls),
     turns: result.num_turns,
     wall_ms: result.duration_ms,
     cost_usd: result.total_cost_usd,
@@ -251,14 +276,14 @@ function measure({ result, toolCalls }) {
 
 async function run({ model, arm: arms = Object.keys(config.arms), task: ids, out }) {
   if (!model) fail("--model is required: a full model id, the same for every arm");
-  if (!process.env.ANTHROPIC_API_KEY) fail("ANTHROPIC_API_KEY is not set");
-  if (!fs.existsSync(path.join(toolsDir, "claude"))) fail("run setup first");
+  if (!fs.existsSync(toolDir("claude"))) fail("run setup first");
   if (fs.existsSync(path.join(out, "results"))) fail(`${out} already holds a run; pass another --out`);
   for (const arm of arms) if (!config.arms[arm]) fail(`no arm ${arm}; config.json has ${Object.keys(config.arms).join(", ")}`);
   const all = loadTasks();
   for (const id of ids ?? []) if (!all.some((t) => t.id === id)) fail(`no task ${id}`);
   const tasks = ids ? all.filter((t) => ids.includes(t.id)) : all;
   checkFrozen(all[0].set);
+  const key = apiKey();
 
   const transcripts = path.join(out, "results/transcripts");
   fs.mkdirSync(transcripts, { recursive: true });
@@ -270,11 +295,11 @@ async function run({ model, arm: arms = Object.keys(config.arms), task: ids, out
     runner_commit: sh("git", ["rev-parse", "HEAD"]),
     started: new Date().toISOString(),
     model,
-    harness: `Claude Code ${config.claude_code}`,
-    limits: { max_turns: config.max_turns, max_budget_usd: config.max_budget_usd, timeout_minutes: config.timeout_minutes },
+    harness: `Claude Code ${pins.claude.version}`,
+    platform: `linux/${arch()} on ${process.env.GITHUB_ACTIONS ? "GitHub Actions" : `a personal machine (${process.platform})`}`,
+    limits,
     arms: Object.fromEntries(arms.map((arm) => [arm, {
-      ripgrep: sh(path.join(toolsDir, "rg/rg"), ["--version"]).split(/\s/)[1],
-      ledger_lsp: config.arms[arm].ledger_lsp ?? null,
+      tools: Object.fromEntries(config.arms[arm].map((tool) => [tool, pins[tool].version])),
       prompt_sha256: promptHash(arm),
     }])),
     runs: [],
@@ -282,7 +307,7 @@ async function run({ model, arm: arms = Object.keys(config.arms), task: ids, out
   };
   const save = () => fs.writeFileSync(path.join(out, "results/results.json"), `${JSON.stringify(results, null, 2)}\n`);
 
-  const gateway = startGateway();
+  const gateway = startGateway(key);
   const interrupted = () => {
     try {
       sh("docker", ["rm", "-f", `${gateway.network}-run`], { stdio: "pipe" });
@@ -378,11 +403,11 @@ function report({ out }) {
   const num = (n) => Math.round(n).toLocaleString("en-US");
   const table = (rows) => rows.map((r, i) => `| ${r.join(" | ")} |${i ? "" : `\n|${" --- |".repeat(r.length)}`}`).join("\n");
 
-  const summary = [["Arm", "Tasks", "Tokens read", "Output tokens", "Tool calls", "Wall time", "Cost", "Correct", "Partial", "Wrong"]];
+  const summary = [["Arm", "Tasks", "Tokens read", "Output tokens", "Tool calls", "Searches", "Wall time", "Cost", "Correct", "Partial", "Wrong"]];
   for (const arm of Object.keys(results.arms)) {
     const runs = results.runs.filter((r) => r.arm === arm);
     if (!runs.length) {
-      summary.push([arm, `0 of ${results.set_size}`, ...Array(8).fill("")]);
+      summary.push([arm, `0 of ${results.set_size}`, ...Array(9).fill("")]);
       continue;
     }
     const mid = (field) => median(runs.map((r) => r[field]));
@@ -391,20 +416,23 @@ function report({ out }) {
       const n = runs.filter((r) => grades.get(r.label) === grade).length;
       return `${n} (${Math.round((100 * n) / runs.length)}%)`;
     };
+    const searched = SEARCHES.map((c) => [c, runs.reduce((n, r) => n + (r.searches[c] ?? 0), 0)])
+      .filter(([, n]) => n).map(([c, n]) => `${c} ${n}`).join(", ");
     summary.push([
-      arm, `${runs.length} of ${results.set_size}`, num(mid("tokens_read")), num(mid("output_tokens")), mid("tool_calls"),
+      arm, `${runs.length} of ${results.set_size}`, num(mid("tokens_read")), num(mid("output_tokens")), mid("tool_calls"), searched,
       `${(mid("wall_ms") / 1000).toFixed(1)} s`, `$${runs.reduce((n, r) => n + r.cost_usd, 0).toFixed(2)}`, ...GRADES.map(share),
     ]);
   }
   const arms = Object.entries(results.arms).map(
-    ([arm, v]) => `- \`${arm}\`: ripgrep ${v.ripgrep}${v.ledger_lsp ? `, ledger-lsp ${v.ledger_lsp}` : ""}`,
+    ([arm, v]) => `- \`${arm}\`: ${Object.entries(v.tools).map((t) => t.join(" ")).join(", ") || "Claude Code's own grep"}`,
   );
-  console.log([
+  const text = [
     `## Agent benchmark, task set ${results.set}`,
-    `${results.started.slice(0, 10)} · ${results.model} · ${results.harness} · repository revision \`${results.revision.slice(0, 7)}\` · runner \`${results.runner_commit.slice(0, 7)}\``,
+    `${results.started.slice(0, 10)} · ${results.model} · ${results.harness} · repository revision \`${results.revision.slice(0, 7)}\` · runner \`${results.runner_commit.slice(0, 7)}\` · ${results.platform}`,
     arms.join("\n"),
     table(summary),
     "Tokens read, output tokens, tool calls and wall time are medians per task; cost is the arm's total. " +
+      "Searches counts the search commands the arm's agents ran in all. " +
       "Tokens read is uncached input, cache reads and cache writes together.",
     ...(results.discarded.length ? [`${results.discarded.length} runs were discarded; results.json says why.`] : []),
     "### Per task",
@@ -415,7 +443,9 @@ function report({ out }) {
         ...(grades ? [grades.get(r.label)] : []),
       ]),
     ]),
-  ].join("\n\n"));
+  ].join("\n\n");
+  console.log(text);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
 }
 
 const { positionals, values } = parseArgs({

@@ -1,15 +1,76 @@
 {
-  "claude_code": "2.1.355",
-  "image": "docker.io/library/node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298",
-  "tools": ["Bash", "Read"],
-  "max_turns": 40,
-  "max_budget_usd": 1,
-  "timeout_minutes": 15,
-  "arms": {
-    "rg": {},
-    "lsp-pre-003": {
-      "ledger_lsp": "0.3.0",
-      "sha256": "1ced7bcd32ce41658057efa88c3c8a45d2d5d3ac39a80d77bca060a9c394e224"
+  "images": {
+    "agent": "docker.io/library/node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298",
+    "gateway": "docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
+  },
+  "limits": {
+    "max_turns": 40,
+    "max_budget_usd": 1,
+    "timeout_minutes": 15
+  },
+  "harness_tools": [
+    "Bash",
+    "Read"
+  ],
+  "pins": {
+    "claude": {
+      "version": "2.1.355",
+      "amd64": {
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.355.tgz",
+        "sha256": "b117921a1b74f2c6a3f97325ec3ca185cdc0180ab8d83eeba8441947632f831f"
+      },
+      "arm64": {
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.355.tgz",
+        "sha256": "eae57362424a75a9fea45cbaa5fa3f932f88e512c9b36296136be90abb3ef4e2"
+      }
+    },
+    "rg": {
+      "version": "15.2.0",
+      "amd64": {
+        "url": "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz",
+        "sha256": "33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c"
+      },
+      "arm64": {
+        "url": "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "a740b91c82eaf9914cfedd353572f2791cbe0162c84101ee0951058f4dcbc90d"
+      }
+    },
+    "ast-grep": {
+      "version": "0.51.4",
+      "amd64": {
+        "url": "https://registry.npmjs.org/@ast-grep/cli-linux-x64-gnu/-/cli-linux-x64-gnu-0.51.4.tgz",
+        "sha256": "a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826"
+      },
+      "arm64": {
+        "url": "https://registry.npmjs.org/@ast-grep/cli-linux-arm64-gnu/-/cli-linux-arm64-gnu-0.51.4.tgz",
+        "sha256": "51cc8733302461990b4297230da01dd29757d5d7bf4ded10581fd65b6eac0156"
+      }
+    },
+    "ledger-lsp": {
+      "version": "0.3.0",
+      "amd64": {
+        "url": "https://api.github.com/repos/blehrer/ledger-lsp/releases/assets/914233190",
+        "sha256": "1ced7bcd32ce41658057efa88c3c8a45d2d5d3ac39a80d77bca060a9c394e224"
+      },
+      "arm64": {
+        "url": "https://api.github.com/repos/blehrer/ledger-lsp/releases/assets/914233145",
+        "sha256": "1eec676fc6329748d8a9fa13f675fd48e4255fe52134da5397df092b8bd1668a"
+      }
     }
+  },
+  "arms": {
+    "grep": [],
+    "rg": [
+      "rg"
+    ],
+    "lsp-pre-003": [
+      "rg",
+      "ledger-lsp"
+    ],
+    "lsp-ast-grep": [
+      "rg",
+      "ledger-lsp",
+      "ast-grep"
+    ]
   }
 }

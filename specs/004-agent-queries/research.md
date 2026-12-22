@@ -150,18 +150,24 @@ that changes the server and the CLI together.
 - The harness is Claude Code run headless with streamed JSON output, from
   which tokens and tool calls are counted. Every arm uses the same model,
   named in the results.
-- Arms differ only in what is installed and described: ripgrep alone
-  (pinned in `mise.toml`), or ripgrep plus a given `ledger-lsp` release on
-  PATH and a short note on its subcommands. The pre-003 arm runs the 0.3.0
+- Arms differ only in what is installed and described: no ripgrep, ripgrep,
+  ripgrep plus a given `ledger-lsp` release, and that plus ast-grep, each
+  with a short note on its tools. Pins are in `bench/agents/config.json`, not
+  `mise.toml`: agents run in Linux containers, and on a Mac mise would
+  install macOS builds. The pre-003 arm runs the 0.3.0
   binary on the v0.2.0 checkout, because 0.2.0 has no query commands.
 - It runs on GitHub Actions, in a workflow started by hand, with
   `ANTHROPIC_API_KEY` as a repository secret (maintainer's decision,
   2026-12-22: no personal machine is needed).
 - Each run is a new container on an isolated Docker network. A gateway on
-  that network forwards only Messages API calls and adds the key, so "no
+  that network, stock Caddy with a short config, forwards only Messages API calls and adds the key, so "no
   network but the model API" is enforced rather than asked for, and an agent
   with a shell can't print the key into a transcript. `--internal` alone is
   not enough: it still lets a container reach the host.
+- Whether an agent uses the tool it was told to use is measured, not
+  assumed: Claude Code supplies its own `grep` and, when PATH has none, its own
+  `rg`. The missing ripgrep is enforced with a stub; the rest is counted per
+  arm.
 - "Tokens read" (FR-014) is uncached input + cache reads + cache writes over
   every model called. Input alone would mostly measure how warm the prompt
   cache was. The parts, and output tokens, are recorded separately.

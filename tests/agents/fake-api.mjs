@@ -7,7 +7,8 @@ export const KEY = "the-real-key";
 export const USAGE = { input_tokens: 10, cache_read_input_tokens: 200, cache_creation_input_tokens: 3000, output_tokens: 7 };
 
 const PROBE = `
-echo "rg: $(rg --version | head -1)"
+echo "rg: $(rg --version 2>&1 | head -1)"
+echo "ast-grep: $(ast-grep --version 2>&1 | head -1)"
 echo "ledger-lsp: $(ledger-lsp refs 001:FR-009 2>&1 | wc -l)"
 echo "key: $ANTHROPIC_API_KEY"
 echo "keys in reach: $(ls -d /work/bench /work/.git 2>/dev/null | wc -l)"

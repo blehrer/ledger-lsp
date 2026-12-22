@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="The agent benchmark's runner end to end against a fake model API (needs Docker on Linux x64; bills nothing)"
+#MISE description="The agent benchmark's runner end to end against a fake model API (needs Docker; bills nothing)"
 set -euo pipefail
 node bench/agents/run.mjs setup
 exec node --test tests/agents/runner.test.mjs

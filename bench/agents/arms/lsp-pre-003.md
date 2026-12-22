@@ -1,8 +1,8 @@
-ripgrep is installed as `rg`. Use it to search this repository.
+Search this repository with ripgrep, installed as `rg`, instead of `grep`.
 
 `ledger-lsp` is also installed. It looks up SpecKit entity references (ids
 such as `FR-003`, or `001:FR-003` qualified by feature) in `specs/`. It does
-not read code outside `specs/`.
+not read code outside `specs/`. Use it instead of a text search for them.
 
     ledger-lsp def   REF     [--in FEATURE]   where REF is defined
     ledger-lsp refs  REF     [--in FEATURE]   every place in specs/ that cites it, the definition included

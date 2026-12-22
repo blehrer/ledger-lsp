@@ -44,13 +44,12 @@ the maintainer's machine or this repository's agent setup put there:
    read, the same in every arm.
 3. **The arm only through its tools and one prompt file.** Every run passes
    the same `--model`, limits, `--tools Bash,Read` and prompt. The arm adds
-   only its `PATH` (the pinned `rg` always, `ledger-lsp` at the arm's version
-   in the ledger-lsp arms) and `--append-system-prompt-file
+   only its tools on `PATH` and `--append-system-prompt-file
    bench/agents/arms/<arm>.md`, which names those tools.
 4. **No network** but the model API. The container is on an isolated Docker
-   network whose only other member is a gateway (`gateway.mjs`). The gateway
-   forwards Messages API calls and adds the API key, so the agent can fetch
-   nothing else and never holds the key.
+   network whose only other member is a gateway: Caddy, a stock reverse proxy,
+   configured by `Caddyfile`. It forwards Messages API calls and adds the API
+   key, so the agent can fetch nothing else and never holds the key.
 5. **Proof kept.** The whole event stream, the `system/init` event included,
    is stored with the results. A run whose init lists a tool, an MCP server or
    a plugin that should not be there (Claude Code's own built-in plugins
@@ -88,34 +87,53 @@ the maintainer's machine or this repository's agent setup put there:
 
 ## Arms
 
-`config.json` pins each arm's `ledger-lsp`, Claude Code, the container image
-and the limits of a run; `mise.toml` pins ripgrep.
+`config.json` names each arm's tools and pins every tool, Claude Code
+included, by version and checksum.
 
-| Arm | On `PATH` |
+| Arm | Tools |
 | --- | --- |
+| `grep` | Claude Code's own `grep`; no ripgrep |
 | `rg` | ripgrep |
 | `lsp-pre-003` | ripgrep, and ledger-lsp 0.3.0: the release with the spec 004 queries and without spec 003 |
+| `lsp-ast-grep` | the same, and ast-grep for code. The two are separate commands; ledger-lsp does not call ast-grep |
 
-Both search the same v0.2.0 checkout; 0.3.0 is the tool, not the revision
-under study, since 0.2.0 has no query commands. The third arm, ledger-lsp with
-spec 003 (FR-013), joins `config.json` when a release has it. All arms are then run
-again together: a comparison is always within one run.
+An arm steers the agent in two ways:
+
+- **What exists.** A tool outside the arm is not in the container. ripgrep
+  needs one step more: Claude Code carries its own copy and offers it as `rg`
+  when `PATH` has none, so the `grep` arm puts a "command not found" stub there.
+- **What it is told.** `arms/<arm>.md` says which tool to use instead of which.
+  `grep` can't be taken away in the same way (Claude Code provides that too), so
+  following this is up to the agent. The report counts the search commands each arm
+  ran, which shows how often it did.
+
+Every arm searches the same v0.2.0 checkout; ledger-lsp 0.3.0 is the tool, not
+the revision under study, since 0.2.0 has no query commands. The arm with
+spec 003 (FR-013) joins `config.json` when a release has it. All arms are then
+run again together: a comparison is always within one run.
 
 ## Running it
 
-By hand, from the [agent benchmark workflow](../../.github/workflows/agents.yml)
-(Actions, "agent benchmark", "Run workflow"). It reads the repository secret
-`ANTHROPIC_API_KEY` and bills it. Start with one task to see the cost. A run
-of one task under one arm stops at 40 turns, 1 USD or 15 minutes, whichever comes
-first; reaching the turn or cost limit counts as an answer not given.
+The same script runs in GitHub Actions and on a personal machine: Linux or a
+Mac, with Docker 28 or later and a signed-in `gh`. The agents always run in Linux
+containers, so a Mac with Apple silicon uses the `arm64` Linux pins, not macOS
+builds. The script asks Docker which processor to use.
 
-The same on a Linux x64 machine with Docker:
+- **GitHub Actions** (Linux only): start the
+  [agent benchmark workflow](../../.github/workflows/agents.yml) by hand. The
+  key is the repository secret `ANTHROPIC_API_KEY`.
+- **Your machine:** the key comes from `ANTHROPIC_API_KEY`, or on a Mac from
+  the login keychain; the script prints the command that stores it there.
 
 ```bash
 mise run eval:agents setup                                      # fetch the pinned tools
-mise run eval:agents run --model claude-opus-5-6 --task T01     # needs ANTHROPIC_API_KEY
+mise run eval:agents run --model claude-opus-5-6 --task T01     # bills the key
 mise run eval:agents report                                     # after grading
 ```
+
+Start with one task to see the cost. A run of one task under one arm stops
+at 40 turns, 1 USD or 15 minutes, whichever comes first; reaching the turn or
+cost limit counts as an answer not given.
 
 `mise run test:agents` drives the runner against a fake model API and bills nothing.
 
@@ -128,6 +146,8 @@ Per run, from Claude Code's result event, summed over every model it called:
   the prompt cache was; its three parts are stored beside it, and output
   tokens separately.
 - **Tool calls**: distinct tool uses in the event stream.
+- **Searches**: how often `grep`, `rg`, `find`, `ast-grep` and `ledger-lsp`
+  started a command in the agent's shell calls.
 - **Wall time**: Claude Code's own duration, container start excluded.
 - **Cost**: Claude Code's estimate in USD. It does depend on the cache.
 
