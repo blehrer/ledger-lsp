@@ -21,10 +21,35 @@ the v0.2.0 server, before any arm was run.
   (acceptance scenario 3).
 - Every arm runs every task (SC-006). Tasks that need code stay in the arms
   without spec 003: text search can still answer them (edge case, FR-013).
-- The agent runs in a checkout of the pinned revision, which has no
-  `bench/`, so it never sees these keys.
+- The agent runs in an export of the pinned revision, which has no
+  `bench/` and no git history, so it never sees these keys (see
+  [Fresh session per task](#fresh-session-per-task)).
 - Each prompt ends with the same instruction: answer in the reply, edit no
   file. The grader reads only the final answer.
+
+## Fresh session per task
+
+Each run, one task under one arm, starts with nothing that an earlier run,
+the maintainer's machine or this repository's agent setup put there:
+
+1. **Its own checkout.** Export the pinned revision with `git archive` into a
+   new temporary directory that has no `CLAUDE.md` or `AGENTS.md` above it.
+   The export has no `.git`, so no other revision, `bench/` included, is
+   reachable.
+2. **Bare mode.** Run `claude --bare -p` with `ANTHROPIC_API_KEY`, a new
+   empty `CLAUDE_CONFIG_DIR` and `--no-session-persistence`. Bare mode loads
+   no CLAUDE.md, auto memory, hooks, skills, plugins, subagents or MCP
+   servers, from the checkout or the machine. The checkout's own `CLAUDE.md`
+   and `.claude/` stay as files the agent may read, the same in every arm.
+3. **The arm only through flags.** Every run passes the same `--model`,
+   `--max-turns` and prompt. The arm adds only its `PATH` (the pinned `rg`
+   always, `ledger-lsp` at the arm's version in the ledger-lsp arms) and one
+   `--append-system-prompt-file bench/agents/arms/<arm>.md` that names those
+   tools.
+4. **No network** but the model API, so the keys can't be fetched.
+5. **Proof kept.** The run's `system/init` event (`--output-format
+   stream-json --verbose`) is stored with its result. A run whose init lists
+   a plugin, MCP server or tool outside its arm is discarded and run again.
 
 ## Task kinds
 
