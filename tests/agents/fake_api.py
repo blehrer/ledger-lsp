@@ -1,6 +1,6 @@
-"""A stand-in for the Messages API. Every conversation is one tool call, a
-probe of what the agent can see and reach, and then an answer repeating the
-probe's output. The first session is refused, as an API error would be.
+"""A stand-in for the Messages API. Every conversation is a
+probe of what the agent can see and reach, then a lookup through the LSP tool
+where the rule asks for that tool, and then an answer repeating their output. The first session is refused, as an API error would be.
 
 The replies follow the documented event stream, checked 2026-12-22:
 https://platform.claude.com/docs/en/build-with-claude/streaming
@@ -27,6 +27,11 @@ echo "gateway files: $(node -e 'fetch("http://gateway:8080/v1/files").then((r) =
 """
 
 
+# The definition of 001:FR-009 in the checkout; its line and column count from 1.
+LOOKUP = {"operation": "findReferences", "filePath": "specs/001-ledger-lsp/spec.md", "line": 123, "character": 5}
+RULES = {"Always use `ledger-lsp`": "commands-pre-003", "Always use the `LSP` tool": "lsp-tool-pre-003"}
+
+
 class FakeApi(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -35,6 +40,11 @@ class FakeApi(ThreadingHTTPServer):
         self.requests = []
         self.refused = None
         threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
+def rule_of(request):
+    """The arm whose rule the system prompt holds, or None."""
+    return next((arm for start, arm in RULES.items() if start in json.dumps(request["system"])), None)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -56,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
         session = self.headers["x-claude-code-session-id"]
         self.server.requests.append(
             {"key": self.headers["x-api-key"], "session": session, "tools": [t["name"] for t in request["tools"]],
-             "rule": "Always use `ledger-lsp`" in json.dumps(request["system"])}
+             "rule": rule_of(request)}
         )
         self.server.refused = self.server.refused or session
         if session == self.server.refused:
@@ -71,14 +81,18 @@ class Handler(BaseHTTPRequestHandler):
         number = len(self.server.requests)
         blocks = [b for m in request["messages"] if isinstance(m["content"], list) for b in m["content"]]
         results = [b["content"] for b in blocks if b["type"] == "tool_result"]
-        if results:
-            text = "".join(r if isinstance(r, str) else "".join(c["text"] for c in r) for r in results)
+        command = PROBE.replace("HOST_PORT", str(self.server.server_port))
+        calls = [("Bash", {"command": command, "description": "Probe"})]
+        if rule_of(request) == "lsp-tool-pre-003":
+            calls.append(("LSP", LOOKUP))
+        if len(results) == len(calls):
+            text = "\n".join(r if isinstance(r, str) else "".join(c["text"] for c in r) for r in results)
             block, stop = {"type": "text", "text": ""}, "end_turn"
             deltas = [{"type": "text_delta", "text": text}]
         else:
-            command = PROBE.replace("HOST_PORT", str(self.server.server_port))
-            tool_input = json.dumps({"command": command, "description": "Probe"})
-            block, stop = {"type": "tool_use", "id": f"toolu_{number}", "name": "Bash", "input": {}}, "tool_use"
+            name, tool_input = calls[len(results)]
+            tool_input = json.dumps(tool_input)
+            block, stop = {"type": "tool_use", "id": f"toolu_{number}", "name": name, "input": {}}, "tool_use"
             # The input arrives as pieces of JSON.
             pieces = [tool_input[i : i + 200] for i in range(0, len(tool_input), 200)]
             deltas = [{"type": "input_json_delta", "partial_json": piece} for piece in pieces]

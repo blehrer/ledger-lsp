@@ -25,6 +25,7 @@ before relying on a detail.
 | `definitionProvider` | Yes |
 | `referencesProvider` | Yes |
 | `hoverProvider` | Yes, Markdown |
+| `workspaceSymbolProvider` | Yes: definitions in every feature, by id (`FR-003`, `001:FR-003`), by any part of an entity's name, or by feature (`001`); at most 200 ([spec 004](../specs/004-agent-queries/spec.md), FR-016) |
 | Diagnostics | Pushed with `textDocument/publishDiagnostics`, which needs no capability |
 | `workspace/didChangeWatchedFiles` | Registered after `initialized`, when the client supports it |
 | `completionProvider` | Yes: references, triggered by `:`, `-` and digits; documentation on `completionItem/resolve` ([spec 002](../specs/002-reference-completion/spec.md)) |
@@ -36,7 +37,6 @@ before relying on a detail.
 | Capability | What it does | For ledger-lsp |
 | --- | --- | --- |
 | `documentSymbolProvider` | The outline of the open file | A spec's requirements, criteria and stories in the outline view |
-| `workspaceSymbolProvider` | "Go to symbol in workspace" | Type an id and jump to it in any feature |
 | `documentHighlightProvider` | Highlights the other uses of the symbol under the cursor in the same file | Cheap, since references already finds them |
 | `documentLinkProvider` | Makes ranges clickable | A namespace could link to its feature's `spec.md` |
 | `typeHierarchyProvider` | Parent and child types | Could show a story and its tasks |
@@ -88,8 +88,7 @@ first scan.
 
 ## Candidates for a spec
 
-1. Workspace and document symbols: jump to any entity by id, and an outline
-   per file.
+1. Document symbols: an outline per file.
 2. Code actions: a quick fix for `ambiguous` references.
 3. Inlay hints or code lenses: titles inline, or how often an entity is used.
 4. Rename across features: the largest and riskiest.

@@ -69,6 +69,16 @@ impl Feature {
         self.spellings[kind as usize]
     }
 
+    /// Whether `ns` names this feature: by its number or its whole name.
+    fn is_named(&self, ns: &str) -> bool {
+        if ns.bytes().all(|b| b.is_ascii_digit())
+            && let Ok(n) = ns.parse::<u64>()
+        {
+            return self.number == Some(n);
+        }
+        &*self.name == ns
+    }
+
     /// The ids and entity names this feature defines.
     pub fn keys(&self) -> impl Iterator<Item = &Key> {
         self.defs.keys()
@@ -80,6 +90,16 @@ pub struct DefLoc {
     pub path: PathBuf,
     pub feature: Arc<Path>,
     pub def: Def,
+}
+
+/// One answer to a `workspace/symbol` query.
+pub struct Symbol {
+    /// The definition's id as a reference from another feature writes it.
+    pub name: String,
+    pub kind: Kind,
+    pub feature: String,
+    pub path: PathBuf,
+    pub range: Range,
 }
 
 pub enum Resolution<'a> {
@@ -413,15 +433,10 @@ impl Workspace {
     }
 
     pub fn features_named<'a>(&'a self, root: &Path, ns: &str) -> Vec<&'a Feature> {
-        let number = ns
-            .bytes()
-            .all(|b| b.is_ascii_digit())
-            .then(|| ns.parse::<u64>().ok())
-            .flatten();
         let mut v: Vec<_> = self
             .features
             .values()
-            .filter(|f| &*f.root == root && (number.map_or(&*f.name == ns, |n| f.number == Some(n))))
+            .filter(|f| &*f.root == root && f.is_named(ns))
             .collect();
         v.sort_by(|a, b| a.name.cmp(&b.name));
         v
@@ -946,6 +961,25 @@ fn defined_twice(key: &Key, defs: &[&DefLoc]) -> bool {
         })
 }
 
+/// How well a workspace symbol query's id or name fits `key`: 0 names it, by
+/// value like a reference; 1 starts an id; 2 is part of an entity's name.
+/// Case is ignored, as in an editor's symbol search.
+fn symbol_rank(typed: &str, key: &Key, spelling: Spelling) -> Option<u8> {
+    if typed.is_empty() {
+        return Some(1);
+    }
+    if key.kind == Kind::Entity {
+        let (name, typed) = (key.name.to_lowercase(), typed.to_lowercase());
+        return name.contains(&typed).then(|| if name == typed { 0 } else { 2 });
+    }
+    let upper = typed.to_uppercase();
+    let id = if ID_PREFIX.is_match(typed) { typed } else { &upper };
+    if syntax::key_of_id(id).as_ref() == Some(key) || syntax::key_of_id(typed).as_ref() == Some(key) {
+        return Some(0);
+    }
+    (ID_PREFIX.is_match(id) && id_matches(id, key, spelling)).then_some(1)
+}
+
 /// Text to sort ids by: kind, then the id with its digit run padded.
 fn sort_key(key: &Key) -> String {
     let n = &key.name;
@@ -1133,6 +1167,45 @@ impl Workspace {
                     sort_text: Some(format!("{rank:0width$}")),
                     text_edit: edit(insert),
                     ..Default::default()
+                }
+            })
+            .collect()
+    }
+
+    /// The definitions `query` names, for `workspace/symbol` (spec 004, FR-016):
+    /// an id or name, `NAMESPACE:` and one, or a namespace alone for all of a
+    /// feature. Exact matches come first, and at most `MAX_ITEMS` are returned.
+    pub fn find_symbols(&self, query: &str) -> Vec<Symbol> {
+        let query = query.trim();
+        let (ns, typed) = match query.split_once(':') {
+            Some((ns, rest)) => (Some(ns), rest.trim()),
+            None if NAMESPACE.is_match(query) => (Some(query), ""),
+            None => (None, query),
+        };
+        let mut found = Vec::new();
+        for f in self.features.values().filter(|f| ns.is_none_or(|ns| f.is_named(ns))) {
+            for (key, defs) in &f.defs {
+                if let Some(rank) = symbol_rank(typed, key, f.spelling(key.kind)) {
+                    found.extend(defs.iter().map(|d| (rank, f, d)));
+                }
+            }
+        }
+        found.sort_by_cached_key(|(rank, f, d)| {
+            let key = &d.def.key;
+            let place = (f.name.clone(), key.name.clone(), d.path.clone(), d.def.range.start.line);
+            (*rank, f.root.clone(), sort_key(key), place)
+        });
+        found.truncate(MAX_ITEMS);
+        found
+            .into_iter()
+            .map(|(_, f, d)| {
+                let id = spell(&d.def.key, f.spelling(d.def.key.kind));
+                Symbol {
+                    name: self.namespace_for(f).map_or(id.clone(), |ns| format!("{ns}:{id}")),
+                    kind: d.def.key.kind,
+                    feature: f.name.to_string(),
+                    path: d.path.clone(),
+                    range: d.def.range,
                 }
             })
             .collect()

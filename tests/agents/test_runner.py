@@ -13,7 +13,7 @@ from fake_api import KEY, USAGE, FakeApi
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = "claude-opus-5-6"
-ARMS = ["bare", "lsp-pre-003"]
+ARMS = ["bare", "commands-pre-003", "lsp-tool-pre-003"]
 
 
 class RunnerTest(unittest.TestCase):
@@ -47,18 +47,21 @@ class RunnerTest(unittest.TestCase):
         order = [("T01", arm) for arm in ARMS] + [("T09", arm) for arm in [*ARMS[1:], ARMS[0]]]
         self.assertEqual([(r["task"], r["arm"]) for r in self.runs], order)
         for r in self.runs:
-            # Two requests: the tool call, then the answer.
+            # A request per tool call, then one for the answer.
+            uses_lsp_tool = r["arm"] == "lsp-tool-pre-003"
+            requests = 3 if uses_lsp_tool else 2
             read = USAGE["input_tokens"] + USAGE["cache_read_input_tokens"] + USAGE["cache_creation_input_tokens"]
-            self.assertEqual(r["tokens_read"], 2 * read)
-            self.assertEqual(r["cache_read_tokens"], 2 * USAGE["cache_read_input_tokens"])
-            self.assertEqual(r["output_tokens"], 2 * USAGE["output_tokens"])
-            self.assertEqual(r["tool_calls"], 1)
-            self.assertEqual(r["searches"], {"ledger-lsp": 1})  # what the probe runs
+            self.assertEqual(r["tokens_read"], requests * read)
+            self.assertEqual(r["cache_read_tokens"], requests * USAGE["cache_read_input_tokens"])
+            self.assertEqual(r["output_tokens"], requests * USAGE["output_tokens"])
+            self.assertEqual(r["tool_calls"], requests - 1)
+            self.assertEqual(r["searches"], {"ledger-lsp": 1} | ({"LSP": 1} if uses_lsp_tool else {}))
             self.assertGreater(r["wall_ms"], 0)
             self.assertGreater(r["cost_usd"], 0)
         self.assertEqual(self.results["model"], MODEL)
-        self.assertEqual(self.results["arms"]["bare"], {"tools": {}, "rule_sha256": None})
-        self.assertEqual(self.results["arms"]["lsp-pre-003"]["tools"], {"ledger-lsp": "0.3.0"})
+        self.assertEqual(self.results["arms"]["bare"], {"tools": {}, "plugin": None, "rule_sha256": None})
+        for arm in ARMS[1:]:
+            self.assertEqual(self.results["arms"][arm]["tools"], {"ledger-lsp": "0.3.0"})
 
     def test_a_run_that_the_api_refused_is_discarded_and_run_again(self):
         [discarded] = self.results["discarded"]
@@ -68,14 +71,17 @@ class RunnerTest(unittest.TestCase):
     def test_each_run_is_a_fresh_session_and_only_the_arm_adds_a_tool_and_a_rule(self):
         sessions = {r["session"] for r in self.api.requests}
         self.assertEqual(len(sessions), len(self.runs) + len(self.results["discarded"]))
-        for request in self.api.requests:
-            self.assertEqual(sorted(request["tools"]), ["Bash", "Edit", "Read"])
-        # T01 bare (refused), T01 bare, T01 lsp-pre-003, T09 lsp-pre-003, T09 bare
         rules = {r["session"]: r["rule"] for r in self.api.requests}
-        self.assertEqual(list(rules.values()), [False, False, True, True, False])
+        order = [None if r["arm"] == "bare" else r["arm"] for r in self.runs]
+        self.assertEqual(list(rules.values()), [None, *order])  # the first bare run was refused
+        for request in self.api.requests:
+            self.assertFalse({"WebFetch", "WebSearch"} & set(request["tools"]))
         for r in self.runs:
-            # 001:FR-009's definition and four citations, or one line of "not found".
-            self.assertIn(f"ledger-lsp: {1 if r['arm'] == 'bare' else 5}", r["answer"].splitlines())
+            lines = r["answer"].splitlines()
+            # On PATH only for the arm told to run it: the definition and four citations, or one line of "not found".
+            self.assertIn(f"ledger-lsp: {5 if r['arm'] == 'commands-pre-003' else 1}", lines)
+            found = "Found 5 references across 4 files:" in lines
+            self.assertEqual(found, r["arm"] == "lsp-tool-pre-003", r["answer"])
 
     def test_the_agent_sees_no_answer_keys_no_network_and_no_api_key(self):
         for r in self.runs:
@@ -101,12 +107,12 @@ class RunnerTest(unittest.TestCase):
         grade(lambda r: "correct" if r["task"] == "T01" else "")
         refused = self.cli("report")
         self.assertEqual(refused.returncode, 1)
-        self.assertRegex(refused.stderr, r"T09-[AB] needs a grade")
+        self.assertRegex(refused.stderr, r"T09-[ABC] needs a grade")
 
         grade(lambda r: "wrong" if (r["task"], r["arm"]) == ("T09", "bare") else "correct")
         graded = self.cli("report").stdout
         self.assertRegex(graded, r"(?m)^\| bare \| 2 of 15 \| 6,420 .* \| 1 \(50%\) \| 0 \(0%\) \| 1 \(50%\) \|$")
-        self.assertRegex(graded, r"(?m)^\| lsp-pre-003 \| 2 of 15 .* \| 2 \(100%\) \| 0 \(0%\) \| 0 \(0%\) \|$")
+        self.assertRegex(graded, r"(?m)^\| lsp-tool-pre-003 \| 2 of 15 .* \| 2 \(100%\) \| 0 \(0%\) \| 0 \(0%\) \|$")
 
 
 if __name__ == "__main__":
