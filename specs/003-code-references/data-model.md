@@ -14,9 +14,9 @@ Rust.
 
 | Field | Meaning |
 | --- | --- |
-| `grammar` | The tree-sitter language from the crate in research R4 |
+| `grammar` | The tree-sitter language from the crate in research R4 (Helm: the vendored Go-template grammar, R5) |
 | `comments`, `strings`, `interpolations` | Node kinds from the [Region kinds](./contracts/code-regions.md#region-kinds) table |
-| `helm` | Whether template actions are masked before parsing (Helm only) |
+| `injection` | Helm only: YAML is parsed on the Go-template grammar's `text` ranges (R5) |
 
 Chosen from the path alone (R7), except for shell scripts with no extension,
 where the first line is read. Static data, with no state.

@@ -34,7 +34,8 @@ behavior while indexing.
 **Primary Dependencies**:
 - `tower-lsp-server` 0.23, which replaces `tower-lsp` 0.20 (R1).
 - `tree-sitter` 0.27 and 20 grammar crates on `tree-sitter-language` 0.1
-  (R4).
+  (R4), plus the Go-template grammar vendored at a pinned commit and built
+  with `cc` (R5).
 - The existing `ignore`, `regex`, `aho-corasick`, `tokio` and `serde_json`.
 
 **Storage**: N/A: an in-memory index, as in 001. Only files that pass the
@@ -75,7 +76,7 @@ a C compiler, which the native release runners have (R4).
 
 **Scale/Scope**: The largest corpus repository has 9,821 files of listed
 types (112 MB). 489 of them can hold a reference (7.8 MB). The 21 types map
-to 20 grammar crates plus the Helm masking lexer (R5).
+to 20 grammar crates plus a vendored Go-template grammar for Helm (R5).
 
 ## Constitution Check
 
@@ -85,7 +86,7 @@ to 20 grammar crates plus the Helm masking lexer (R5).
 | II. Prove it on real specs | The corpus is fetched whole, so its code is tested. Code references get their own snapshot, and a hand-checked gold set gates SC-002. The Markdown snapshot is byte-for-byte unchanged (SC-005). |
 | III. Test behavior | Every story is tested over stdio and in both editors. The only unit tests are for the panic guard, which the LSP surface can't reach without a real bug (R3). |
 | IV. Measured latency | `bench` adds index time with code, operations from code citations, and hover while indexing, published as before with machine and corpus revision. |
-| V. Simplicity | One masking step reuses 001's scanner. The Helm layer is a lexer, not a vendored grammar (R5). No reverse index, debounce, `arc-swap`, `DashMap` or parallel walk until a measurement asks (R10). |
+| V. Simplicity | One masking step reuses 001's scanner. Helm uses the standard tree-sitter injection (included ranges) instead of a second masking mechanism (R5). No reverse index, debounce, `arc-swap`, `DashMap` or parallel walk until a measurement asks (R10). |
 | Delivery Constraints | **Amendment**: "`tower-lsp`" becomes "`tower-lsp-server`" in the migration commit, and the constitution goes from 1.6.0 to 1.7.0, with the reason in the commit (R1). It is still a single static binary. |
 | Task Conventions | No new task. `fetch:corpus`, `test:corpus` and `bench` change behavior, not names. |
 | Secrets and CI Permissions | No new secret or permission. The corpus job caches a larger `.corpus/`. |
@@ -97,9 +98,9 @@ migration commit.
 **Re-check after Phase 1**: The contracts add no syntax, setting or new
 LSP method. The only new dependencies are R1's framework and R4's grammars,
 both covered above. Every scenario in [quickstart.md](./quickstart.md) has
-an automated test. The gate still passes. One point needs the maintainer:
-R5 lexes Helm template delimiters by hand, where the spec assumes tree-sitter
-for every type.
+an automated test. The gate still passes. Helm follows the maintainer's
+choice of a vendored Go-template grammar (R5), so every type is recognized
+by a bundled tree-sitter grammar, as the spec assumes.
 
 ## Project Structure
 
@@ -124,11 +125,13 @@ specs/003-code-references/
 ### Source Code (repository root)
 
 ```text
-Cargo.toml                   # tower-lsp-server, tree-sitter, grammar crates
+Cargo.toml                   # tower-lsp-server, tree-sitter, grammar crates, cc (build)
+build.rs                     # new: compiles vendor/tree-sitter-gotmpl (R5)
+vendor/tree-sitter-gotmpl/   # new: parser.c, parser.h, LICENSE, README (pinned commit)
 src/
 ├── lib.rs                   # re-exports ls_types once for every module
 ├── server.rs                # migration; Arc state; background scan; guard; watchers for code
-├── code.rs                  # new: Language table, region walk, masking, Helm lexer, prefilter
+├── code.rs                  # new: Language table, region walk, masking, Helm injection, prefilter
 ├── syntax.rs                # scan_refs takes the masked line and the original line
 ├── workspace.rs             # classify code files and their roots; parse-then-swap; defs-changed flag
 ├── check.rs, query.rs       # import path only
@@ -155,7 +158,7 @@ docs/Reference-Syntax.md, docs/Editor-Setup.md, docs/LSP-Capabilities.md, README
 
 **Structure Decision**: One new module, `src/code.rs`, holds everything
 specific to languages: the file-type table, the region walk, masking, the
-Helm lexer and the prefilter. `workspace.rs` asks it for a masked text and a
+Helm injection and the prefilter. `workspace.rs` asks it for a masked text and a
 language, and otherwise treats code files like Markdown files with no
 definitions.
 

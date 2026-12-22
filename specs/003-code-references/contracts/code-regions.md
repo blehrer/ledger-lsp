@@ -37,18 +37,19 @@ string-region    ::= string-node-text (interpolation string-node-text)*
 /* region. It is masked, with everything inside it (FR-003).                 */
 interpolation    ::= interpolation-node
 
-/* Helm templates (research R5): before the YAML grammar parses the file,    */
-/* every template action is masked byte for byte. A template comment is a    */
-/* comment region of its own.                                                */
-helm-action      ::= "{{" "-"? action-body "-"? "}}"
-helm-comment     ::= "{{" "-"? ws* "/*" comment-body "*/" ws* "-"? "}}"
-/* Inside an action body, Go strings ("…" with \ escapes) and raw strings    */
-/* (`…`) are skipped whole, so a "}}" inside one does not end the action.    */
+/* Helm templates (research R5): the Go-template grammar parses the file.   */
+/* Its comment nodes are comment regions. YAML is parsed on its text nodes   */
+/* only, and a YAML region counts only where it lies inside a text node, so  */
+/* template actions are never read.                                          */
+helm-template    ::= (helm-text | helm-comment | helm-action)*
+helm-text        ::= yaml-text-node
+helm-comment     ::= gotmpl-comment-node
+helm-action      ::= gotmpl-action-node
 ```
 
 `comment-node`, `string-node-text`, `interpolation-node`, `code-text`,
-`action-body`, `comment-body` and `ws` are terminals: tree-sitter nodes of
-the kinds listed below, or plain text.
+`yaml-text-node`, `gotmpl-comment-node` and `gotmpl-action-node` are
+terminals: tree-sitter nodes of the kinds listed below, or plain text.
 
 Code files never define entities (FR-009). Bare entity names count only in
 code files inside a feature directory, against that feature's entities,
@@ -109,7 +110,8 @@ grammar upgrade that renames a kind fails a test.
 | C# | `comment` | `string_literal`, `verbatim_string_literal`, `raw_string_literal`, `interpolated_string_expression` | `interpolation` |
 | Shell | `comment` | `string`, `raw_string`, `ansi_c_string`, `heredoc_body` | `simple_expansion`, `expansion`, `command_substitution`, `arithmetic_expansion` |
 | Dockerfile | `comment` | `double_quoted_string`, `single_quoted_string`, `json_string` | none |
-| YAML, Helm | `comment` | `double_quote_scalar`, `single_quote_scalar`, `string_scalar`, `block_scalar` | none (Helm actions are masked first) |
+| YAML | `comment` | `double_quote_scalar`, `single_quote_scalar`, `string_scalar`, `block_scalar` | none |
+| Helm | Go template `comment`, and YAML's kinds on Go template `text` ranges | YAML's kinds, cut to `text` ranges | every Go template node that is not `text` |
 | JSON | `comment` | `string` (keys and values) | none |
 | TOML | `comment` | `string` | none |
 | Gradle Groovy | `line_comment`, `block_comment` | `string_literal` | `gstring_brace_interpolation`, `gstring_dollar_interpolation` |

@@ -129,7 +129,7 @@ path and must index without stopping.
 
 **Decision**: `tree-sitter` 0.27 plus the crates below. Every one depends
 only on `tree-sitter-language` ^0.1, so they all link against one core, and
-all of them built together from a clean cache in 19 s on 4 cores
+all of them (with the vendored Go-template grammar, R5) built together from a clean cache in 19 s on 4 cores
 (2026-12-22).
 
 | Type | Crate | Version | Notes |
@@ -146,7 +146,8 @@ all of them built together from a clean cache in 19 s on 4 cores
 | C# | `tree-sitter-c-sharp` | 0.25.0 | |
 | Bash, POSIX sh | `tree-sitter-bash` | 0.25.1 | |
 | Dockerfile | `tree-sitter-containerfile` | 0.9.2 | `tree-sitter-dockerfile` 0.2 needs core 0.20 |
-| YAML, Helm | `tree-sitter-yaml` | 0.7.2 | Helm: R5 |
+| YAML | `tree-sitter-yaml` | 0.7.2 | also the YAML inside Helm templates (R5) |
+| Helm (Go templates) | vendored `ngalaiko/tree-sitter-go-template` | `06b2fd2` | no crate exists (R5) |
 | JSON | `tree-sitter-json` | 0.24.8 | |
 | TOML | `tree-sitter-toml-ng` | 0.7.0 | `tree-sitter-toml` 0.20 needs core 0.20 |
 | Gradle Groovy | `dekobon-tree-sitter-groovy` | 0.9.0 | separates `${…}` interpolation (FR-003); `tree-sitter-groovy` 0.1.2 leaves it inside the string |
@@ -155,7 +156,7 @@ all of them built together from a clean cache in 19 s on 4 cores
 | Go | `tree-sitter-go` | 0.25.0 | |
 | Rust | `tree-sitter-rust` | 0.24.2 | |
 
-Building from source now needs a C compiler. The release matrix builds every
+Building from source now needs a C compiler. The crate gains a `build.rs`, a `cc` build dependency and `vendor/tree-sitter-gotmpl/` (R5). The release matrix builds every
 target natively (Linux x64 and arm64, both macOS, Windows MSVC), so the
 runners already have one. `README.md`'s build-from-source line says so.
 
@@ -170,36 +171,47 @@ shared `tree-sitter-language` interface avoid core version conflicts, and
   exports the C symbol `tree_sitter_groovy`. Only `dekobon-tree-sitter-groovy`
   is used.
 
-## R5. Helm templates: template actions are masked, then parsed as YAML
+## R5. Helm templates: a vendored Go-template grammar with YAML injected
 
-**Decision**: A Helm template is a `.yaml`, `.yml` or `.tpl` file under a
-`templates/` directory whose parent holds `Chart.yaml`. A small lexer finds
-each `{{ … }}` action, including the `{{-` and `-}}` trim forms, and skips
-Go string and raw-string literals inside an action so a `}}` in a string
-doesn't end it. It then:
-- replaces every action with spaces, byte for byte, and parses the result
-  with the YAML grammar, whose regions apply as for YAML;
-- adds each template comment (`{{/* … */}}`, with or without trim markers) as
-  a comment region.
+**Decision** (the maintainer chose this on 2026-12-22, over a hand lexer): A
+Helm template is a `.yaml`, `.yml` or `.tpl` file under a `templates/`
+directory whose parent holds `Chart.yaml`. It is parsed in two passes, the
+way tree-sitter injections work:
+1. The Go-template grammar parses the whole file. Its `comment` nodes
+   (`{{/* … */}}`, trim markers included) are comment regions. Its `text`
+   nodes are the YAML around the actions.
+2. The YAML grammar parses the same bytes with `Parser::set_included_ranges`
+   set to the `text` nodes, so it never sees template actions. YAML regions
+   apply as for YAML, cut to the `text` ranges: an action inside a quoted
+   string, such as `"{{ .Values.id }} …"`, is masked (FR-003).
 
-**Rationale**: No maintained Go-template grammar is on crates.io
-(`tree-sitter-gotmpl`, `tree-sitter-go-template` and `tree-sitter-helm` don't
-exist there). The upstream grammar (`ngalaiko/tree-sitter-go-template`) binds
-to core 0.19. Its generated `parser.c` (318 KB) would have to be vendored
-with a `build.rs`. Action delimiters are a lexical rule, and the YAML around
-them still goes through tree-sitter. Masking keeps byte offsets, so positions
-stay exact, and an action inside a quoted string becomes spaces, which is
-the behavior FR-003 asks for.
+The grammar is vendored, because no crate exists:
+- `vendor/tree-sitter-gotmpl/` holds `src/parser.c`, `src/tree_sitter/parser.h`
+  and `LICENSE` (MIT) from `ngalaiko/tree-sitter-go-template` at commit
+  `06b2fd2ac32a7be71cdcf925eeeb868a68e2acde`, plus a `README.md` that names
+  the commit and how to update it.
+- The grammar has no external scanner, and its `parser.c` is generated at ABI
+  15, which `tree-sitter` 0.27 supports (13 to 15).
+- A crate `build.rs` compiles it with `cc`. Every grammar crate already
+  builds C with `cc`, so the build gains no new tool. Rust reaches it through
+  `tree_sitter_language::LanguageFn::from_raw`.
 
-**This departs from the spec's assumption that every type is recognized by
-a bundled tree-sitter grammar.** Only the template layer is lexed by hand;
-the maintainer should confirm.
+**Checked** on 2026-12-22, by building the vendored parser against
+`tree-sitter` 0.27 and parsing a Deployment template:
+- The template comment was found.
+- YAML on the injected ranges found the line comment, the plain scalar, and
+  the quoted string with the action inside it.
+- A `"}}"` inside an action's string did not end the action.
+
+**Rationale**: Every listed type goes through a bundled tree-sitter grammar,
+as the spec assumes. There's no Go lexing to maintain by hand.
 
 **Alternatives considered**:
-- Vendoring the Go-template `parser.c` and using tree-sitter injections:
-  more code and a C build step, for the same regions. Worth it only if the
-  lexer misses citations in the corpus or in fixtures.
-- Parsing Helm files as plain YAML: template actions break YAML often, and
+- Masking actions with a small hand lexer, then parsing as YAML: less code,
+  but a hand-written lexical layer. Not chosen.
+- A git dependency on the upstream repository: its Rust bindings pin core
+  0.19.
+- Parsing Helm files as plain YAML: template actions often break YAML, and
   their contents would be scanned.
 
 ## R6. Recognition: mask everything outside regions, reuse 001's scanner
