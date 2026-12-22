@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aho_corasick::{AhoCorasick, MatchKind};
-use tower_lsp::lsp_types::{Diagnostic, DiagnosticSeverity, NumberOrString, Position, Range};
+use tower_lsp::lsp_types::{
+    CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionTextEdit, Diagnostic, DiagnosticSeverity,
+    Documentation, MarkupContent, MarkupKind, NumberOrString, Position, Range, TextEdit,
+};
 
 use crate::syntax::{self, Def, FileRole, Key, Kind, Parsed, Ref, Role};
 use crate::text;
@@ -36,6 +39,40 @@ pub struct Feature {
     files: BTreeSet<PathBuf>,
     defs: HashMap<Key, Vec<DefLoc>>,
     entities: Option<(Vec<Box<str>>, AhoCorasick)>,
+    /// How this feature writes each kind of id (research R4).
+    spellings: [Spelling; 7],
+}
+
+/// How a feature writes one kind of id: the digit width most of its
+/// definitions and local citations use, and for stories whether a dash
+/// follows `US`. `None` when nothing shows a spelling.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Spelling {
+    width: Option<usize>,
+    dash: bool,
+}
+
+impl Spelling {
+    /// The spelling of one written id (`FR-01301`, `US-001`, `T12`), if it
+    /// is an id and not a phrase like "User Story 1".
+    fn of(written: &str) -> Option<(usize, bool)> {
+        let rest = written.trim_start_matches(|c: char| c.is_ascii_uppercase());
+        let dash = rest.starts_with('-');
+        let rest = rest.strip_prefix('-').unwrap_or(rest);
+        let width = rest.bytes().take_while(u8::is_ascii_digit).count();
+        (width > 0 && rest.len() < written.len()).then_some((width, dash))
+    }
+}
+
+impl Feature {
+    fn spelling(&self, kind: Kind) -> Spelling {
+        self.spellings[kind as usize]
+    }
+
+    /// The ids and entity names this feature defines.
+    pub fn keys(&self) -> impl Iterator<Item = &Key> {
+        self.defs.keys()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -176,6 +213,7 @@ impl Workspace {
                     files: BTreeSet::new(),
                     defs: HashMap::new(),
                     entities: None,
+                    spellings: Default::default(),
                 }
             });
             f.files.insert(path.to_path_buf());
@@ -216,6 +254,48 @@ impl Workspace {
                 spec_entities.extend(f.parsed.defs.iter().map(|d| d.key.clone()));
             }
         }
+        // Spellings: counts of (width, dash) per kind, over definitions and
+        // the citations of this feature's own ids (no namespace).
+        let mut counts: HashMap<Kind, HashMap<(usize, bool), usize>> = HashMap::new();
+        for p in &feature.files {
+            let f = &self.files[p];
+            let lines: Vec<&str> = text::lines(&f.text).collect();
+            let written = f.parsed.defs.iter().map(|d| (&d.key, d.range)).chain(
+                f.parsed
+                    .refs
+                    .iter()
+                    .filter(|r| r.namespace.is_none())
+                    .map(|r| (&r.key, r.range)),
+            );
+            for (key, range) in written {
+                if key.kind == Kind::Entity || range.start.line != range.end.line {
+                    continue;
+                }
+                let Some(line) = lines.get(range.start.line as usize) else {
+                    continue;
+                };
+                let (a, b) = (
+                    text::byte_of_col(line, range.start.character),
+                    text::byte_of_col(line, range.end.character),
+                );
+                if let Some(sp) = line.get(a..b).and_then(Spelling::of) {
+                    *counts.entry(key.kind).or_default().entry(sp).or_default() += 1;
+                }
+            }
+        }
+        let mut spellings = [Spelling::default(); 7];
+        for (kind, c) in counts {
+            // Most used; on a tie, three digits, then the narrower.
+            if let Some(((width, dash), _)) = c
+                .into_iter()
+                .max_by_key(|&((w, d), n)| (n, w == 3, std::cmp::Reverse(w), d))
+            {
+                spellings[kind as usize] = Spelling {
+                    width: Some(width),
+                    dash,
+                };
+            }
+        }
         for p in &feature.files {
             for d in &self.files[p].parsed.defs {
                 if d.tentative && !spec_entities.contains(&d.key) {
@@ -241,6 +321,7 @@ impl Workspace {
         let feature = self.features.get_mut(dir).unwrap();
         feature.defs = defs;
         feature.title = title;
+        feature.spellings = spellings;
         if entities_changed {
             feature.entities = (!names.is_empty()).then(|| {
                 let ac = AhoCorasick::builder()
@@ -489,6 +570,19 @@ impl Workspace {
         s
     }
 
+    /// Hover text for the definitions a reference resolves to.
+    fn defs_text(&self, defs: &[&DefLoc], ambiguous: bool, root: &Path) -> String {
+        let body = defs
+            .iter()
+            .map(|d| self.describe(d, root))
+            .collect::<Vec<_>>()
+            .join("\n\n---\n\n");
+        match (ambiguous, defs.first()) {
+            (true, Some(d)) => format!("`{}` is ambiguous:\n\n{body}", d.def.key.display()),
+            _ => body,
+        }
+    }
+
     pub fn hover(&self, path: &Path, pos: Position) -> Option<(String, Range)> {
         let loc = self.loc(path)?;
         let (r, res) = match self.hit(path, pos)? {
@@ -521,18 +615,8 @@ impl Workspace {
         };
         let id = r.key.display();
         let text = match res {
-            Resolution::Resolved(d) => d
-                .iter()
-                .map(|d| self.describe(d, &loc.root))
-                .collect::<Vec<_>>()
-                .join("\n\n---\n\n"),
-            Resolution::AmbiguousDefinition(d) => format!(
-                "`{id}` is ambiguous:\n\n{}",
-                d.iter()
-                    .map(|d| self.describe(d, &loc.root))
-                    .collect::<Vec<_>>()
-                    .join("\n\n---\n\n")
-            ),
+            Resolution::Resolved(d) => self.defs_text(&d, false, &loc.root),
+            Resolution::AmbiguousDefinition(d) => self.defs_text(&d, true, &loc.root),
             Resolution::AmbiguousNamespace(fs) => format!(
                 "`{}` matches {} features: {}",
                 r.namespace.as_ref()?.0,
@@ -624,6 +708,458 @@ impl Workspace {
             out.push(d);
         }
         out
+    }
+}
+
+// Completion (feature 002). The prefix rules are the EBNF in
+// specs/002-reference-completion/contracts/completion.md; each
+// `// completion: <rule>` marker names the production the code next to it
+// implements, and `syntax::tests::grammar_rules` keeps them in step.
+
+/// What the text before the cursor asks completion for
+/// (data-model.md, Completion Context).
+#[derive(Debug, PartialEq, Eq)]
+pub struct CompletionContext {
+    /// Text from the token's start to the cursor.
+    pub token: String,
+    /// Range an accepted item replaces.
+    pub replace: Range,
+    /// The namespace before `:`, if any.
+    pub namespace: Option<String>,
+    /// Id, name or namespace text after any namespace.
+    pub prefix: String,
+    /// The cursor is inside a task's story marker.
+    pub marker: bool,
+}
+
+impl CompletionContext {
+    /// A bare namespace prefix (`00`, `001-ph`): no `:` yet.
+    fn is_namespace_prefix(&self) -> bool {
+        self.namespace.is_none() && !self.marker && self.prefix.starts_with(|c: char| c.is_ascii_digit())
+    }
+}
+
+fn is_token_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, ':' | '.' | '-' | '_')
+}
+
+// completion: reference-prefix
+// completion: id-prefix
+// completion: id-digits
+static ID_PREFIX: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(concat!(
+        r"^(?:(?:N?FR|SC)(?:-(?:[0-9]+(?:\.[0-9]*)*[a-z]?)?)?",
+        r"|US-?(?:P?(?:[0-9]+[A-Za-z]?)?)",
+        r"|T[0-9]+[a-z]?",
+        r"|CHK[0-9]*)$",
+    ))
+    .unwrap()
+});
+
+// completion: namespace-prefix
+static NAMESPACE_PREFIX: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"^[0-9]{2}[-a-z0-9]*$").unwrap());
+
+/// 001's `namespace` production, as a whole token.
+static NAMESPACE: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"^[0-9]{3,}(?:-[a-z0-9]+)*$").unwrap());
+
+// completion: name-prefix
+static NAME_PREFIX: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"^[A-Z][A-Za-z0-9_]*$").unwrap());
+
+/// The lead of a `tasks.md` task line, up to its task id.
+static TASK_LEAD: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"^[ \t]*(?:[-*+]|[0-9]+\.)[ \t]+\[[ xX]\][ \t]+\*{0,2}T[0-9]{3,}[a-z]?\*{0,2}").unwrap()
+});
+
+/// A story id typed inside a marker, possibly empty.
+static MARKER_PREFIX: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"^(?:US-?(?:P?(?:[0-9]+[A-Za-z]?)?))?$").unwrap());
+
+/// Parses the completion context at `pos` in `line` (contracts/completion.md).
+pub fn completion_context(line_no: u32, line: &str, col: u32, role: FileRole) -> Option<CompletionContext> {
+    let cursor = text::byte_of_col(line, col);
+    let before = &line[..cursor];
+    let start = before
+        .char_indices()
+        .rev()
+        .take_while(|&(_, c)| is_token_char(c))
+        .last()
+        .map_or(cursor, |(i, _)| i);
+    // Extend over the rest of a reference under the cursor (FR-009), but not
+    // over sentence punctuation after it.
+    let after = &line[cursor..];
+    let mut end = cursor + after.find(|c: char| !is_token_char(c)).unwrap_or(after.len());
+    while end > cursor && line[..end].ends_with(['.', ':', '-']) {
+        end -= 1;
+    }
+    let token = &line[start..cursor];
+    let replace = text::range(line_no, line, start, end);
+    let prev = line[..start].chars().next_back();
+
+    if role == FileRole::Tasks
+        && prev == Some('[')
+        && TASK_LEAD.find(line).is_some_and(|m| m.end() < start)
+        && MARKER_PREFIX.is_match(token)
+    {
+        // Replace the rest of a story id under the cursor, but not the P of
+        // a `[P]` marker the cursor sits in front of.
+        let end = if MARKER_PREFIX.is_match(&line[start..end]) {
+            end
+        } else {
+            cursor
+        };
+        return Some(CompletionContext {
+            token: token.to_string(),
+            replace: text::range(line_no, line, start, end),
+            namespace: None,
+            prefix: token.to_string(),
+            marker: true,
+        });
+    }
+    // A key after "/" or "#" is a path or anchor, not a reference (001's ns-context).
+    if token.is_empty() || matches!(prev, Some('/' | '#')) {
+        return None;
+    }
+    let (namespace, prefix) = match token.split_once(':') {
+        Some((ns, rest)) => {
+            let ok =
+                NAMESPACE.is_match(ns) && (rest.is_empty() || ID_PREFIX.is_match(rest) || NAME_PREFIX.is_match(rest));
+            if !ok {
+                return None;
+            }
+            (Some(ns.to_string()), rest.to_string())
+        }
+        None if ID_PREFIX.is_match(token) || NAMESPACE_PREFIX.is_match(token) => (None, token.to_string()),
+        None => return None,
+    };
+    Some(CompletionContext {
+        token: token.to_string(),
+        replace,
+        namespace,
+        prefix,
+        marker: false,
+    })
+}
+
+/// The kind letters and the rest of a typed id prefix.
+fn split_id_prefix(prefix: &str) -> Option<(Kind, &str)> {
+    for (lead, kind) in [
+        ("NFR", Kind::Nfr),
+        ("FR", Kind::Fr),
+        ("SC", Kind::Sc),
+        ("US", Kind::Story),
+        ("CHK", Kind::Check),
+        ("T", Kind::Task),
+    ] {
+        if let Some(rest) = prefix.strip_prefix(lead) {
+            let rest = match kind {
+                Kind::Fr | Kind::Nfr | Kind::Sc | Kind::Story => rest.strip_prefix('-').unwrap_or(rest),
+                _ => rest,
+            };
+            return Some((kind, rest));
+        }
+    }
+    None
+}
+
+/// Whether a typed id prefix matches `key` (research R4). Typed digits
+/// that start with `0` are read as a padded spelling: the key's number,
+/// padded to the typed digits' width or to the feature's (three digits when
+/// it shows none), must start with them. So `FR-001` matches FR-1 but not
+/// FR-12, and `FR-013` matches FR-01301 where ids have five digits. Other typed digits
+/// follow 001's value rule: `FR-1` matches 1, 10 to 19 and 100 and up. No
+/// allocation: this runs for every key of every feature on each keystroke.
+fn id_matches(prefix: &str, key: &Key, spelling: Spelling) -> bool {
+    let Some((kind, typed)) = split_id_prefix(prefix) else {
+        return false;
+    };
+    if kind != key.kind {
+        return false;
+    }
+    let n = &*key.name;
+    let (p_typed, t) = typed.strip_prefix('P').map_or((false, typed), |r| (true, r));
+    let (p_def, d) = n.strip_prefix('P').map_or((false, n), |r| (true, r));
+    if p_typed != p_def {
+        return t.is_empty() && !p_typed;
+    }
+    // Story ids are stored upper-cased (US1A); a suffix may be typed in
+    // either case, as 001's grammar reads it.
+    let starts = |d: &str, t: &str| d.len() >= t.len() && d.as_bytes()[..t.len()].eq_ignore_ascii_case(t.as_bytes());
+    if !t.starts_with('0') {
+        return starts(d.trim_start_matches('0'), t);
+    }
+    let run = d.bytes().take_while(u8::is_ascii_digit).count();
+    if run == 0 {
+        return false;
+    }
+    // As wide as the typed digits (T009a), or as the feature writes ids
+    // (013 of 01301); never narrower than the number itself.
+    let typed_run = t.bytes().take_while(u8::is_ascii_digit).count();
+    let padded_starts = |width: usize| {
+        let (lead, rest) = t.split_at((width - run).min(t.len()));
+        lead.bytes().all(|b| b == b'0') && starts(d, rest)
+    };
+    padded_starts(typed_run.max(run)) || padded_starts(spelling.width.unwrap_or(3).max(run))
+}
+
+/// `key` as `spelling` writes it, if that spelling still names `key`
+/// (FR-006); otherwise the canonical `Key::display`.
+fn spell(key: &Key, spelling: Spelling) -> String {
+    let canonical = key.display();
+    let (Some(width), false) = (spelling.width, key.name.starts_with('P')) else {
+        return canonical;
+    };
+    let lead = match key.kind {
+        Kind::Fr => "FR-",
+        Kind::Nfr => "NFR-",
+        Kind::Sc => "SC-",
+        Kind::Task => "T",
+        Kind::Check => "CHK",
+        Kind::Story if spelling.dash => "US-",
+        Kind::Story => "US",
+        Kind::Entity => return canonical,
+    };
+    let n = &*key.name;
+    let digits = n.trim_start_matches('0');
+    let run = digits.bytes().take_while(u8::is_ascii_digit).count();
+    let written = format!("{lead}{}{digits}", "0".repeat(width.saturating_sub(run)));
+    if written == canonical || syntax::key_of_id(&written).as_ref() == Some(key) {
+        written
+    } else {
+        canonical
+    }
+}
+
+/// Most items in one answer (FR-012). A short prefix matches thousands in
+/// a large root; the client asks again as the user types.
+const MAX_ITEMS: usize = 200;
+
+/// Whether a feature defines `key` more than once. Data-model entities may
+/// be defined once per file (a heading and a spec.md list item).
+fn defined_twice(key: &Key, defs: &[&DefLoc]) -> bool {
+    defs.len() > 1
+        && (key.kind != Kind::Entity || {
+            let files: BTreeSet<_> = defs.iter().map(|d| &d.path).collect();
+            files.len() < defs.len()
+        })
+}
+
+/// Text to sort ids by: kind, then the id with its digit run padded.
+fn sort_key(key: &Key) -> String {
+    let n = &key.name;
+    let digits = n.trim_start_matches('P');
+    let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+    format!("{:02}{:0>10}{}", key.kind as u8, &digits[..end], &digits[end..])
+}
+
+impl Workspace {
+    /// The shortest namespace that names `f` alone in its root, if 001's
+    /// `namespace` production can spell one (research R5).
+    pub fn namespace_for(&self, f: &Feature) -> Option<String> {
+        let number = f.number?;
+        let shared = self
+            .features
+            .values()
+            .filter(|g| g.root == f.root && g.number == Some(number))
+            .count()
+            > 1;
+        let ns = if shared {
+            f.name.to_string()
+        } else {
+            f.name[..f.name.bytes().take_while(u8::is_ascii_digit).count()].to_string()
+        };
+        NAMESPACE.is_match(&ns).then_some(ns)
+    }
+
+    /// Every definition `f` holds, in id order (the order completion ranks
+    /// ids in), then by file and line.
+    pub fn ids<'a>(&'a self, f: &'a Feature) -> Vec<&'a DefLoc> {
+        let mut v: Vec<&DefLoc> = f.defs.values().flatten().collect();
+        v.sort_by_cached_key(|d| {
+            (
+                sort_key(&d.def.key),
+                d.def.key.name.clone(),
+                d.path.clone(),
+                d.def.range.start.line,
+            )
+        });
+        v
+    }
+
+    fn sorted_features(&self, root: &Path) -> Vec<&Feature> {
+        let mut v: Vec<&Feature> = self.features.values().filter(|f| &*f.root == root).collect();
+        v.sort_by(|a, b| a.name.cmp(&b.name));
+        v
+    }
+
+    /// Completion items at `pos` in `path` (contracts/completion.md).
+    /// `label_details` says whether the client shows `labelDetails`.
+    pub fn completion(&self, path: &Path, pos: Position, label_details: bool) -> Vec<CompletionItem> {
+        let Some(file) = self.files.get(path) else {
+            return vec![];
+        };
+        if file.parsed.is_skipped(pos.line) {
+            return vec![];
+        }
+        let Some(line) = text::lines(&file.text).nth(pos.line as usize) else {
+            return vec![];
+        };
+        let Some(cx) = completion_context(pos.line, line, pos.character, file.loc.role) else {
+            return vec![];
+        };
+        let loc = &file.loc;
+        let own = loc.feature.as_ref();
+        let edit = |new_text: String| {
+            Some(CompletionTextEdit::Edit(TextEdit {
+                range: cx.replace,
+                new_text,
+            }))
+        };
+
+        if cx.is_namespace_prefix() {
+            return self
+                .sorted_features(&loc.root)
+                .into_iter()
+                .filter(|f| f.name.starts_with(&cx.prefix))
+                .filter_map(|f| {
+                    let insert = format!("{}:", self.namespace_for(f)?);
+                    Some(CompletionItem {
+                        label: insert.clone(),
+                        kind: Some(CompletionItemKind::MODULE),
+                        detail: Some(f.title.as_deref().unwrap_or(&f.name).to_string()),
+                        label_details: label_details.then(|| CompletionItemLabelDetails {
+                            detail: None,
+                            description: Some(f.name.to_string()),
+                        }),
+                        filter_text: Some(cx.token.clone()),
+                        sort_text: Some(f.name.to_string()),
+                        text_edit: edit(insert),
+                        ..Default::default()
+                    })
+                })
+                .take(MAX_ITEMS)
+                .collect();
+        }
+
+        // (feature, key) pairs to offer, each with its insert form.
+        let mut picks: Vec<(&Feature, &Key, String)> = Vec::new();
+        if let Some(ns) = &cx.namespace {
+            let [f] = self.features_named(&loc.root, ns)[..] else {
+                return vec![];
+            };
+            for key in f.defs.keys() {
+                let hit = if key.kind == Kind::Entity {
+                    // Only names the qualified reference reads back as this
+                    // entity: "001:Storage Box" would reference 001:Storage,
+                    // and "001:T1000" a task.
+                    key.name.starts_with(cx.prefix.as_str())
+                        && syntax::key_of_id(&format!("{ns}:{}", key.name)).as_ref() == Some(key)
+                } else {
+                    cx.prefix.is_empty() || id_matches(&cx.prefix, key, f.spelling(key.kind))
+                };
+                if hit {
+                    picks.push((f, key, format!("{ns}:{}", spell(key, f.spelling(key.kind)))));
+                }
+            }
+        } else {
+            for f in self.sorted_features(&loc.root) {
+                let mine = own.is_some_and(|d| *d == f.dir);
+                if cx.marker && !mine {
+                    continue;
+                }
+                for key in f.defs.keys() {
+                    if key.kind == Kind::Entity || (cx.marker && key.kind != Kind::Story) {
+                        continue;
+                    }
+                    let typed = if cx.marker && cx.prefix.is_empty() {
+                        "US"
+                    } else {
+                        &cx.prefix
+                    };
+                    if !id_matches(typed, key, f.spelling(key.kind)) {
+                        continue;
+                    }
+                    let insert = if mine {
+                        spell(key, f.spelling(key.kind))
+                    } else {
+                        match self.namespace_for(f) {
+                            Some(ns) => format!("{ns}:{}", spell(key, f.spelling(key.kind))),
+                            None => continue,
+                        }
+                    };
+                    picks.push((f, key, insert));
+                }
+            }
+        }
+
+        // Current feature first, then ids in canonical order, then features
+        // by name, then the id itself (US1 before USP1, never hash order); sortText is the rank in that order. Each id comes from
+        // every feature before the next id, so a cut list still spans the
+        // features (FR-012, research R10).
+        let own_first = |f: &Feature| !own.is_some_and(|d| *d == f.dir);
+        picks.sort_by_cached_key(|(f, key, _)| (own_first(f), sort_key(key), f.name.clone(), key.name.clone()));
+        picks.truncate(MAX_ITEMS);
+        let width = picks.len().to_string().len();
+        picks
+            .into_iter()
+            .enumerate()
+            .map(|(rank, (f, key, insert))| {
+                let defs: Vec<&DefLoc> = f.defs[key].iter().collect();
+                let ambiguous = defined_twice(key, &defs);
+                let mut line = defs[0].def.text.to_string();
+                if ambiguous {
+                    line = format!("{line} (defined {} times)", defs.len())
+                        .trim_start()
+                        .to_string();
+                }
+                let detail = if label_details {
+                    line
+                } else {
+                    format!("{} · {line}", f.name)
+                };
+                CompletionItem {
+                    label: insert.clone(),
+                    kind: Some(CompletionItemKind::REFERENCE),
+                    detail: Some(detail),
+                    label_details: label_details.then(|| CompletionItemLabelDetails {
+                        detail: None,
+                        description: Some(f.name.to_string()),
+                    }),
+                    // Documentation comes on completionItem/resolve (research R8).
+                    data: Some(serde_json::json!({ "feature": f.dir.to_string_lossy(), "id": key.display() })),
+                    filter_text: Some(cx.token.clone()),
+                    sort_text: Some(format!("{rank:0width$}")),
+                    text_edit: edit(insert),
+                    ..Default::default()
+                }
+            })
+            .collect()
+    }
+
+    /// Fills in an entity item's documentation from its `data`: the hover
+    /// text for the definition it inserts (research R8).
+    pub fn completion_resolve(&self, mut item: CompletionItem) -> CompletionItem {
+        let found = item.data.as_ref().and_then(|d| {
+            let dir = d["feature"].as_str()?;
+            // A lossy path names a directory that is not UTF-8 (`data` is JSON).
+            let f = self
+                .features
+                .get(Path::new(dir))
+                .or_else(|| self.features.values().find(|f| f.dir.to_string_lossy() == dir))?;
+            let id = d["id"].as_str()?;
+            let key = syntax::key_of_id(id).unwrap_or_else(|| Key::new(Kind::Entity, id));
+            let defs: Vec<&DefLoc> = f.defs.get(&key)?.iter().collect();
+            Some(self.defs_text(&defs, defined_twice(&key, &defs), &f.root))
+        });
+        if let Some(value) = found {
+            item.documentation = Some(Documentation::MarkupContent(MarkupContent {
+                kind: MarkupKind::Markdown,
+                value,
+            }));
+        }
+        item
     }
 }
 
@@ -836,5 +1372,223 @@ mod tests {
             "{text}"
         );
         assert_eq!((range.start.character, range.end.character), (4, 10));
+    }
+
+    #[test]
+    fn completion_puts_the_feature_in_label_details_when_supported() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "# Feature Specification: A\n- **FR-001**: Do A\n",
+            ),
+            ("/r/specs/002-b/spec.md", "# Feature Specification: B\nsee FR-0\n"),
+        ]);
+        let items = ws.completion(Path::new("/r/specs/002-b/spec.md"), at(1, 8), true);
+        assert_eq!(items.len(), 1);
+        let i = &items[0];
+        assert_eq!(i.label, "001:FR-001");
+        assert_eq!(i.detail.as_deref(), Some("Do A"));
+        assert_eq!(
+            i.label_details.as_ref().and_then(|d| d.description.as_deref()),
+            Some("001-a")
+        );
+    }
+
+    #[test]
+    fn completion_skips_features_no_namespace_can_name() {
+        let ws = ws(&[
+            ("/r/specs/amr/spec.md", "- **FR-001**: Unnumbered\n"),
+            ("/r/specs/002-b/spec.md", "see FR-00\n"),
+        ]);
+        assert!(
+            ws.completion(Path::new("/r/specs/002-b/spec.md"), at(0, 9), true)
+                .is_empty()
+        );
+        // Inside its own feature the bare id names it.
+        let own = ws.completion(Path::new("/r/specs/amr/spec.md"), at(0, 6), true);
+        assert_eq!(own.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(), ["FR-001"]);
+    }
+
+    /// Labels offered at each position of one document, sorted.
+    fn labels_at(ws: &Workspace, doc: &str, line: u32, col: u32) -> Vec<String> {
+        let mut v: Vec<String> = ws
+            .completion(Path::new(doc), at(line, col), true)
+            .into_iter()
+            .map(|i| i.label)
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn completion_matches_typed_zeros_against_story_ids() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### User Story 1 - One\n### User Story 12 - Twelve\n### User Story P1 - Top\n",
+            ),
+            ("/r/specs/002-b/spec.md", "see US-00\nsee US0\nsee US-001\nsee US1\n"),
+        ]);
+        let doc = "/r/specs/002-b/spec.md";
+        // With no spelling to go by, story numbers pad to three digits, so
+        // US-00 reaches US1 the way FR-00 reaches FR-001 (research R4).
+        assert_eq!(labels_at(&ws, doc, 0, 9), ["001:US1"]);
+        assert_eq!(labels_at(&ws, doc, 1, 7), ["001:US1", "001:US12"]);
+        // Typed zeros mean the padded spelling: US-001 is not a prefix of US12.
+        assert_eq!(labels_at(&ws, doc, 2, 10), ["001:US1"]);
+        // Without a leading zero the value rule applies: 1 is a prefix of 12.
+        assert_eq!(labels_at(&ws, doc, 3, 7), ["001:US1", "001:US12"]);
+    }
+
+    #[test]
+    fn completion_matches_a_padded_id_only_against_itself() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "- **FR-001**: One\n- **FR-012**: Twelve\n"),
+            ("/r/specs/002-b/spec.md", "see FR-001\nsee FR-1\n"),
+        ]);
+        let doc = "/r/specs/002-b/spec.md";
+        assert_eq!(labels_at(&ws, doc, 0, 10), ["001:FR-001"]);
+        assert_eq!(labels_at(&ws, doc, 1, 8), ["001:FR-001", "001:FR-012"]);
+    }
+
+    #[test]
+    fn completion_uses_each_features_own_spelling() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "- **FR-01301**: Wide\n- **FR-01302**: Wider\n",
+            ),
+            ("/r/specs/002-b/spec.md", "- **FR-1**: One\n- **FR-12**: Twelve\n"),
+            ("/r/specs/003-c/spec.md", "### User Story 1 - One\n"),
+            ("/r/specs/003-c/tasks.md", "- [ ] T001 [US-001] Do it, as US-001 says\n"),
+            (
+                "/r/specs/004-d/spec.md",
+                "see 001:FR-013\nsee 002:FR-1\nsee 003:US-0\nsee FR-001\n",
+            ),
+        ]);
+        let doc = "/r/specs/004-d/spec.md";
+        // traderX-style five digits: typed 013 is the start of 01301.
+        assert_eq!(labels_at(&ws, doc, 0, 14), ["001:FR-01301", "001:FR-01302"]);
+        // openelis-style one digit is inserted as written.
+        assert_eq!(labels_at(&ws, doc, 1, 12), ["002:FR-1", "002:FR-12"]);
+        // Stories cited US-001 are inserted that way.
+        assert_eq!(labels_at(&ws, doc, 2, 12), ["003:US-001"]);
+        // FR-001 is FR-1 by value, but not the start of FR-01301 or FR-12.
+        assert_eq!(labels_at(&ws, doc, 3, 10), ["002:FR-1"]);
+    }
+
+    #[test]
+    fn completion_keeps_200_items_with_each_id_across_features_first() {
+        let many: String = (1..=250).map(|n| format!("- **FR-{n:03}**: Big {n}\n")).collect();
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", &many),
+            (
+                "/r/specs/002-b/spec.md",
+                "- **FR-001**: Small one\n- **FR-002**: Small two\n",
+            ),
+            ("/r/specs/003-c/spec.md", "- **FR-007**: Own\nsee FR-\n"),
+        ]);
+        let mut items = ws.completion(Path::new("/r/specs/003-c/spec.md"), at(1, 7), true);
+        // 253 match; the first 200 in sortText order are kept (FR-012).
+        assert_eq!(items.len(), 200);
+        items.sort_by(|a, b| a.sort_text.cmp(&b.sort_text));
+        let labels: Vec<&str> = items.iter().map(|i| i.label.as_str()).collect();
+        assert_eq!(
+            labels[..5],
+            ["FR-007", "001:FR-001", "002:FR-001", "001:FR-002", "002:FR-002"]
+        );
+        // Feature by feature, 001's 250 would have pushed 002 out.
+        assert!(labels.contains(&"002:FR-002"));
+    }
+
+    #[test]
+    fn completion_skips_entities_a_qualified_reference_cannot_spell() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### Key Entities\n\n- **Storage Box**: Holds samples\n- **Sample**: One tube\n",
+            ),
+            ("/r/specs/002-b/spec.md", "see 001:\nsee 001:S\n"),
+        ]);
+        let labels = |line, col| -> Vec<String> {
+            ws.completion(Path::new("/r/specs/002-b/spec.md"), at(line, col), true)
+                .into_iter()
+                .map(|i| i.label)
+                .collect()
+        };
+        // "001:Storage Box" would read as 001:Storage: only one word can follow.
+        assert_eq!(labels(0, 8), ["001:Sample"]);
+        assert_eq!(labels(1, 9), ["001:Sample"]);
+    }
+
+    #[test]
+    fn completion_offers_no_entity_a_qualified_reference_reads_as_an_id() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### Key Entities\n\n- **US2**: A unit\n- **Sample**: One tube\n",
+            ),
+            ("/r/specs/002-b/spec.md", "see 001:\n"),
+        ]);
+        // "001:US2" references story 2, not the entity.
+        assert_eq!(labels_at(&ws, "/r/specs/002-b/spec.md", 0, 8), ["001:Sample"]);
+    }
+
+    #[test]
+    fn completion_matches_a_story_suffix_typed_in_lower_case() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### User Story 1a - One\n### User Story 2 - Two\n",
+            ),
+            ("/r/specs/001-a/tasks.md", "- [ ] T001 [US1a] Do it\n"),
+            ("/r/specs/002-b/spec.md", "see US1a\n"),
+        ]);
+        assert_eq!(labels_at(&ws, "/r/specs/002-b/spec.md", 0, 8), ["001:US1A"]);
+        assert_eq!(labels_at(&ws, "/r/specs/001-a/tasks.md", 0, 16), ["US1A"]);
+    }
+
+    #[test]
+    fn completion_in_front_of_a_parallel_marker_keeps_it() {
+        let ws = ws(&[
+            ("/r/specs/001-a/spec.md", "### User Story 1 - One\n"),
+            ("/r/specs/001-a/tasks.md", "- [ ] T001 [P] [US1] Do it\n"),
+        ]);
+        let items = ws.completion(Path::new("/r/specs/001-a/tasks.md"), at(0, 12), true);
+        let Some(CompletionTextEdit::Edit(edit)) = &items[0].text_edit else {
+            panic!("no edit: {items:?}");
+        };
+        // Accepting inserts before the P instead of replacing it.
+        assert_eq!((edit.range.start, edit.range.end), (at(0, 12), at(0, 12)));
+    }
+
+    #[test]
+    fn completion_orders_ids_that_differ_only_by_priority() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "### User Story P1 - Top\n### User Story 1 - One\n",
+            ),
+            ("/r/specs/002-b/spec.md", "see US\n"),
+        ]);
+        let mut items = ws.completion(Path::new("/r/specs/002-b/spec.md"), at(0, 6), true);
+        items.sort_by(|a, b| a.sort_text.cmp(&b.sort_text));
+        let labels: Vec<&str> = items.iter().map(|i| i.label.as_str()).collect();
+        assert_eq!(labels, ["001:US1", "001:USP1"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn completion_resolves_items_of_a_feature_whose_path_is_not_utf8() {
+        use std::os::unix::ffi::OsStrExt;
+        let spec = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b"/r\xe9/specs/001-a/spec.md"));
+        let doc = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b"/r\xe9/specs/002-b/spec.md"));
+        let mut ws = Workspace::new();
+        assert!(ws.update(&spec, "- **FR-001**: One thing\n"));
+        assert!(ws.update(&doc, "see FR-0\n"));
+        let items = ws.completion(&doc, at(0, 8), true);
+        assert_eq!(items.len(), 1);
+        let item = ws.completion_resolve(items.into_iter().next().unwrap());
+        assert!(item.documentation.is_some(), "{item:?}");
     }
 }

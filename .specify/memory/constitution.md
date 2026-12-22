@@ -21,8 +21,8 @@ documents, real positions. Neovim and VS Code each have an end-to-end test.
 Internal helpers are tested only where the LSP surface cannot reach them.
 
 ### IV. Measured Latency
-Each LSP operation (definition, references, hover, diagnostics) has a p50 and
-p95 measured end to end over stdio on the corpus. Numbers come from
+Each LSP operation (definition, references, hover, diagnostics, completion)
+has a p50 and p95 measured end to end over stdio on the corpus. Numbers come from
 `mise run bench`, are published with the machine and corpus revision (the
 `main` build's job summary, each release's notes and assets), and are
 explained before they are reported.
@@ -43,6 +43,16 @@ parsed until a spec asks for them.
   the same commit.
 - Versions follow SemVer and are cut by release-please from Conventional
   Commits. A breaking change to the reference syntax is a major bump.
+
+## Documentation Conventions
+
+- Docs name Neovim's config directory as `~/.config/${NVIM_APPNAME:-nvim}`
+  (and the same for its data, state and cache directories), never a bare
+  `~/.config/nvim`, so the path is right for anyone who runs Neovim under
+  another app name.
+- Every Neovim a test, task or check starts runs with
+  `NVIM_APPNAME=nvim.ledger-lsp`, so no user config, plugin or shada reaches
+  the run, and the Neovim e2e test checks that Neovim's paths follow it.
 
 ## Secrets and CI Permissions
 
@@ -107,4 +117,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
+**Version**: 1.6.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-20

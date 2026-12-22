@@ -15,13 +15,22 @@ vim.lsp.config('ledger_lsp', {
   cmd = { 'ledger-lsp' },
   filetypes = { 'markdown' },
   root_markers = { '.specify', 'specs', '.git' },
+  -- Completion as you type; leave this out if a completion plugin does it.
+  on_attach = function(client, bufnr)
+    vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })
+  end,
 })
 vim.lsp.enable('ledger_lsp')
 ```
 
 Or copy [`editors/nvim/lsp/ledger_lsp.lua`](../editors/nvim/lsp/ledger_lsp.lua)
-into `~/.config/nvim/lsp/` and keep only the `vim.lsp.enable('ledger_lsp')`
+into `~/.config/${NVIM_APPNAME:-nvim}/lsp/` and keep only the `vim.lsp.enable('ledger_lsp')`
 line: Neovim reads configs from `lsp/` on `runtimepath`.
+
+If a completion plugin (nvim-cmp, blink.cmp) already asks language servers
+for items, leave out `on_attach` so the menu does not open twice. With
+options 2 and 3, which use the bundled config, override it:
+`vim.lsp.config('ledger_lsp', { on_attach = function() end })`.
 
 **2. Clone the repo onto `runtimepath`.** In `init.lua`:
 
@@ -48,7 +57,8 @@ With lazy.nvim:
 ```
 
 Default keys work: `K` hovers, `Ctrl-]` jumps to a definition, `grr` lists
-references, `]d` moves between diagnostics.
+references, `]d` moves between diagnostics. Completion opens as you type an
+id after `:`, `-` or a digit; `Ctrl-x Ctrl-o` asks for it anywhere.
 
 **Test:** `mise run test:nvim` (headless), or `mise run test:nvim --container`,
 which runs the same test inside the VHS image and records the GIF in [the docs index](README.md). The container needs an x86_64 Linux host, since it runs the host's server build; elsewhere, use the headless test.
@@ -59,4 +69,5 @@ Install the `.vsix` for your platform from the release. It bundles the
 server. To use another binary, set `ledger.serverPath`.
 
 **Test:** `mise run test:vscode` launches VS Code on `tests/fixtures` with a
-fresh profile and checks diagnostics, definition, hover and references.
+fresh profile and checks diagnostics, definition, hover, references and
+accepting a completion.

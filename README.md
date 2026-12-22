@@ -1,7 +1,7 @@
 # ledger-lsp
 
 A language server for [Spec Kit](https://github.com/github/spec-kit) entity
-references: definitions, references, hover and diagnostics for `FR-001`,
+references: definitions, references, hover, diagnostics and completion for `FR-001`,
 `SC-002`, `US1`, `T012`, `CHK003` and key entities, within a feature or
 namespaced under another one (`002:FR-003`, `002-sharing:FR-003`).
 
@@ -33,13 +33,15 @@ cargo install --git https://github.com/blehrer/ledger-lsp
 [`versions.txt`](editors/nvim/test/versions.txt)): uses the built-in
 `vim.lsp`, no plugin manager needed. Add `editors/nvim` to `runtimepath`, or
 copy [`lsp/ledger_lsp.lua`](editors/nvim/lsp/ledger_lsp.lua) into
-`~/.config/nvim/lsp/` and call `vim.lsp.enable('ledger_lsp')`. See
+`~/.config/${NVIM_APPNAME:-nvim}/lsp/` and call `vim.lsp.enable('ledger_lsp')`. See
 [Editor Setup](docs/Editor-Setup.md) for both, and for plugin managers.
 
 **VS Code:** install the `.vsix` for your platform. `ledger.serverPath`
 overrides the bundled binary.
 
 **CI:** `ledger-lsp check [DIR]` prints every diagnostic and exits 1 on errors; add `--strict` to fail on warnings too.
+
+**Agents:** `ledger-lsp def|refs|hover|complete REF` and `ledger-lsp ids FEATURE` answer from the command line what the server answers in an editor, and `ledger-lsp hook` shows a Claude Code agent the broken references in a spec it just edited. See [Agent Setup](docs/Agent-Setup.md).
 
 ## Develop
 

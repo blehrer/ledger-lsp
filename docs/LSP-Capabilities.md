@@ -1,0 +1,106 @@
+# LSP Capabilities
+
+What the Language Server Protocol lets a server offer, which of those
+ledger-lsp declares, and which might be worth a feature spec. This is a
+research note, written from protocol version 3.17. Check the
+[specification](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/)
+before relying on a detail.
+
+## How the negotiation works
+
+1. The editor starts the server and sends `initialize` with its **client
+   capabilities**: what it can display and handle. Examples: Markdown in
+   hovers, snippets in completion, registering file watchers later.
+2. The server answers with its **server capabilities**: which requests it
+   handles, and options for them, such as the characters that open the
+   completion list.
+3. Each side uses only what both support. A server can turn a feature on later
+   with `client/registerCapability`; ledger-lsp does this for file watching.
+
+## What ledger-lsp declares
+
+| Capability | ledger-lsp |
+| --- | --- |
+| `textDocumentSync` | Full text on every change |
+| `definitionProvider` | Yes |
+| `referencesProvider` | Yes |
+| `hoverProvider` | Yes, Markdown |
+| Diagnostics | Pushed with `textDocument/publishDiagnostics`, which needs no capability |
+| `workspace/didChangeWatchedFiles` | Registered after `initialized`, when the client supports it |
+| `completionProvider` | Yes: references, triggered by `:`, `-` and digits; documentation on `completionItem/resolve` ([spec 002](../specs/002-reference-completion/spec.md)) |
+
+## The other server capabilities
+
+### Navigation
+
+| Capability | What it does | For ledger-lsp |
+| --- | --- | --- |
+| `documentSymbolProvider` | The outline of the open file | A spec's requirements, criteria and stories in the outline view |
+| `workspaceSymbolProvider` | "Go to symbol in workspace" | Type an id and jump to it in any feature |
+| `documentHighlightProvider` | Highlights the other uses of the symbol under the cursor in the same file | Cheap, since references already finds them |
+| `documentLinkProvider` | Makes ranges clickable | A namespace could link to its feature's `spec.md` |
+| `typeHierarchyProvider` | Parent and child types | Could show a story and its tasks |
+| `callHierarchyProvider` | Callers and callees | No obvious fit |
+| `declarationProvider`, `typeDefinitionProvider`, `implementationProvider` | Variants of go-to-definition for programming languages | No fit |
+
+### Inline information
+
+| Capability | What it does | For ledger-lsp |
+| --- | --- | --- |
+| `codeLensProvider` | A clickable line above a range | "Used in 3 places" above a definition |
+| `inlayHintProvider` | Faint text inside a line | A reference's title after it |
+| `semanticTokensProvider` | Highlighting chosen by the server | Color references by whether they resolve |
+| `signatureHelpProvider`, `inlineValueProvider`, `colorProvider`, `monikerProvider` | Function arguments, debugger values, color pickers, cross-index ids | No fit |
+
+### Editing
+
+| Capability | What it does | For ledger-lsp |
+| --- | --- | --- |
+| `renameProvider` | Renames a symbol and every reference to it | Rename an entity across features; the riskiest to get right |
+| `codeActionProvider` | Quick fixes and refactors | Rewrite an `ambiguous` reference with the full directory name |
+| `executeCommandProvider` | Commands the client asks the server to run | Only together with code actions or lenses |
+| `documentFormattingProvider`, `documentRangeFormattingProvider`, `documentOnTypeFormattingProvider` | Formatting | Not ours; Markdown formatters do it |
+| `foldingRangeProvider` | Foldable regions | Editors already fold Markdown headings |
+| `selectionRangeProvider`, `linkedEditingRangeProvider` | Expand selection; edit several ranges together | No fit |
+
+### Plumbing
+
+| Capability | What it does | For ledger-lsp |
+| --- | --- | --- |
+| `positionEncoding` | How columns are counted | UTF-16, the default every client supports |
+| `diagnosticProvider` | Pull diagnostics: the editor asks for them | Not needed while push works |
+| `workspace.workspaceFolders` | Folders added to or removed from a multi-root workspace | Would let roots change without a restart |
+| `workspace.fileOperations` | Files created, renamed or deleted from the editor | Needed if rename should move files |
+| `notebookDocumentSync` | Jupyter-style notebooks | No fit |
+
+Progress reporting (`window/workDoneProgress`) is a client capability rather
+than a server one. With it the server could show "indexing specs" during the
+first scan.
+
+## Client capabilities that matter here
+
+| Client capability | Why it matters |
+| --- | --- |
+| `textDocument.hover.contentFormat` | Hover text is Markdown. Both supported editors render it. |
+| `textDocument.completion.completionItem.labelDetailsSupport` | Completion puts the feature name in `labelDetails`; for a client without it, `detail` starts with the name instead. |
+| `textDocument.completion.completionItem.snippetSupport` | Unused: completion inserts plain text. |
+| `workspace.didChangeWatchedFiles.dynamicRegistration` | Checked before file watchers are registered. |
+
+## Candidates for a spec
+
+1. Workspace and document symbols: jump to any entity by id, and an outline
+   per file.
+2. Code actions: a quick fix for `ambiguous` references.
+3. Inlay hints or code lenses: titles inline, or how often an entity is used.
+4. Rename across features: the largest and riskiest.
+
+## Implementation ideas for later
+
+Techniques that Rust language servers often use. None pays for itself in
+ledger-lsp yet; each is noted with the change that would make it worth it.
+
+| Idea | What it is | Worth it when |
+| --- | --- | --- |
+| Rope for document text (for example the `ropey` crate) | Text stored as a balanced tree of chunks: cheap edits in the middle of a file, and fast conversion between byte offsets, lines and UTF-16 columns | The server moves from full to incremental `textDocumentSync`, or indexes large non-Markdown files (spec 003) |
+| `DashMap` for shared tables | A concurrent hash map split into shards, so requests read and write without one global lock | Benchmarks show requests waiting on the `RwLock<State>` in `src/server.rs`, for example when long scans overlap with editing |
+| Panic guard around handlers | Catch a panic in one request handler, log it, and answer that request with an error. Today tower-lsp runs every handler on one task, so a panic stops the server, and the `.unwrap()` on the state lock would fail every later request | Before code paths grow that assume the index is consistent, such as spec 003's parsers for many languages |

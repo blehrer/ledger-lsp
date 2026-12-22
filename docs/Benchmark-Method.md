@@ -8,7 +8,18 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
   positions sampled with a fixed seed from references that resolve.
 - **diagnostics**: `didChange` that adds an undefined id → the
   `publishDiagnostics` for that file. Up to 50 files per run, then reverted.
+- **completion**: request → response, one character before the end of each
+  sampled reference, as if its last character were still to be typed. A
+  sample is taken only where [spec 002's contract](../specs/002-reference-completion/contracts/completion.md)
+  says the server answers: not on a bare entity name, a "User Story 1"
+  phrase, or an id after `/` or inside a range like `T001-T004`.
 - **initial index**: `initialize` → the "indexed" log message.
+- **query def, query refs**: the [agent queries](Agent-Setup.md) of spec 004
+  as separate processes, `ledger-lsp def REF --in FEATURE` from the
+  repository root to exit, on the first 30 sampled references a query can
+  ask about (not a task's story marker, not a bare id at the top of
+  `specs/`). Process start and indexing are included; a run that does not
+  exit 0 counts as an error.
 - 5 runs per repository, each with a new server. The table reports the
   median across runs of each run's p50 and p95, and the range of the p95.
 
@@ -17,7 +28,8 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
 - **Work that never happened.** Every response is checked against the
   library's own resolution: a definition must return as many locations as
   there are definitions, a hover must have text, references must include the
-  definition, and the diagnostics must name the id that was added. Failures
+  definition, the diagnostics must name the id that was added, and a
+  completion must offer at least one item. Failures
   are counted in the `errors` column and are not dropped from the timings.
 - **Debug builds.** Benchmarks build with the release profile.
 - **Noise.** Five runs; the p95 range shows the spread. A difference inside
@@ -38,7 +50,20 @@ Measured during development on a 4 vCPU Xeon 2.3 GHz container, 5 runs × 200 sa
   each edit the server recomputes diagnostics for every file in the root and
   republishes the ones that changed.
 
-All are far under the targets in SC-002 (p95 under 10 ms for queries, under
+- **completion** grows with the number of features whose ids match the
+  typed prefix: a short prefix like `T0` matched 1,935 items on
+  speckit-companion. Answers stop at 200 items (spec 002, FR-012), which
+  holds it to 3.6 ms at p95 there (2.6 ms p50), against 0.2 ms on traderX.
+  Before the cap it was 11.2 ms at p95, mostly JSON: 590 KB per answer.
+
+- **query def and query refs** cost what indexing costs, since each
+  process indexes the repository and answers once: 6 ms on spring-react-demo,
+  30 ms on traderX, 56 ms on skills-viewer, 105 ms on speckit-companion and
+  113 ms on OpenELIS at p50, all under 120 ms at p95 (2 runs × 30 samples).
+  The lookup itself is the same sub-millisecond call the server makes. Spec
+  004's SC-002 budget is 300 ms at p95.
+
+The LSP operations are far under the targets in spec 001's SC-002 (p95 under 10 ms for queries, completion included, under
 50 ms for a diagnostics refresh). An index of references by target, or
 diagnostics limited to files that cite the edited feature, are the next
 steps if a larger workspace needs them.

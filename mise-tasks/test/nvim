@@ -5,7 +5,17 @@
 #USAGE flag "--all-versions" help="With --container: run every version in versions.txt, then report which failed"
 set -euo pipefail
 if [ "${usage_container:-false}" != true ]; then
-  exec nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
+  # Set on the nvim command only, never exported: its own app name, so no user
+  # config, plugin or shada leaks in (e2e.lua checks Neovim's paths follow it),
+  # and a fresh XDG home per run, removed on exit, so nothing carries over
+  # between runs or stays in the developer's home.
+  xdg=$(mktemp -d)
+  trap 'rm -rf "$xdg"' EXIT
+  NVIM_APPNAME=nvim.ledger-lsp \
+    XDG_CONFIG_HOME="$xdg/config" XDG_DATA_HOME="$xdg/data" \
+    XDG_STATE_HOME="$xdg/state" XDG_CACHE_HOME="$xdg/cache" \
+    nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
+  exit
 fi
 # The image copies in the host's target/release/ledger-lsp and installs the
 # x86_64 Neovim build, so the container path needs an x86_64 Linux host. On
