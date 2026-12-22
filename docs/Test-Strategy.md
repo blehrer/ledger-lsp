@@ -13,6 +13,7 @@ prove it works on the real artifact; explain the number.
 | Editors | headless Neovim; VS Code's extension host | the same four features through each real client |
 | Corpus eval (`tests/corpus.rs`) | five pinned public Spec Kit repositories | snapshots of every diagnostic, gold facts about specific lines, the SC-001 invariant |
 | Benchmarks (`benches/lsp.rs`) | a real process on the corpus | p50/p95 per operation, with every response checked |
+| Agent benchmark runner (`tests/agents`) | `eval:agents` with real containers and a fake model API | measures, fresh sessions, no network or key in the agent's container, a grading sheet that names no arm |
 
 ## Does a test fail when the behavior breaks?
 
@@ -41,6 +42,9 @@ survivors were read one by one: equivalent mutants (an interval end that no
 input can reach) or the dead code described above.
 
 ## Evals
+
+The [agent benchmark](../bench/agents/README.md) is separate: it measures coding
+agents with and without ledger-lsp, runs by hand and is graded by a person.
 
 The corpus eval is the eval: deterministic checks only, with no model judge,
 and the committed snapshot is the control arm. A change to recognition

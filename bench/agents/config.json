@@ -1,0 +1,15 @@
+{
+  "claude_code": "2.1.355",
+  "image": "docker.io/library/node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298",
+  "tools": ["Bash", "Read"],
+  "max_turns": 40,
+  "max_budget_usd": 1,
+  "timeout_minutes": 15,
+  "arms": {
+    "rg": {},
+    "lsp-pre-003": {
+      "ledger_lsp": "0.3.0",
+      "sha256": "1ced7bcd32ce41658057efa88c3c8a45d2d5d3ac39a80d77bca060a9c394e224"
+    }
+  }
+}

@@ -63,11 +63,15 @@ dependency gets as little as possible.
 - `lint:secrets` (gitleaks) scans every commit, the index and the working
   tree's changes; `check` runs it, so CI fails on a leak. Ignore patterns for
   credential files (`.env*`, `.secrets`, `.vars`, `*.pem`, `*.key`) stay in `.gitignore`.
-- The one stored secret is `RELEASE_PLEASE_TOKEN`: a fine-grained token for
-  this repository only, with Contents and Pull requests read and write. Only
-  release-please and CI's release-PR merge job read it; neither runs repository
-  code. It exists because a PR or merge made with `github.token` starts no
-  workflows. Any other secret needs an amendment here.
+- Two secrets are stored; any other needs an amendment here.
+  - `RELEASE_PLEASE_TOKEN`: a fine-grained token for this repository only,
+    with Contents and Pull requests read and write. Only release-please and
+    CI's release-PR merge job read it; neither runs repository code. It exists
+    because a PR or merge made with `github.token` starts no workflows.
+  - `ANTHROPIC_API_KEY`: pays for the agent benchmark. Only `agents.yml` reads
+    it, a workflow started by hand and never by a push or pull request, in the
+    one step that runs the agents. That step hands it to a gateway container;
+    the agents' containers never hold it.
 - Workflows default to `contents: read`. A job that needs more declares it,
   with a comment saying why, and a job that can write runs no build code
   (cargo build scripts, npm packages): build jobs hand their output to it as
@@ -117,4 +121,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.6.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-20
+**Version**: 1.7.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-22

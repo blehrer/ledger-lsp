@@ -12,6 +12,8 @@ uv = "0.11.32"
 # extensions, not by the /speckit-* skills. Upgrade: bump this, then
 # `specify integration upgrade claude`; `specify self upgrade` can't see mise.
 "pipx:specify-cli" = "1.5.1"
+# Text search in every arm of the agent benchmark (eval:agents)
+"aqua:BurntSushi/ripgrep" = "15.2.0"
 # Workflow and secret checks (lint:ci, lint:secrets) and local CI runs (test:ci)
 "aqua:rhysd/actionlint" = "1.7.12"
 "aqua:zizmorcore/zizmor" = "1.33.1"

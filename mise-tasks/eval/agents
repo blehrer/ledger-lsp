@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Agent benchmark (bench/agents): setup, run --model M (bills ANTHROPIC_API_KEY), report"
+# Every task of the frozen set under every arm, each in its own container.
+# Needs Docker on Linux x64. A person grades the answers.
+set -euo pipefail
+exec node bench/agents/run.mjs "$@"

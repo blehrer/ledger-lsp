@@ -135,9 +135,9 @@ is a definition's first line and its location.
 **Rationale**: FR-002. Showing a definition's whole entry is a follow-up
 that changes the server and the CLI together.
 
-## R8. The benchmark (story 3), in outline
+## R8. The benchmark (story 3)
 
-**Decision**, to be detailed when story 3 is tasked:
+**Decision**:
 - An `eval:agents` task (a new target, `agents`, added to the task
   vocabulary). It is slow and graded by a person, so never part of `check`
   or `test` (constitution, Task Conventions).
@@ -152,7 +152,22 @@ that changes the server and the CLI together.
   named in the results.
 - Arms differ only in what is installed and described: ripgrep alone
   (pinned in `mise.toml`), or ripgrep plus a given `ledger-lsp` release on
-  PATH and a short note on its subcommands.
+  PATH and a short note on its subcommands. The pre-003 arm runs the 0.3.0
+  binary on the v0.2.0 checkout, because 0.2.0 has no query commands.
+- It runs on GitHub Actions, in a workflow started by hand, with
+  `ANTHROPIC_API_KEY` as a repository secret (maintainer's decision,
+  2026-12-22: no personal machine is needed).
+- Each run is a new container on an isolated Docker network. A gateway on
+  that network forwards only Messages API calls and adds the key, so "no
+  network but the model API" is enforced rather than asked for, and an agent
+  with a shell can't print the key into a transcript. `--internal` alone is
+  not enough: it still lets a container reach the host.
+- "Tokens read" (FR-014) is uncached input + cache reads + cache writes over
+  every model called. Input alone would mostly measure how warm the prompt
+  cache was. The parts, and output tokens, are recorded separately.
+- Grading is blind: the sheet shuffles the arms per task and names none.
+- Every comparison is within one run of all its arms, so model, harness and
+  date never differ between arms, and no results are merged across runs.
 
 **Rationale**: FR-011 to FR-015. Fixing the set and its answer keys before
 any arm runs keeps the comparison honest; the tag records the revision

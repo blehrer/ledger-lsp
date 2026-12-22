@@ -34,6 +34,7 @@ jobs:
       nvim: ${{ github.event_name != 'pull_request' || steps.f.outputs.nvim == 'true' }}
       nvim-demo: ${{ github.event_name != 'pull_request' || steps.f.outputs.nvim-demo == 'true' }}
       vscode: ${{ github.event_name != 'pull_request' || steps.f.outputs.vscode == 'true' }}
+      agents: ${{ github.event_name != 'pull_request' || steps.f.outputs.agents == 'true' }}
     steps:
       - id: f
         if: github.event_name == 'pull_request'
@@ -73,6 +74,12 @@ jobs:
               - 'mise.toml'
               - 'mise-tasks/test/vscode'
               - 'mise-tasks/build/**'
+            agents:
+              - 'bench/agents/**'
+              - 'tests/agents/**'
+              - 'mise.toml'
+              - 'mise-tasks/test/agents'
+              - '.github/workflows/ci.yml'
 
   check:
     name: check (lints, secrets, workflows, tests, own specs)
@@ -167,6 +174,25 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: sudo apt-get update && sudo apt-get install -y xvfb
       - run: mise run test:vscode
+
+  # The agent benchmark's runner against a fake model API: no key, no cost.
+  # The benchmark itself is agents.yml.
+  agents:
+    name: agent benchmark runner (fake API)
+    needs: changes
+    if: needs.changes.outputs.agents == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # the frozen tag and the revision the tasks run on
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install_args: node aqua:BurntSushi/ripgrep
+      - run: mise run test:agents
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   bench:
     name: benchmarks
