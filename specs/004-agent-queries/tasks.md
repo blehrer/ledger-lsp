@@ -78,7 +78,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 ## Phase 6: Polish
 
-- [ ] T023 Run the quickstart's story 1 and story 2 scenarios, including step 4 of story 2 in Claude Code (missing binary: the edit stands and the harness reports the failure), and the project `verify` skill.
+- [x] T023 Run the quickstart's story 1 and story 2 scenarios, including step 4 of story 2 in Claude Code (missing binary: the edit stands and the harness reports the failure), and the project `verify` skill. Story 2 step 4 was run in a local Claude Code session at the repository root; cloud sessions start outside the repository and do not load its hooks.
 - [ ] T024 Mark finished tasks `[x]` here and run `/speckit-analyze`.
 
 ## Dependencies & Execution Order
