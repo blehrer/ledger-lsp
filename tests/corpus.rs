@@ -233,7 +233,7 @@ type Expected = (std::sync::Arc<Path>, Key, String);
 /// offered, and the inserted item resolves to it.
 #[test]
 fn completion_round_trip_resolves_every_entity() {
-    use tower_lsp::lsp_types::{CompletionTextEdit, Position};
+    use tower_lsp_server::ls_types::{CompletionTextEdit, Position};
     for name in repos() {
         let Some(root) = corpus(&name) else { continue };
         let mut ws = index(&root);
@@ -338,7 +338,7 @@ fn text_lines(text: &str) -> usize {
 /// of a word answers at most 1% of the time.
 #[test]
 fn completion_stays_quiet_on_prose() {
-    use tower_lsp::lsp_types::Position;
+    use tower_lsp_server::ls_types::Position;
     for name in repos() {
         let Some(root) = corpus(&name) else { continue };
         let ws = index(&root);
@@ -398,7 +398,7 @@ fn completion_stays_quiet_on_prose() {
 #[test]
 fn queries_match_the_server_on_sampled_references() {
     use ledger_lsp::query;
-    use tower_lsp::lsp_types::Position;
+    use tower_lsp_server::ls_types::Position;
     for name in repos() {
         let Some(root) = corpus(&name) else { continue };
         let root = root.canonicalize().unwrap();

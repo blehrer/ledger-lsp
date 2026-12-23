@@ -1,6 +1,6 @@
 //! Line splitting and LSP positions (UTF-16 code units).
 
-use tower_lsp::lsp_types::{Position, Range};
+use crate::lsp::{Position, Range};
 
 /// Splits `text` into lines without their terminators (`\n` or `\r\n`).
 pub fn lines(text: &str) -> impl Iterator<Item = &str> {

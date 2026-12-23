@@ -27,8 +27,8 @@ The migration is mechanical:
   because R3 depends on it.
 
 The constitution's Delivery Constraints name `tower-lsp`. The same commit
-amends that line to `tower-lsp-server` and bumps the constitution from 1.6.0
-to 1.7.0. This is a changed constraint, not a violation.
+amends that line to `tower-lsp-server` and bumps the constitution from 1.8.0
+to 1.9.0. This is a changed constraint, not a violation.
 
 **Rationale**: `tower-lsp` has had no release since 2023-08-11 and pins
 `lsp-types` 0.94. `tower-lsp-server` is its maintained community fork, with

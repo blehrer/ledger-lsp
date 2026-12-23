@@ -34,7 +34,7 @@ parsed until a spec asks for them.
 
 ## Delivery Constraints
 
-- Rust stable, `tower-lsp`, single static binary `ledger-lsp`.
+- Rust stable, `tower-lsp-server`, single static binary `ledger-lsp`.
 - Tool versions live in `mise.toml` and tasks in `mise-tasks/`; CI runs the
   same `mise` tasks a developer runs, named as in Task Conventions.
 - The Spec Kit CLI (`specify`) is one of those tools, pinned to a release. To
@@ -147,4 +147,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.8.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-23
+**Version**: 1.9.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-23

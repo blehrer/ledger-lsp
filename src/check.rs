@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use tower_lsp::lsp_types::{DiagnosticSeverity, NumberOrString};
+use crate::lsp::{DiagnosticSeverity, NumberOrString};
 
 use crate::workspace::Workspace;
 

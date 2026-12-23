@@ -1,13 +1,13 @@
-//! tower-lsp front end over [`Workspace`].
+//! tower-lsp-server front end over [`Workspace`].
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
-use tower_lsp::jsonrpc::Result;
-use tower_lsp::lsp_types::*;
-use tower_lsp::{Client, LanguageServer, LspService, Server};
+use tower_lsp_server::jsonrpc::Result;
+use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 
+use crate::lsp::*;
 use crate::syntax::Kind;
 use crate::workspace::Workspace;
 
@@ -70,12 +70,12 @@ impl State {
     }
 }
 
-fn path_of(uri: &Url) -> Option<PathBuf> {
-    uri.to_file_path().ok()
+fn path_of(uri: &Uri) -> Option<PathBuf> {
+    uri.to_file_path().map(|p| p.into_owned())
 }
 
 fn location(p: &Path, range: Range) -> Option<Location> {
-    Some(Location::new(Url::from_file_path(p).ok()?, range))
+    Some(Location::new(Uri::from_file_path(p)?, range))
 }
 
 /// Walks `root` for markdown files, honoring `.gitignore`.
@@ -130,14 +130,13 @@ impl Backend {
 
     async fn publish(&self, changed: &[PathBuf]) {
         for (p, d) in self.refresh(changed) {
-            if let Ok(uri) = Url::from_file_path(&p) {
+            if let Some(uri) = Uri::from_file_path(&p) {
                 self.client.publish_diagnostics(uri, d, None).await;
             }
         }
     }
 }
 
-#[tower_lsp::async_trait]
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
         let mut roots: Vec<PathBuf> = params
@@ -188,6 +187,7 @@ impl LanguageServer for Backend {
                 name: "ledger-lsp".into(),
                 version: Some(env!("CARGO_PKG_VERSION").into()),
             }),
+            ..Default::default()
         })
     }
 
@@ -334,7 +334,7 @@ impl LanguageServer for Backend {
         }))
     }
 
-    async fn symbol(&self, params: WorkspaceSymbolParams) -> Result<Option<Vec<SymbolInformation>>> {
+    async fn symbol(&self, params: WorkspaceSymbolParams) -> Result<Option<WorkspaceSymbolResponse>> {
         let st = self.state.read().unwrap();
         let symbols = st.ws.find_symbols(&params.query).into_iter().filter_map(|s| {
             #[allow(deprecated)] // `deprecated` has no default to fall back on
@@ -350,7 +350,7 @@ impl LanguageServer for Backend {
                 container_name: Some(s.feature),
             })
         });
-        Ok(Some(symbols.collect()))
+        Ok(Some(WorkspaceSymbolResponse::Flat(symbols.collect())))
     }
 
     async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {

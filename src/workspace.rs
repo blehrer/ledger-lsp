@@ -4,11 +4,11 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aho_corasick::{AhoCorasick, MatchKind};
-use tower_lsp::lsp_types::{
+use crate::lsp::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionTextEdit, Diagnostic, DiagnosticSeverity,
     Documentation, MarkupContent, MarkupKind, NumberOrString, Position, Range, TextEdit,
 };
+use aho_corasick::{AhoCorasick, MatchKind};
 
 use crate::syntax::{self, Def, FileRole, Key, Kind, Parsed, Ref, Role};
 use crate::text;

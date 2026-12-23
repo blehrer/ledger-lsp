@@ -16,7 +16,7 @@ ignore = "0.4"
 regex = "1.13"
 serde_json = "1"
 tokio = { version = "1", features = ["io-std", "macros", "rt-multi-thread"] }
-tower-lsp = "0.20"
+tower-lsp-server = "0.23"
 
 [dev-dependencies]
 

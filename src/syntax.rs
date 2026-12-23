@@ -5,8 +5,8 @@
 
 use std::sync::LazyLock;
 
+use crate::lsp::Range;
 use regex::Regex;
-use tower_lsp::lsp_types::Range;
 
 use crate::text;
 

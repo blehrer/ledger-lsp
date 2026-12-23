@@ -35,13 +35,13 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
 
 ## Phase 1: Setup
 
-- [ ] T001 Replace `tower-lsp` 0.20 with `tower-lsp-server` 0.23 in `Cargo.toml`, and add `pub use tower_lsp_server::ls_types as lsp;` in `src/lib.rs`. Move every `tower_lsp::lsp_types` import in `src/workspace.rs`, `src/syntax.rs`, `src/text.rs`, `src/query.rs` and `src/check.rs` to `crate::lsp` (research R1).
-- [ ] T002 Migrate `src/server.rs` (research R1):
+- [x] T001 Replace `tower-lsp` 0.20 with `tower-lsp-server` 0.23 in `Cargo.toml`, and add `pub use tower_lsp_server::ls_types as lsp;` in `src/lib.rs`. Move every `tower_lsp::lsp_types` import in `src/workspace.rs`, `src/syntax.rs`, `src/text.rs`, `src/query.rs` and `src/check.rs` to `crate::lsp` (research R1).
+- [x] T002 Migrate `src/server.rs` (research R1):
   - drop `#[tower_lsp::async_trait]`;
   - `Url` becomes `lsp::Uri`, in `path_of` (`Uri::to_file_path`) and `location` (`Uri::from_file_path`);
   - `symbol` returns `WorkspaceSymbolResponse::Flat`.
-- [ ] T003 [P] Move the imports in `tests/common/client.rs`, `tests/corpus.rs` and `benches/lsp.rs` to `tower_lsp_server::ls_types`. `mise run check` passes, and every test of 001, 002 and 004 passes unchanged (quickstart section 0, SC-005).
-- [ ] T004 In the same commit as T001 to T003, amend `.specify/memory/constitution.md`: in Delivery Constraints, "`tower-lsp`" becomes "`tower-lsp-server`", and the version goes from 1.6.0 to 1.7.0, with the reason in the commit message. Update `CLAUDE.md` ("A Rust (tower-lsp) language server"), and the mentions of tower-lsp in `docs/LSP-Capabilities.md` and `README.md`.
+- [x] T003 [P] Move the imports in `tests/common/client.rs`, `tests/corpus.rs` and `benches/lsp.rs` to `tower_lsp_server::ls_types`. `mise run check` passes, and every test of 001, 002 and 004 passes unchanged (quickstart section 0, SC-005).
+- [x] T004 In the same commit as T001 to T003, amend `.specify/memory/constitution.md`: in Delivery Constraints, "`tower-lsp`" becomes "`tower-lsp-server`", and the version goes from 1.8.0 to 1.9.0, with the reason in the commit message. Update `CLAUDE.md` ("A Rust (tower-lsp) language server"), and the mentions of tower-lsp in `docs/LSP-Capabilities.md` and `README.md`.
 - [ ] T005 Add the grammars to `Cargo.toml` at the versions in research R4:
   - `tree-sitter` 0.27 and `tree-sitter-language` 0.1;
   - one crate per row of R4's table, using `dekobon-tree-sitter-groovy` and not `tree-sitter-groovy`.
