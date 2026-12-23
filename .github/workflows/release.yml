@@ -65,7 +65,9 @@ jobs:
           - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, vsce: linux-x64 }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, vsce: linux-arm64 }
           - { os: macos-15-intel, target: x86_64-apple-darwin, vsce: darwin-x64 }
-          - { os: macos-latest, target: aarch64-apple-darwin, vsce: darwin-arm64 }
+          # Cross-built: GitHub's Apple silicon runners are often out of capacity,
+          # and a build that gets no runner leaves the release without assets.
+          - { os: macos-15-intel, target: aarch64-apple-darwin, vsce: darwin-arm64 }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, vsce: win32-x64, exe: .exe }
     runs-on: ${{ matrix.os }}
     # Windows would otherwise run steps in PowerShell, where "$TARGET" is an
