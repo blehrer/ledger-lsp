@@ -24,7 +24,7 @@ root after `cargo build --release`; `L=target/release/ledger-lsp`.
 Automated: `tests/cli.rs` (each query against the server's answer over
 stdio, on `tests/fixtures`), and the corpus parity test in
 `tests/corpus.rs` (SC-001). Latency: `mise run bench` reports query p50 and
-p95 per repository (SC-002).
+p95 per repository (SC-002), and the hook's (SC-008).
 
 ## Story 2: the edit hook
 
@@ -39,3 +39,14 @@ p95 per repository (SC-002).
    hook's failure.
 
 Automated: `tests/cli.rs` covers 1 to 3 through the binary.
+
+## Story 3: the benchmark
+
+1. `mise run test:agents` (needs Docker) runs two tasks under every
+   arm against a fake model API and checks the measures, the isolation, the
+   blind sheet and the report. It bills nothing.
+2. Start the "agent benchmark" workflow with tasks `T01`: the job summary
+   shows one row per arm, and the `grading` artifact has one answer per arm and names none.
+3. Fill in `grades.csv` and run `mise run eval:agents report --out DIR`, where
+   DIR holds both artifacts as `grading/` and `results/`: each arm shows its share of
+   correct answers (SC-007).

@@ -1,0 +1,4 @@
+{
+  "name": "ledger-lsp",
+  "description": "Connects ledger-lsp to Claude Code as the language server for Markdown"
+}

@@ -4,20 +4,25 @@
 //!
 //! Each run starts a fresh server on one corpus repository, then times
 //! definition, references and hover on sampled reference positions,
-//! completion one character before each such reference ends, and
+//! completion one character before each such reference ends, a workspace
+//! symbol search for each such reference's text, and
 //! diagnostics as didChange → publishDiagnostics for the edited file. Every
 //! response is checked against the library's own resolution, so work that
 //! did not happen (an empty answer) is counted as an error, not a fast sample.
 //!
 //! The query subcommands of spec 004 (`def`, `refs`) are timed as separate
 //! processes on the same references, process start and indexing included
-//! (SC-002); a run that does not exit 0 counts as an error.
+//! (SC-002); a run that does not exit 0 counts as an error. The edit hook is
+//! timed the same way on the same files (SC-008); a run whose diagnostics are
+//! not the library's for that feature or file counts as an error.
 
 #[path = "../tests/common/client.rs"]
 mod client;
 
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::time::Instant;
 
 use client::{Client, uri};
@@ -130,6 +135,16 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
     targets.sort();
     assert!(!targets.is_empty(), "{name}: nothing resolves");
     let files = ws.file_count();
+    // What the hook must report for an edited file: the diagnostics of its
+    // feature, or of the file alone when it is directly under `specs/`.
+    let scope = |p: &Path| {
+        let feature = ws.loc(p).unwrap().feature.as_ref();
+        feature.map_or_else(|| p.to_path_buf(), |f| f.to_path_buf())
+    };
+    let mut broken: BTreeMap<PathBuf, usize> = BTreeMap::new();
+    for p in ws.paths() {
+        *broken.entry(scope(p)).or_default() += ws.diagnostics(p).len();
+    }
 
     let mut ops: BTreeMap<&'static str, Op> = BTreeMap::new();
     let mut index_ms = Vec::new();
@@ -143,7 +158,7 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             .map(|_| targets[rng.next(targets.len())].clone())
             .collect();
         let mut lat: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
-        for (p, line, ch, ndefs, complete, _) in &picks {
+        for (p, line, ch, ndefs, complete, query) in &picks {
             let (ms, v) = timed(&mut c, |c| c.definition(p, *line, *ch));
             let ok = v.as_array().is_some_and(|a| a.len() == *ndefs);
             ops.entry("definition").or_default().errors += usize::from(!ok);
@@ -166,6 +181,12 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                 ops.entry("completion").or_default().errors +=
                     usize::from(v["items"].as_array().is_none_or(|a| a.is_empty()));
                 lat.entry("completion").or_default().push(ms);
+            }
+            // By name, as an agent holding only the reference's text asks.
+            if let Some((written, _)) = query {
+                let (ms, v) = timed(&mut c, |c| c.request("workspace/symbol", json!({ "query": written })));
+                ops.entry("symbol").or_default().errors += usize::from(v.as_array().is_none_or(|a| a.is_empty()));
+                lat.entry("symbol").or_default().push(ms);
             }
         }
         // Diagnostics: edit a document so its diagnostics change, and time
@@ -214,6 +235,26 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                 lat.entry(op).or_default().push(t.elapsed().as_secs_f64() * 1e3);
                 ops.entry(op).or_default().errors += usize::from(!out.status.success());
             }
+        }
+        // The edit hook as a process, on the files of the same references.
+        for (p, ..) in picks.iter().take(o.samples.min(30)) {
+            let event = json!({ "tool_input": { "file_path": p } }).to_string();
+            let t = Instant::now();
+            let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
+                .arg("hook")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .expect("run ledger-lsp hook");
+            child.stdin.take().unwrap().write_all(event.as_bytes()).unwrap();
+            let out = child.wait_with_output().unwrap();
+            lat.entry("hook").or_default().push(t.elapsed().as_secs_f64() * 1e3);
+            // One heading line, then one line per diagnostic; nothing if clean.
+            let shown = serde_json::from_slice::<Value>(&out.stdout).map_or(0, |v| {
+                let context = v["hookSpecificOutput"]["additionalContext"].as_str();
+                context.map_or(0, |c| c.lines().count() - 1)
+            });
+            ops.entry("hook").or_default().errors += usize::from(!out.status.success() || shown != broken[&scope(p)]);
         }
         for (op, mut v) in lat {
             v.sort_by(f64::total_cmp);

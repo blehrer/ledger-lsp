@@ -6,7 +6,8 @@
 //!   committed baseline in `tests/corpus/snapshots/`. A change in recognition
 //!   shows up as a reviewable diff; `UPDATE_SNAPSHOTS=1` accepts it.
 //!
-//! Without the corpus these tests skip, unless `LEDGER_REQUIRE_CORPUS=1`.
+//! Without the corpus, or in a debug build (minutes instead of seconds), these
+//! tests skip, unless `LEDGER_REQUIRE_CORPUS=1`, which `test:corpus` sets.
 
 use std::path::{Path, PathBuf};
 
@@ -15,14 +16,16 @@ use ledger_lsp::syntax::{Key, Kind, Role};
 use ledger_lsp::workspace::{Feature, Resolution, Workspace};
 
 fn corpus(name: &str) -> Option<PathBuf> {
+    let required = std::env::var_os("LEDGER_REQUIRE_CORPUS").is_some();
+    if cfg!(debug_assertions) && !required {
+        eprintln!("skipping: debug build; run mise run test:corpus");
+        return None;
+    }
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join(".corpus").join(name);
     if p.join("specs").is_dir() {
         return Some(p);
     }
-    assert!(
-        std::env::var_os("LEDGER_REQUIRE_CORPUS").is_none(),
-        "corpus {name} missing; run mise run fetch:corpus"
-    );
+    assert!(!required, "corpus {name} missing; run mise run fetch:corpus");
     eprintln!("skipping: corpus {name} not fetched");
     None
 }
@@ -461,5 +464,27 @@ fn queries_match_the_server_on_sampled_references() {
             asked += 1;
         }
         eprintln!("{name}: {asked} references asked");
+    }
+}
+
+/// Spec 004 FR-016: every definition is found by the name symbol search gives it.
+#[test]
+fn symbol_search_finds_every_definition_by_its_name() {
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root);
+        for f in ws.features() {
+            let Some(ns) = ws.namespace_for(f) else { continue };
+            for d in ws.ids(f) {
+                let query = format!("{ns}:{}", d.def.key.display());
+                let found = ws.find_symbols(&query);
+                assert!(
+                    found.iter().any(|s| s.path == d.path && s.range == d.def.range),
+                    "{name}: {query} does not find {}:{}",
+                    d.path.display(),
+                    d.def.range.start.line + 1
+                );
+            }
+        }
     }
 }

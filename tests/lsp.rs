@@ -506,3 +506,78 @@ fn completion_stays_quiet_on_prose_and_in_mermaid() {
     assert_eq!(labels(&complete(&mut c, &doc, line, 5)), Vec::<String>::new());
     c.shutdown();
 }
+
+/// (name, feature, file relative to specs/, line from 1) for each symbol.
+fn symbols(c: &mut Client, query: &str) -> Vec<(String, String, String, u64)> {
+    let root = uri(&fixture_root().join("specs"));
+    let v = c.request("workspace/symbol", serde_json::json!({ "query": query }));
+    let text = |v: &Value| v.as_str().unwrap().to_string();
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            let file = text(&s["location"]["uri"]);
+            (
+                text(&s["name"]),
+                text(&s["containerName"]),
+                file.strip_prefix(&root).unwrap().trim_start_matches('/').to_string(),
+                s["location"]["range"]["start"]["line"].as_u64().unwrap() + 1,
+            )
+        })
+        .collect()
+}
+
+fn names(c: &mut Client, query: &str) -> Vec<String> {
+    symbols(c, query).into_iter().map(|s| s.0).collect()
+}
+
+#[test]
+fn symbols_find_a_definition_by_name_in_every_feature() {
+    let mut c = start();
+    let sym = |name: &str, feature: &str, line: u64| {
+        (
+            name.to_string(),
+            feature.to_string(),
+            format!("{feature}/spec.md"),
+            line,
+        )
+    };
+    // Both definitions of a duplicate, each at its own line; ids by value.
+    let fr003 = vec![
+        sym("001:FR-003", "001-photo-albums", 21),
+        sym("002:FR-003", "002-sharing", 8),
+        sym("002:FR-003", "002-sharing", 9),
+    ];
+    assert_eq!(symbols(&mut c, "FR-003"), fr003);
+    assert_eq!(symbols(&mut c, "FR-3"), fr003);
+    assert_eq!(symbols(&mut c, "fr-003"), fr003);
+    // A namespace narrows it, by number or by name.
+    assert_eq!(symbols(&mut c, "001:FR-003"), fr003[..1]);
+    assert_eq!(symbols(&mut c, "001-photo-albums:FR-003"), fr003[..1]);
+    // A number two features share finds both, under names that tell them apart.
+    assert_eq!(
+        names(&mut c, "003:FR-001"),
+        ["003-import-a:FR-001", "003-import-b:FR-001"]
+    );
+    c.shutdown();
+}
+
+#[test]
+fn symbols_search_partial_names_and_whole_features() {
+    let mut c = start();
+    // Entities by any part of the name, the exact name first.
+    let photo = names(&mut c, "photo");
+    assert_eq!(photo[0], "001:Photo");
+    assert!(photo.contains(&"001:PhotoAlbum".to_string()), "{photo:?}");
+    // A partial id is a prefix.
+    assert_eq!(names(&mut c, "002:F"), Vec::<String>::new());
+    assert_eq!(names(&mut c, "002:FR"), ["002:FR-001", "002:FR-003", "002:FR-003"]);
+    // A namespace alone lists its feature.
+    let all = ["002:FR-001", "002:FR-003", "002:FR-003", "002:SC-001", "002:US1"];
+    assert_eq!(names(&mut c, "002"), all);
+    assert_eq!(names(&mut c, "002:"), all);
+    for nothing in ["FR-999", "099:FR-001", "no such thing"] {
+        assert_eq!(names(&mut c, nothing), Vec::<String>::new(), "{nothing}");
+    }
+    c.shutdown();
+}

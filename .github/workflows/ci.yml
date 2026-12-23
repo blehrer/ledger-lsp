@@ -22,6 +22,10 @@ env:
 jobs:
   # On pull requests, a job runs only when its inputs changed. Pushes to main
   # and manual runs run everything. A change to this file runs everything too.
+  # The pre-push hook (.githooks) runs the corpus eval and the newest Neovim, so
+  # a pull request from this repository runs corpus, nvim and vscode here only
+  # for changes to this file or that editor's client. Forks may not have the
+  # hooks on, so theirs run on any change to the inputs.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -30,16 +34,19 @@ jobs:
       pull-requests: read  # paths-filter lists the PR's files through the API
     outputs:
       os: ${{ github.event_name != 'pull_request' || steps.f.outputs.os == 'true' }}
-      corpus: ${{ github.event_name != 'pull_request' || steps.f.outputs.corpus == 'true' }}
-      nvim: ${{ github.event_name != 'pull_request' || steps.f.outputs.nvim == 'true' }}
-      nvim-demo: ${{ github.event_name != 'pull_request' || steps.f.outputs.nvim-demo == 'true' }}
-      vscode: ${{ github.event_name != 'pull_request' || steps.f.outputs.vscode == 'true' }}
+      corpus: ${{ github.event_name != 'pull_request' || steps.f.outputs.ci == 'true' || (github.event.pull_request.head.repo.fork && steps.f.outputs.corpus == 'true') }}
+      nvim: ${{ github.event_name != 'pull_request' || steps.f.outputs.ci == 'true' || steps.f.outputs.nvim-client == 'true' || (github.event.pull_request.head.repo.fork && steps.f.outputs.nvim == 'true') }}
+      nvim-demo: ${{ github.event_name != 'pull_request' || steps.f.outputs.nvim-client == 'true' }}
+      vscode: ${{ github.event_name != 'pull_request' || steps.f.outputs.ci == 'true' || steps.f.outputs.vscode-client == 'true' || (github.event.pull_request.head.repo.fork && steps.f.outputs.vscode == 'true') }}
+      agents: ${{ github.event_name != 'pull_request' || steps.f.outputs.agents == 'true' }}
     steps:
       - id: f
         if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         with:
           filters: |
+            ci:
+              - '.github/workflows/ci.yml'
             server: &server
               - 'src/**'
               - 'Cargo.toml'
@@ -64,7 +71,7 @@ jobs:
               - 'mise.toml'
               - 'mise-tasks/test/nvim'
               - 'mise-tasks/build/server'
-            nvim-demo:
+            nvim-client:
               - 'editors/nvim/**'
             vscode:
               - *server
@@ -73,6 +80,14 @@ jobs:
               - 'mise.toml'
               - 'mise-tasks/test/vscode'
               - 'mise-tasks/build/**'
+            vscode-client:
+              - 'editors/vscode/**'
+            agents:
+              - 'bench/agents/**'
+              - 'tests/agents/**'
+              - 'mise.toml'
+              - 'mise-tasks/test/agents'
+              - '.github/workflows/ci.yml'
 
   check:
     name: check (lints, secrets, workflows, tests, own specs)
@@ -167,6 +182,25 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: sudo apt-get update && sudo apt-get install -y xvfb
       - run: mise run test:vscode
+
+  # The agent benchmark's runner against a fake model API: no key, no cost.
+  # The benchmark itself is agents.yml.
+  agents:
+    name: agent benchmark runner (fake API)
+    needs: changes
+    if: needs.changes.outputs.agents == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # the frozen tag and the revision the tasks run on
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install_args: uv
+      - run: mise run test:agents
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   bench:
     name: benchmarks

@@ -26,7 +26,7 @@ decisions and [contracts/cli.md](./contracts/cli.md) for the commands.
 **Testing**:
 - `tests/cli.rs`: runs the binary on `tests/fixtures` and compares each query with the server's answer over stdio (`tests/common/client.rs`), and drives `hook` with hook events on stdin.
 - `tests/corpus.rs`: query parity on sampled corpus references (SC-001).
-- `benches/lsp.rs`: query p50 and p95 as separate processes (SC-002).
+- `benches/lsp.rs`: query and hook p50 and p95 as separate processes (SC-002, SC-008).
 
 **Target Platform**: Linux, macOS, Windows, as in 001
 
@@ -50,8 +50,8 @@ decisions and [contracts/cli.md](./contracts/cli.md) for the commands.
 | III. Test behavior | Tests run the binary as an agent does, and compare with the server over stdio. No unit tests of internal helpers. |
 | IV. Measured latency | Queries are not LSP operations, so the principle's list does not change; `bench` still reports their p50 and p95 per repository, with the machine and corpus revision, beside the LSP operations. |
 | V. Simplicity | Subcommands of the existing binary, no cache, no daemon, no new crate. The hook is a subcommand, not a script with a `jq` dependency. |
-| Task Conventions | Stories 1 and 2 add no task. Story 3 adds `eval:agents` and the target word `agents` to `mise-tasks/lint/tasks`, with the reason in that commit. |
-| Secrets and CI Permissions | No workflow or secret change. The benchmark's model access is the maintainer's own and never in CI (R8). |
+| Task Conventions | Stories 1 and 2 add no task. Story 3 adds `eval:agents`, `test:agents` and the target word `agents` to `mise-tasks/lint/tasks`, with the reason in that commit. |
+| Secrets and CI Permissions | Stories 1 and 2 change no workflow or secret. Story 3 adds the secret `ANTHROPIC_API_KEY` and a workflow started only by hand (R8); constitution 1.7.0 allows it. |
 
 **Gate**: passes.
 
@@ -95,7 +95,7 @@ docs/Agent-Setup.md         # new: queries and the hook for other repositories (
 
 **Structure Decision**: One new module, `src/query.rs`, holds the
 subcommands; `main.rs` only dispatches. Story 3's files (`bench/agents/`,
-`mise-tasks/eval/agents`, ripgrep in `mise.toml`) come with its tasks.
+`mise-tasks/eval/agents`) come with its tasks.
 
 ## Complexity Tracking
 

@@ -18,6 +18,10 @@ uv = "0.11.32"
 "aqua:gitleaks/gitleaks" = "8.30.1"
 "aqua:nektos/act" = "0.2.99"
 
+# `mise install` turns on the git hooks in .githooks (constitution, Git Hooks).
+[hooks]
+postinstall = "git config core.hooksPath .githooks"
+
 [env]
 LEDGER_LSP = "{{config_root}}/target/release/ledger-lsp"
 

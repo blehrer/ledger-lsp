@@ -97,10 +97,11 @@ Registered in `.claude/settings.json`:
 ```
 
 - Input: the event's JSON on stdin; only `tool_input.file_path` is read.
-- A path not inside a feature under a `specs/` directory: no output.
+- A path not under a `specs/` directory: no output.
 - Otherwise the strict check runs on the root, and the diagnostics in the
-  edited feature's files are kept. None: no output. Some: stdout is
+  edited feature's files are kept; for a file directly under `specs/`,
+  such as `specs/README.md`, that file's. None: no output. Some: stdout is
   `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"<lines>"}}`
   where `<lines>` are those diagnostics in `check`'s line form, under one
-  line naming the feature.
+  line naming the feature or the file.
 - Exit status is always 0, including on unreadable input (R6).
