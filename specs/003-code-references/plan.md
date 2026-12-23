@@ -1,6 +1,6 @@
 # Implementation Plan: Entity References in Code and Config Files
 
-**Branch**: `claude/spec-003-code-refs-179773062520318` (spec directory `003-code-references`) | **Date**: 2026-12-22 | **Spec**: [spec.md](./spec.md)
+**Branch**: `claude/spec-003-code-refs-179773062520318` (spec directory `003-code-references`) | **Date**: 2026-12-22, rebased on 0.4.0 on 2026-12-23 | **Spec**: [spec.md](./spec.md)
 
 ## Summary
 
@@ -71,8 +71,8 @@ a C compiler, which the native release runners have (R4).
 - One binary with no runtime grammar loading (FR-011).
 - References take exactly 001's forms, with no new syntax (FR-001).
 - Editor text wins over the disk while a document is open (FR-016).
-- Spec 003 implementation starts only after spec 004's task set is tagged
-  `agent-tasks-v1`.
+- Spec 003 implementation starts after spec 004's task set is tagged
+  `agent-tasks-v1`. The tag is on `0e468aa` (2026-12-22).
 
 **Scale/Scope**: The largest corpus repository has 9,821 files of listed
 types (112 MB). 489 of them can hold a reference (7.8 MB). The 21 types map

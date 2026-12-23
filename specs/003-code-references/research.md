@@ -20,6 +20,9 @@ The migration is mechanical:
 - `Url` becomes `ls_types::Uri`. `Uri::to_file_path` returns
   `Option<Cow<Path>>` and `Uri::from_file_path` returns `Option<Uri>`, so
   `path_of` and `location` keep their shapes.
+- `symbol` (workspace symbols, added on main in 0.4.0) returns
+  `Option<WorkspaceSymbolResponse>` instead of `Option<Vec<SymbolInformation>>`:
+  the same list, wrapped in `WorkspaceSymbolResponse::Flat`.
 - The release profile keeps unwinding on panic (no `panic = "abort"`),
   because R3 depends on it.
 
@@ -394,6 +397,14 @@ openelis's Playwright tests are an example:
 
 ## R13. Out of scope for this plan
 
+- **Spec 004's benchmark arm with spec 003** (004's FR-013) joins
+  `bench/agents/config.json` once a release has spec 003. That work belongs
+  to 004 story 3, and it needs two things this feature makes possible: arm
+  files without the `-pre-003` suffix, and a `.lsp.json` for the
+  language-server arm that maps the code extensions in
+  [contracts/code-regions.md](./contracts/code-regions.md), not only `.md`.
+- Workspace symbols (`find_symbols`, added in 0.4.0) list definitions, so
+  code files add nothing to them.
 - Spec 004's edit hook and queries stay on spec files. Code citations reach
   agents through `ledger-lsp check` (FR-008). Running the hook on code edits
   is a follow-up, once 004's benchmark baseline exists.
