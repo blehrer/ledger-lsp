@@ -143,10 +143,12 @@ jobs:
 
   # The only job that writes to the release. It runs no repository code:
   # it downloads what build and bench made and uploads it with gh.
+  # A build that fails or gets no machine doesn't hold back the others. Re-run
+  # the failed jobs, or run this workflow by hand with the tag, to add it.
   publish:
     name: publish to the release
     needs: [release-please, build, bench]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.bench.result == 'success' }}
+    if: ${{ !cancelled() && needs.build.result != 'skipped' && needs.bench.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write  # upload release assets, edit release notes
@@ -161,13 +163,24 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Upload assets
-        run: gh release upload "$TAG" dist/* --clobber
+        # A published file never changes, because its checksum may be pinned
+        # (bench/agents/config.json): a later run adds only what is missing.
+        run: |
+          gh release view "$TAG" --json assets -q '.assets[].name' >published.txt
+          for file in dist/*; do
+            if grep -qxF "$(basename "$file")" published.txt; then
+              echo "already published: $file"
+            else
+              gh release upload "$TAG" "$file"
+            fi
+          done
       - name: Append benchmarks to the release notes
         # Drops release-please's PR footer if it leaked into the notes, and the
         # benchmark section of an earlier run, so a re-run appends it once.
         run: |
           gh release view "$TAG" --json body -q .body >notes.md
-          python3 - notes.md "dist/bench-${TAG#ledger-lsp-}.md" <<'PY'
+          gh release download "$TAG" --pattern "bench-*.md" --dir published
+          python3 - notes.md "published/bench-${TAG#ledger-lsp-}.md" <<'PY'
           import re, sys
           notes, bench = sys.argv[1], sys.argv[2]
           body = open(notes).read().replace("\r\n", "\n").split("<!-- benchmarks -->")[0]
