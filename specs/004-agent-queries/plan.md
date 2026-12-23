@@ -26,7 +26,7 @@ decisions and [contracts/cli.md](./contracts/cli.md) for the commands.
 **Testing**:
 - `tests/cli.rs`: runs the binary on `tests/fixtures` and compares each query with the server's answer over stdio (`tests/common/client.rs`), and drives `hook` with hook events on stdin.
 - `tests/corpus.rs`: query parity on sampled corpus references (SC-001).
-- `benches/lsp.rs`: query p50 and p95 as separate processes (SC-002).
+- `benches/lsp.rs`: query and hook p50 and p95 as separate processes (SC-002, SC-008).
 
 **Target Platform**: Linux, macOS, Windows, as in 001
 

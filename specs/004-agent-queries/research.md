@@ -95,8 +95,10 @@ the distinction FR-005 asks for.
 **Decision**: `.claude/settings.json` registers a `PostToolUse` hook with
 matcher `Edit|Write`. It runs `ledger-lsp hook`, which reads the hook's JSON
 from stdin, takes `tool_input.file_path`, and does nothing unless that file
-is inside a feature under a `specs/` directory. Otherwise it runs the strict
-check on the root and keeps the diagnostics of the edited feature's files.
+is under a `specs/` directory (FR-008). Otherwise it runs the strict check on
+the root and keeps the diagnostics of the edited feature's files, or of the
+edited file alone when it sits directly under `specs/`, such as
+`specs/README.md`: that file belongs to no feature, but `check` reports it.
 When there are any, it prints
 `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":...}}`,
 one diagnostic per line in `check`'s form; when there are none, it prints

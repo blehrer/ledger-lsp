@@ -60,10 +60,11 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 **Independent Test**: Pipe hook events into `ledger-lsp hook` for a clean feature, a broken one and a path outside `specs/`.
 
-- [x] T015 [US2] `hook` in `src/query.rs` (research R6, contracts/cli.md, The edit hook): read data-model.md `Check hook event.file_path` from stdin; a path not inside a feature under a `specs/` directory prints nothing; otherwise run `check::report` on the parent of that `specs/` directory and keep the warnings and errors (the strict check) in the edited feature's files. None prints nothing; some print the `hookSpecificOutput` JSON whose `additionalContext` is one line naming the feature and then those lines (data-model.md `Hook result`). Exit 0 always, unreadable input included.
-- [x] T016 [US2] Hook tests in `tests/cli.rs` (SC-003, SC-004): a temporary repository like `tests/check.rs` builds; a clean feature gives no output; an undefined citation gives that line's diagnostic in `additionalContext`; a broken citation in another feature is not reported; a path outside `specs/` and invalid JSON give no output and exit 0.
+- [x] T015 [US2] `hook` in `src/query.rs` (research R6, contracts/cli.md, The edit hook): read data-model.md `Check hook event.file_path` from stdin; a path not under a `specs/` directory prints nothing; otherwise run `check::report` on the parent of that `specs/` directory and keep the warnings and errors (the strict check) in the edited feature's files, or in the edited file when it sits directly under `specs/`. None prints nothing; some print the `hookSpecificOutput` JSON whose `additionalContext` is one line naming the feature and then those lines (data-model.md `Hook result`). Exit 0 always, unreadable input included.
+- [x] T016 [US2] Hook tests in `tests/cli.rs` (SC-003, SC-004): a temporary repository like `tests/check.rs` builds; a clean feature gives no output; an undefined citation gives that line's diagnostic in `additionalContext`; a broken citation in another feature is not reported; a file directly under `specs/` gives its own diagnostics; a path outside `specs/` and invalid JSON give no output and exit 0.
 - [x] T017 [US2] Register the hook in `.claude/settings.json`: `PostToolUse`, matcher `Edit|Write`, command `"${CLAUDE_PROJECT_DIR}"/target/release/ledger-lsp hook`, timeout 10 (research R6).
 - [x] T018 [P] [US2] Write `docs/Agent-Setup.md` (FR-010): the query commands, exit statuses and JSON, and how another SpecKit repository installs the hook with the `ledger-lsp` on its PATH; link it from `docs/README.md` and `README.md`.
+- [x] T025 [P] [US2] Hook latency in `benches/lsp.rs` (SC-008): time `ledger-lsp hook` as a separate process on each corpus repository, for edits to sampled spec files, and report its p50 and p95 beside the queries; update `docs/Benchmark-Method.md`.
 
 **Checkpoint**: stories 1 and 2 both work; quickstart story 2 steps 1 to 3 pass.
 
@@ -74,8 +75,8 @@ No setup: the plan adds no crate, dependency, task or tool.
 **Independent Test**: `mise run test:agents` runs every arm against a fake model API and checks what each run records and can reach.
 
 - [x] T019 [US3] Add the target word `agents` to `mise-tasks/lint/tasks`, with the reason in the commit (constitution, Task Conventions).
-- [x] T020 [US3] Write the task set in `bench/agents/`: at least 12 tasks framed as real work, a third or more needing lookups in code, each with its prompt, repository revision and answer key (FR-011, SC-005). Drafted as v1 (15 tasks), not yet frozen.
-- [ ] T021 [US3] Freeze the set with the git tag `agent-tasks-v1` before spec 003's first implementation commit (FR-012).
+- [x] T020 [US3] Write the task set in `bench/agents/`: at least 12 tasks framed as real work, a third or more needing lookups in code, each with its prompt, repository revision and answer key (FR-011, SC-005). v1 (15 tasks), frozen as is (T021).
+- [x] T021 [US3] Freeze the set with the git tag `agent-tasks-v1` before spec 003's first implementation commit (FR-012). Tagged at 0e468aa.
 - [x] T022 [US3] Add `mise-tasks/eval/agents` and `bench/agents/run.py` (`setup`, `run`): run Claude Code headless per task and arm under the fresh-session rules of `bench/agents/README.md`, record data-model.md `Run result`, and name the tool versions, model, harness and revision (FR-013 to FR-015). The arms are `bare`, `commands-pre-003` and `lsp-tool-pre-003` in `bench/agents/config.json` and `bench/agents/arms/`.
 - [x] T026 [US3] Isolate each run in `bench/agents/run.py` and `bench/agents/Caddyfile` (research R8): a container that sees only the exported revision and its arm's tools, on a network whose only way out is the gateway, which holds the API key.
 - [x] T027 [US3] Write the blind grading sheet and add `report` in `bench/agents/run.py`: refuse a missing grade (SC-006) and print each arm's medians and share of correct answers (SC-007).
@@ -96,7 +97,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 - Phase 2 (T001 to T005) blocks both stories. T005 is independent of T001 to T004.
 - Story 1 (T006 to T014) needs Phase 2. T006 to T011 touch `src/query.rs` in order; T012 follows them; T013 and T014 can run beside T012.
-- Story 2 (T015 to T018) needs only T001 and T004 from Phase 2, not story 1. T018 can run any time after T015's behavior is fixed.
+- Story 2 (T015 to T018) needs only T001 and T004 from Phase 2, not story 1. T018 can run any time after T015's behavior is fixed. T025 needs T015 and T014's timing harness.
 - Story 3 needs stories 1 and 2 released (spec, Assumptions); T021 must land before spec 003's implementation begins. T019 comes before T022, and T022 before T026 to T029. T030 needs T029 on `main`; T031 needs spec 003.
 - Polish follows the stories it checks.
 

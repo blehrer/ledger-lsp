@@ -22,6 +22,12 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
   ask about (not a task's story marker, not a bare id at the top of
   `specs/`). Process start and indexing are included; a run that does not
   exit 0 counts as an error.
+- **hook**: the [edit hook](Agent-Setup.md#the-edit-hook-claude-code) as a
+  separate process, from writing the event on stdin to exit, for edits to the
+  files of the first 30 sampled references. Process start and indexing are
+  included; a run that does not exit 0, or does not report exactly as many
+  diagnostics as the library finds for that feature or file, counts as an
+  error.
 - 5 runs per repository, each with a new server. The table reports the
   median across runs of each run's p50 and p95, and the range of the p95.
 
@@ -64,6 +70,12 @@ Measured during development on a 4 vCPU Xeon 2.3 GHz container, 5 runs × 200 sa
   113 ms on OpenELIS at p50, all under 120 ms at p95 (2 runs × 30 samples).
   The lookup itself is the same sub-millisecond call the server makes. Spec
   004's SC-002 budget is 300 ms at p95.
+
+- **hook** costs the same as a query, since it too indexes once. In a run
+  that timed both (4 vCPU container, 2 runs × 30 samples) its p95 was 265 ms
+  on OpenELIS and 255 ms on speckit-companion, against 266 and 254 ms for
+  `query def`; that container was about twice as slow as the one behind the
+  query figures above. Spec 004's SC-008 budget is 300 ms at p95.
 
 The LSP operations are far under the targets in spec 001's SC-002 (p95 under 10 ms for queries, completion included, under
 50 ms for a diagnostics refresh). An index of references by target, or

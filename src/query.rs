@@ -193,7 +193,8 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
 }
 
 /// The `specs/` directory and the feature directory a path lies in, if it is
-/// inside a feature (the path itself may be the feature directory).
+/// inside a feature (the path itself may be the feature directory). For a
+/// file directly under `specs/`, the second path is the file itself.
 pub fn feature_of(path: &Path) -> Option<(PathBuf, PathBuf)> {
     let mut below: Option<&Path> = None;
     for dir in path.ancestors() {
@@ -439,8 +440,8 @@ fn answer(
 }
 
 /// The edit hook (contracts/cli.md, The edit hook): the strict check's
-/// diagnostics for the edited file's feature, as `PostToolUse` output, or
-/// nothing.
+/// diagnostics for the edited file's feature, or for the file alone when it
+/// sits directly under `specs/`, as `PostToolUse` output, or nothing.
 pub fn hook(input: &str) -> Option<String> {
     let event: Value = serde_json::from_str(input).ok()?;
     let file = Path::new(event["tool_input"]["file_path"].as_str()?);
@@ -449,8 +450,10 @@ pub fn hook(input: &str) -> Option<String> {
     } else {
         file.to_path_buf()
     };
-    let (specs, feature) = feature_of(&file)?;
-    let name = feature.file_name()?.to_str()?;
+    // The entry of `specs/` that was edited: a feature directory, or a file
+    // such as `specs/README.md`.
+    let (specs, entry) = feature_of(&file)?;
+    let name = entry.file_name()?.to_str()?;
     let (lines, _) = crate::check::report(std::slice::from_ref(&specs));
     // `check` prints paths with the platform's separator; the hook, like the
     // queries, prints `/`.
@@ -459,9 +462,8 @@ pub fn hook(input: &str) -> Option<String> {
         .filter_map(|l| {
             let (path, rest) = l.split_once(':')?;
             let path = slashed(Path::new(path));
-            path.strip_prefix(name)?
-                .starts_with('/')
-                .then(|| format!("specs/{path}:{rest}"))
+            let below = path.strip_prefix(name)?;
+            (below.is_empty() || below.starts_with('/')).then(|| format!("specs/{path}:{rest}"))
         })
         .collect();
     if lines.is_empty() {
