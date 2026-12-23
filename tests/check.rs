@@ -68,3 +68,23 @@ fn code_in_a_subdirectory_is_checked_against_the_specs_above_it() {
     assert_eq!(out.status.code(), Some(1));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn ambiguous_bare_ids_in_code_are_printed_and_pass_with_strict() {
+    let root = workspace("hint", "Implements FR-001.\n");
+    std::fs::create_dir_all(root.join("specs/002-b")).unwrap();
+    std::fs::write(root.join("specs/002-b/spec.md"), "- **FR-001**: Another thing.\n").unwrap();
+    std::fs::write(root.join("a.ts"), "// FR-001\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
+        .args(["check", "--strict"])
+        .arg(&root)
+        .output()
+        .unwrap();
+    let printed = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(
+        printed.starts_with("a.ts:1:4: ambiguous FR-001 has 2 definitions"),
+        "{printed}"
+    );
+    assert_eq!(out.status.code(), Some(0), "a hint never fails the check");
+    let _ = std::fs::remove_dir_all(&root);
+}

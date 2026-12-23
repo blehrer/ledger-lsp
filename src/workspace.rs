@@ -749,6 +749,7 @@ impl Workspace {
             message,
             ..Default::default()
         };
+        let in_code = self.loc(path).is_some_and(|l| matches!(l.role, FileRole::Code(_)));
         for r in self.refs(path) {
             let id = r.key.display();
             let d = match self.resolve(path, r) {
@@ -791,7 +792,13 @@ impl Workspace {
                 }
                 Resolution::AmbiguousDefinition(d) => diag(
                     r.range,
-                    DiagnosticSeverity::WARNING,
+                    // Code cites bare ids all the time, and most are defined
+                    // by many features (spec 003, FR-007).
+                    if in_code && r.namespace.is_none() {
+                        DiagnosticSeverity::HINT
+                    } else {
+                        DiagnosticSeverity::WARNING
+                    },
                     "ambiguous",
                     format!(
                         "{id} has {} definitions: {}",

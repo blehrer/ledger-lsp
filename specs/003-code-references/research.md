@@ -344,6 +344,16 @@ measured again with code included.
   everything.
 - Reverse-index targeting (planning idea 1): see R10.
 
+**Severity of ambiguous bare ids in code**: a hint, not 001's warning (the
+maintainer chose this on 2026-12-23). In the corpus's TypeScript, 1,148 of
+1,240 references are bare ids that several features define, so as warnings
+they would bury the rest. `ledger-lsp check` prints hints, and they never
+fail it, `--strict` included. Grouping them into one message per file was
+considered, on the condition that every reference still gets its own
+diagnostic when a user makes hints visible. The server can't tell: editors
+apply their severity settings on their side and don't send them, so a group
+would either replace the individual hints or repeat them.
+
 ## R10. Set aside until a benchmark asks
 
 - **Reverse index from entity to references** (planning idea 1):

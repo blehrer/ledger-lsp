@@ -34,7 +34,7 @@ Automated in `tests/lsp.rs`, over stdio.
 2. From a file outside `specs/`, definition on bare `FR-002` (only feature
    001 defines it) lands on that definition. On bare `FR-001` (several
    features define it), it offers every definition, and the file shows
-   `ambiguous`.
+   `ambiguous` as a hint.
 3. A JSON file in `specs/001-photo-albums/contracts/` resolves a bare id in
    feature 001 (FR-004).
 

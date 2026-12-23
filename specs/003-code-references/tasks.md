@@ -165,7 +165,7 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
 - [ ] T030 [US3] Diagnostics test in `tests/lsp.rs` on a temporary workspace (FR-007, story 3 scenarios 1 and 2):
   - an open `.ts` file citing an id its feature doesn't define gets `undefined`;
   - one citing a missing feature gets `undefined-parent`;
-  - a bare id that two features define gets `ambiguous`, with 001's severities.
+  - a bare id that two features define gets `ambiguous` as a hint (FR-007). The other codes, and `ambiguous` on a qualified id, have 001's severities.
 - [ ] T031 [US3] `check` test in `tests/check.rs` (FR-008, story 3 scenario 3): the same citations are reported with path, line, column and code, and the exit status follows `--strict` as for Markdown. `ledger-lsp check --strict specs` on this repository stays clean.
 
 **Checkpoint**: stories 1 to 3 work for TypeScript.

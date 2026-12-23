@@ -776,6 +776,34 @@ fn hover_and_definition_from_code_match_markdown() {
 }
 
 #[test]
+fn an_ambiguous_bare_id_in_code_is_a_hint_on_each_reference() {
+    let mut c = start();
+    let text = "// FR-001, then FR-001 again\n// 002:FR-003\n";
+    let severities = |c: &Client, path| -> Vec<(u64, u64, u64)> {
+        let mut v: Vec<_> = c.diagnostics[&uri(path)]
+            .iter()
+            .map(|d| {
+                assert_eq!(d["code"], "ambiguous", "{d}");
+                let start = &d["range"]["start"];
+                let at = |unit: &str| start[unit].as_u64().unwrap();
+                (at("line"), at("character"), d["severity"].as_u64().unwrap())
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    let (sample, readme) = (code("sample.ts"), spec("README.md"));
+    c.open_text(&sample, text);
+    c.open_text(&readme, text);
+    c.settle(Duration::from_millis(200));
+    // Hints (4) for bare ids; a qualified one is defined twice, a warning (2).
+    assert_eq!(severities(&c, &sample), [(0, 3, 4), (0, 16, 4), (1, 3, 2)]);
+    // In Markdown both are warnings.
+    assert_eq!(severities(&c, &readme), [(0, 3, 2), (0, 16, 2), (1, 3, 2)]);
+    c.shutdown();
+}
+
+#[test]
 fn completion_is_offered_in_comments_and_strings_only() {
     let mut c = start();
     let sample = code("sample.ts");
