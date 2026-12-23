@@ -13,6 +13,11 @@ integration test ([Editor Setup](Editor-Setup.md)): every CI run uploads a fresh
 one as the `nvim-demo` artifact, and `mise run test:nvim --container` (on an x86_64 Linux host) refreshes
 this copy.
 
+![ledger-lsp on the command line](media/cli-demo.gif)
+
+Nothing re-records the command line demo by itself: after a change to what the
+commands print, run `vhs docs/media/cli-demo.tape` with `ledger-lsp` on `PATH`.
+
 | Page | What it covers |
 | --- | --- |
 | [Reference Syntax](Reference-Syntax.md) | What counts as a definition and a reference |
