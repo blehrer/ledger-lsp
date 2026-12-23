@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Conventional Commits, which release-please derives versions from.
+set -euo pipefail
+subject=$(grep -v '^#' "$1" | sed -n '/[^[:space:]]/{p;q;}')
+types='feat|fix|docs|test|build|ci|chore|perf|refactor|style|revert'
+if printf '%s\n' "$subject" | grep -qE "^($types)(\([^()]+\))?!?: [^ ]|^(Merge|Revert|fixup!|squash!|amend!) "; then
+  exit 0
+fi
+echo "commit-msg: not a Conventional Commit: $subject" >&2
+echo "  expected 'type(scope): subject', type one of ${types//|/, }" >&2
+exit 1

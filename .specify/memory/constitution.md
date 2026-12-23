@@ -114,9 +114,23 @@ as a map of the project and wildcards select whole classes of work.
 - `eval:*` tasks are slow and judged by a person; they are never part of
   `test` or `check`.
 - `check` is the fast gate: `lint` and `test:server`. Editor and corpus tests
-  run in CI.
+  run in the pre-push hook and in CI (Git Hooks).
 - A task declares what it needs in `#MISE depends`, so each task runs on its
   own.
+
+## Git Hooks
+
+Checks run on the developer's machine first; CI is the backstop.
+
+- Hooks are plain scripts in `.githooks/`, turned on with git's own
+  `core.hooksPath`, which `mise install` and `scripts/cloud-setup.sh` set. No
+  hook manager.
+- `pre-commit` takes seconds and checks what is staged; `commit-msg` checks for
+  a Conventional Commit; `pre-push` runs the `mise` tasks for what the push
+  changes. A hook runs an existing task rather than its own copy of a check.
+- A hook can be skipped, so CI's `check` job runs on every pull request, and
+  every job runs on `main` before a release. What a hook cannot run (Windows,
+  macOS, other Neovim versions, VS Code) stays in CI.
 
 ## Development Workflow
 
@@ -133,4 +147,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.7.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-22
+**Version**: 1.8.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-23

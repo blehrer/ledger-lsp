@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# The checks CI would otherwise be first to run, for the parts of the
+# repository that the push changes. Pull requests from this repository rely on
+# it for the corpus eval and the editors (.github/workflows/ci.yml, `changes`).
+set -euo pipefail
+. "$(git rev-parse --show-toplevel)/.githooks/lib.sh"
+
+# stdin: one "<local ref> <local sha> <remote ref> <remote sha>" per ref.
+changed=
+tip=
+while read -r _ sha ref old; do
+  case $ref in refs/heads/*) ;; *) continue ;; esac # tags carry no new files
+  [ -n "${sha//0/}" ] || continue                   # a deleted branch
+  tip=$sha
+  if ! git merge-base --is-ancestor "$old" "$sha" 2>/dev/null; then
+    # A new branch or a rewritten one: everything it adds to main.
+    old=$(git merge-base "$sha" refs/remotes/origin/main 2>/dev/null || git hash-object -t tree /dev/null)
+  fi
+  changed+=$(git diff --name-only "$old" "$sha")$'\n'
+done
+[ -n "${changed//$'\n'/}" ] || exit 0
+
+if [ "$tip" != "$(git rev-parse HEAD)" ] || ! git diff --quiet HEAD; then
+  echo "pre-push: checking the working tree, which differs from what is pushed" >&2
+fi
+
+# Git points hooks at this repository through GIT_DIR and friends; the tasks
+# run git in others (the corpus).
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+
+server='^(src/|Cargo\.(toml|lock)$)'
+have gitleaks && run lint:secrets
+if touches "$changed" '^\.github/' && have actionlint && have zizmor; then
+  run lint:ci
+fi
+if touches "$changed" "$server|^(tests|benches)/|^mise\.toml$"; then
+  run lint:server
+  run test:server
+fi
+if touches "$changed" "$server|^specs/"; then
+  run build:server
+  run lint:specs
+fi
+if touches "$changed" "$server|^tests/corpus|^scripts/corpus\.sh$|^mise\.toml$|^mise-tasks/(test|fetch)/corpus$"; then
+  run fetch:corpus
+  run test:corpus
+fi
+if touches "$changed" "$server|^tests/fixtures/|^editors/nvim/|^mise\.toml$|^mise-tasks/(test/nvim|build/server)$" && have nvim; then
+  run build:server
+  run test:nvim
+fi
