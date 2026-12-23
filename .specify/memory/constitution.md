@@ -77,9 +77,10 @@ dependency gets as little as possible.
   credential files (`.env*`, `.secrets`, `.vars`, `*.pem`, `*.key`) stay in `.gitignore`.
 - Two secrets are stored; any other needs an amendment here.
   - `RELEASE_PLEASE_TOKEN`: a fine-grained token for this repository only,
-    with Contents and Pull requests read and write. Only release-please and
-    CI's release-PR merge job read it; neither runs repository code. It exists
-    because a PR or merge made with `github.token` starts no workflows.
+    with Contents and Pull requests read and write. Only release-please
+    reads it, in a job that runs no repository code. It exists because a PR
+    made with `github.token` starts no workflows, so the release PR would get
+    no CI.
   - `ANTHROPIC_API_KEY`: pays for the agent benchmark. Only `agents.yml` reads
     it, a workflow started by hand and never by a push or pull request, in the
     one step that runs the agents. That step hands it to a gateway container;
@@ -147,4 +148,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.8.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-23
+**Version**: 1.8.1 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-23

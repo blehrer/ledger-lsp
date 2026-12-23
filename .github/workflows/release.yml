@@ -1,5 +1,6 @@
 # SemVer releases from Conventional Commits. release-please keeps a release PR
-# open on main; merging it tags vX.Y.Z, and this workflow then attaches
+# open on main; a maintainer merges it when a release is worth making, which
+# tags ledger-lsp-vX.Y.Z, and this workflow then attaches
 # binaries, .vsix packages and that version's benchmarks (assets and notes).
 # A manual run (workflow_dispatch) does the same for a tag that already has a
 # release, e.g. to finish one whose build failed.
@@ -47,7 +48,7 @@ jobs:
       - id: rp
         uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
-          # A PR or merge made with github.token starts no workflows, so the
+          # A PR made with github.token starts no workflows, so the
           # release PR would get no CI. RELEASE_PLEASE_TOKEN (constitution,
           # Secrets and CI Permissions) avoids that; without it, github.token.
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
