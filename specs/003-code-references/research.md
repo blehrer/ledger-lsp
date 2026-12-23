@@ -61,6 +61,8 @@ are needed with either one.
 - When the scan finishes, the task takes the write lock once, calls the
   existing `State::adopt`, logs `ledger-lsp indexed N files`, and publishes
   diagnostics for the paths `adopt` returns.
+- `main` shuts the runtime down without waiting for a scan that is still
+  running, so an editor that quits early isn't held up.
 
 While the scan runs:
 - `did_open` and `did_change` index into the current `Workspace`, which holds
@@ -319,8 +321,9 @@ changed (its keys, positions and texts). After an edit:
 - if they didn't, recompute only the edited file.
 
 Code files define nothing, so typing in a code file always recomputes one
-file. The computation runs under the read lock, and only the
-`published` bookkeeping takes the write lock.
+file. The computation runs under the read lock. What was last published has
+a mutex of its own, held until the diagnostics are sent, so an older set
+never arrives after a newer one now that the scan task publishes too.
 
 **Rationale**: A whole-root refresh costs about 4 ms today on Markdown alone.
 With up to 10x the referencing files, it would run on every keystroke in any

@@ -77,6 +77,14 @@ Progress reporting (`window/workDoneProgress`) is a client capability rather
 than a server one. With it the server could show "indexing specs" during the
 first scan.
 
+## While indexing, and on failure
+
+- The first scan runs in the background. Requests are answered at once from
+  the open documents, and diagnostics are published when the scan is done.
+- A handler that panics fails only its own request, with error `-32603`
+  (InternalError), and logs the panic message to the client. A file whose
+  parse panics during the scan is logged and left out.
+
 ## Client capabilities that matter here
 
 | Client capability | Why it matters |
@@ -102,4 +110,3 @@ ledger-lsp yet; each is noted with the change that would make it worth it.
 | --- | --- | --- |
 | Rope for document text (for example the `ropey` crate) | Text stored as a balanced tree of chunks: cheap edits in the middle of a file, and fast conversion between byte offsets, lines and UTF-16 columns | The server moves from full to incremental `textDocumentSync`, or indexes large non-Markdown files (spec 003) |
 | `DashMap` for shared tables | A concurrent hash map split into shards, so requests read and write without one global lock | Benchmarks show requests waiting on the `RwLock<State>` in `src/server.rs`, for example when long scans overlap with editing |
-| Panic guard around handlers | Catch a panic in one request handler, log it, and answer that request with an error. Today tower-lsp-server runs every handler on one task, so a panic stops the server, and the `.unwrap()` on the state lock would fail every later request | Before code paths grow that assume the index is consistent, such as spec 003's parsers for many languages |

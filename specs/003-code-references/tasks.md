@@ -57,31 +57,31 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
 
 ### Server: background scan and panic guard (FR-015, FR-016, research R2, R3)
 
-- [ ] T007 In `src/server.rs`, make `Backend.state` an `Arc<RwLock<State>>` (data-model.md Server State `Backend.state`). Route every lock through `read()` and `write()` helpers that recover from poisoning with `unwrap_or_else(PoisonError::into_inner)`, and remove every `.unwrap()` on the lock.
-- [ ] T008 In `src/server.rs`, add the handler guard: run each handler's synchronous body under `catch_unwind`.
+- [x] T007 In `src/server.rs`, make `Backend.state` an `Arc<RwLock<State>>` (data-model.md Server State `Backend.state`). Route every lock through `read()` and `write()` helpers that recover from poisoning with `unwrap_or_else(PoisonError::into_inner)`, and remove every `.unwrap()` on the lock.
+- [x] T008 In `src/server.rs`, add the handler guard: run each handler's synchronous body under `catch_unwind`.
   - A request that panics returns JSON-RPC `-32603` with the message `ledger-lsp internal error in <method>`, and sends a `window/logMessage` (Error) with the panic message.
   - A notification that panics is logged the same way.
   - Wrap every handler. Keep each `.await` outside the guard (contracts/server.md, Failure).
-- [ ] T009 [P] Unit tests in `src/server.rs` (research R3, Testing):
+- [x] T009 [P] Unit tests in `src/server.rs` (research R3, Testing):
   - a panicking closure gives `-32603`;
   - a lock poisoned by a panicking writer still serves reads and writes.
-- [ ] T010 Background scan in `src/server.rs` (research R2, contracts/server.md Startup):
+- [x] T010 Background scan in `src/server.rs` (research R2, contracts/server.md Startup):
   - `initialized` registers the watchers, then spawns a task that runs `scan` over every root in `tokio::task::spawn_blocking`, and returns at once.
   - When the scan finishes, the task calls `State::adopt` under one write lock, logs `ledger-lsp indexed N files`, and publishes the paths `adopt` returns.
   - `publish` sends nothing while `State.scanned` is false (data-model.md Server State `State.scanned`).
   - Write next to the handlers the invariant that each notification handler changes `State` before its first `.await`.
-- [ ] T011 Test in `tests/lsp.rs`, on a temporary root with enough generated feature files that the scan takes well over the time of one request (contracts/server.md, While the initial index runs). Right after `initialized`, `didOpen` a document and hover in it:
+- [x] T011 Test in `tests/lsp.rs`, on a temporary root with enough generated feature files that the scan takes well over the time of one request (contracts/server.md, While the initial index runs). Right after `initialized`, `didOpen` a document and hover in it:
   - the hover answers from the open document before the `indexed` log;
   - no `publishDiagnostics` arrives before that log;
   - complete diagnostics arrive after it (FR-015).
-- [ ] T012 Test in `tests/lsp.rs` for FR-016 during the scan:
+- [x] T012 Test in `tests/lsp.rs` for FR-016 during the scan:
   - change an open document's file on disk and send the watched-file event: hover keeps the editor text;
   - after `didClose`, hover reflects the disk;
   - after the swap, a file closed during the scan holds its disk text.
-- [ ] T013 Change `Workspace::update` in `src/workspace.rs` to parse before it detaches the old entry (research R3) and to return whether the file's definitions changed (research R9). Update the callers in `src/server.rs`, `src/check.rs`, `src/query.rs`, `tests/corpus.rs` and `benches/lsp.rs`.
-- [ ] T014 Targeted diagnostics in `src/server.rs` (research R9, contracts/server.md Diagnostics after an edit):
+- [x] T013 Change `Workspace::update` in `src/workspace.rs` to parse before it detaches the old entry (research R3) and to return whether the file's definitions changed (research R9). Update the callers in `src/server.rs`, `src/check.rs`, `src/query.rs`, `tests/corpus.rs` and `benches/lsp.rs`.
+- [x] T014 Targeted diagnostics in `src/server.rs` (research R9, contracts/server.md Diagnostics after an edit):
   - an edit whose definitions changed re-checks the whole root, and any other edit re-checks only its file;
-  - diagnostics are computed under the read lock, and `State.published` is updated under the write lock (data-model.md Server State `State.published`);
+  - diagnostics are computed under the read lock, and what was published is kept under a mutex of its own (data-model.md Server State `Backend.published`);
   - `tests/lsp.rs` `edits_update_diagnostics_across_files` still passes, and a new test shows that a prose-only edit to a spec republishes nothing elsewhere.
 
 ### Recognition core (FR-001, FR-009, FR-011, research R6, R7, R8)

@@ -30,10 +30,21 @@ pub fn fixture_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
+fn is_log(msg: &Value, needle: &str) -> bool {
+    msg["method"] == "window/logMessage" && msg["params"]["message"].as_str().unwrap_or("").contains(needle)
+}
+
 impl Client {
     /// Starts `ledger-lsp`, initializes it on `root`, and waits until the
     /// initial index is published.
     pub fn start(root: &Path) -> Client {
+        let mut c = Client::start_indexing(root);
+        c.wait_indexed();
+        c
+    }
+
+    /// Starts `ledger-lsp` on `root` and returns while it indexes.
+    pub fn start_indexing(root: &Path) -> Client {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -85,7 +96,6 @@ impl Client {
             }),
         );
         c.notify("initialized", json!({}));
-        c.wait_for_log("indexed");
         c
     }
 
@@ -149,12 +159,26 @@ impl Client {
         }
     }
 
+    /// Waits until the initial index is swapped in.
+    pub fn wait_indexed(&mut self) {
+        if !self.is_indexed() {
+            self.wait_for_log("indexed");
+        }
+    }
+
+    /// Whether the log saying that the initial index is complete has arrived.
+    /// Reads what the server has already sent, and nothing later.
+    pub fn is_indexed(&mut self) -> bool {
+        while let Some(msg) = self.recv(Instant::now()) {
+            self.pending.push(msg);
+        }
+        self.pending.iter().any(|m| is_log(m, "indexed"))
+    }
+
     fn wait_for_log(&mut self, needle: &str) {
         let deadline = Instant::now() + Duration::from_secs(60);
         loop {
-            let msg = self.recv(deadline).expect("index log");
-            if msg["method"] == "window/logMessage" && msg["params"]["message"].as_str().unwrap_or("").contains(needle)
-            {
+            if is_log(&self.recv(deadline).expect("index log"), needle) {
                 return;
             }
         }
@@ -185,7 +209,10 @@ impl Client {
     }
 
     pub fn open(&mut self, path: &Path) {
-        let text = std::fs::read_to_string(path).unwrap();
+        self.open_text(path, &std::fs::read_to_string(path).unwrap());
+    }
+
+    pub fn open_text(&mut self, path: &Path, text: &str) {
         self.notify(
             "textDocument/didOpen",
             json!({ "textDocument": { "uri": uri(path), "languageId": "markdown", "version": 1, "text": text } }),

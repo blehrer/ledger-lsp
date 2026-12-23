@@ -205,11 +205,17 @@ impl Workspace {
             .map(|(p, _)| p.as_path())
     }
 
-    /// Indexes `text` as the contents of `path`. Returns false if the path is
-    /// not a SpecKit document.
+    /// Indexes `text` as the contents of `path`, if it is a SpecKit document.
+    /// Returns whether that can change what references in other files resolve
+    /// to: a definition changed, or a feature appeared (research R9).
+    ///
+    /// Parsing comes first, so a parser that panics leaves the old entry whole.
     pub fn update(&mut self, path: &Path, text: &str) -> bool {
         let Some(loc) = classify(path) else { return false };
         let parsed = syntax::parse(text, loc.role);
+        let old = self.files.get(path).map_or(&[][..], |f| &f.parsed.defs);
+        let changed =
+            old != parsed.defs.as_slice() || loc.feature.as_ref().is_some_and(|d| !self.features.contains_key(d));
         self.detach(path);
         let feature = loc.feature.clone();
         self.files.insert(
@@ -239,17 +245,21 @@ impl Workspace {
             f.files.insert(path.to_path_buf());
             self.rebuild_feature(&dir, Some(path));
         }
-        true
+        changed
     }
 
-    pub fn remove(&mut self, path: &Path) {
-        if let Some(dir) = self.detach(path) {
-            if self.features.get(&dir).is_some_and(|f| f.files.is_empty()) {
-                self.features.remove(&dir);
-            } else {
-                self.rebuild_feature(&dir, None);
-            }
+    /// Drops `path` from the index. Returns the same as [`Self::update`].
+    pub fn remove(&mut self, path: &Path) -> bool {
+        let had_defs = self.defs(path).next().is_some();
+        let Some(dir) = self.detach(path) else {
+            return false;
+        };
+        if self.features.get(&dir).is_some_and(|f| f.files.is_empty()) {
+            self.features.remove(&dir);
+            return true;
         }
+        self.rebuild_feature(&dir, None);
+        had_defs
     }
 
     fn detach(&mut self, path: &Path) -> Option<Arc<Path>> {
@@ -1294,7 +1304,8 @@ mod tests {
     fn ws(files: &[(&str, &str)]) -> Workspace {
         let mut ws = Workspace::new();
         for (p, t) in files {
-            assert!(ws.update(Path::new(p), t), "{p} not indexed");
+            ws.update(Path::new(p), t);
+            assert!(ws.loc(Path::new(p)).is_some(), "{p} not indexed");
         }
         ws
     }
@@ -1657,8 +1668,8 @@ mod tests {
         let spec = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b"/r\xe9/specs/001-a/spec.md"));
         let doc = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b"/r\xe9/specs/002-b/spec.md"));
         let mut ws = Workspace::new();
-        assert!(ws.update(&spec, "- **FR-001**: One thing\n"));
-        assert!(ws.update(&doc, "see FR-0\n"));
+        ws.update(&spec, "- **FR-001**: One thing\n");
+        ws.update(&doc, "see FR-0\n");
         let items = ws.completion(&doc, at(0, 8), true);
         assert_eq!(items.len(), 1);
         let item = ws.completion_resolve(items.into_iter().next().unwrap());

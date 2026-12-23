@@ -581,3 +581,104 @@ fn symbols_search_partial_names_and_whole_features() {
     }
     c.shutdown();
 }
+
+// ---- Indexing in the background (spec 003, FR-015 and FR-016) ----
+
+/// A workspace whose first scan takes far longer than one request: many
+/// long files, each ending in a citation of an id its feature doesn't define.
+fn slow_workspace(name: &str) -> PathBuf {
+    let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&root);
+    let tasks = "Covers 001:FR-001 and says no more about it\n".repeat(150) + "FR-404\n";
+    for n in 1..=150 {
+        let dir = root.join(format!("specs/{n:03}-f"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("tasks.md"), &tasks).unwrap();
+    }
+    std::fs::write(root.join("specs/001-f/spec.md"), "- **FR-001**: On disk\n").unwrap();
+    root
+}
+
+fn hover_text(c: &mut Client, path: &std::path::Path, line: u32, ch: u32) -> String {
+    let h = c.hover(path, line, ch);
+    h["contents"]["value"].as_str().unwrap_or_default().to_string()
+}
+
+#[test]
+fn requests_are_answered_while_the_first_index_runs() {
+    let root = slow_workspace("indexing");
+    let spec = root.join("specs/001-f/spec.md");
+    let mut c = Client::start_indexing(&root);
+    c.open_text(&spec, "- **FR-001**: In the editor\n\nSee FR-001 and 002:SC-009\n");
+    let hover = hover_text(&mut c, &spec, 2, 5);
+    assert!(
+        !c.is_indexed(),
+        "the index was done before the hover; make the workspace larger"
+    );
+    assert!(hover.contains("In the editor"), "{hover}");
+    // A partial index would call 002 missing.
+    assert!(c.diagnostics.is_empty(), "published early: {:?}", c.diagnostics);
+
+    c.wait_indexed();
+    let open = c.wait_diagnostics(&uri(&spec));
+    assert_eq!(codes(&open), [(2, "undefined".to_string())]);
+    // Files only the scan read are complete too.
+    let last = uri(&root.join("specs/150-f/tasks.md"));
+    if !c.diagnostics.contains_key(&last) {
+        c.wait_diagnostics(&last);
+    }
+    assert!(hover_text(&mut c, &spec, 2, 5).contains("In the editor"));
+    c.shutdown();
+}
+
+#[test]
+fn the_editor_text_wins_over_the_disk_during_and_after_the_first_index() {
+    let root = slow_workspace("precedence");
+    let spec = root.join("specs/001-f/spec.md");
+    let mut c = Client::start_indexing(&root);
+    c.open_text(&spec, "- **FR-001**: In the editor\n");
+    std::fs::write(&spec, "- **FR-001**: Changed on disk\n").unwrap();
+    let changed = serde_json::json!({ "changes": [{ "uri": uri(&spec), "type": 2 }] });
+    c.notify("workspace/didChangeWatchedFiles", changed.clone());
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("In the editor"));
+    // Closed during the scan: the disk text, now and after the swap.
+    c.notify(
+        "textDocument/didClose",
+        serde_json::json!({ "textDocument": { "uri": uri(&spec) } }),
+    );
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("Changed on disk"));
+    assert!(
+        !c.is_indexed(),
+        "the index was done too early; make the workspace larger"
+    );
+    c.wait_indexed();
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("Changed on disk"));
+
+    // The same after the index is complete.
+    c.open_text(&spec, "- **FR-001**: Edited again\n");
+    std::fs::write(&spec, "- **FR-001**: On disk again\n").unwrap();
+    c.notify("workspace/didChangeWatchedFiles", changed);
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("Edited again"));
+    c.notify(
+        "textDocument/didClose",
+        serde_json::json!({ "textDocument": { "uri": uri(&spec) } }),
+    );
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("On disk again"));
+    c.shutdown();
+}
+
+#[test]
+fn an_edit_that_changes_no_definition_rechecks_only_its_file() {
+    let mut c = start();
+    let s = spec("002-sharing/spec.md");
+    c.open(&s);
+    c.settle(Duration::from_millis(200));
+    c.diagnostics.clear();
+    let text = std::fs::read_to_string(&s).unwrap() + "\nProse citing FR-998\n";
+    c.change(&s, 2, &text);
+    let own = c.wait_diagnostics(&uri(&s));
+    assert!(own.iter().any(|d| d["message"].as_str().unwrap().contains("FR-998")));
+    c.settle(Duration::from_millis(200));
+    assert_eq!(c.diagnostics.keys().collect::<Vec<_>>(), [&uri(&s)]);
+    c.shutdown();
+}

@@ -55,7 +55,7 @@ file is parsed, and what remains of it is `masked`.
 | `Backend.state` | `RwLock<State>` becomes `Arc<RwLock<State>>`, shared with the scan task |
 | `State.scanned` | Exists. Also gates publishing: no diagnostics before the swap (R2) |
 | `State.dirty` | Exists. Also gets the paths that watched-file events and `didClose` touch during the scan |
-| `State.published` | Exists. Updated under the write lock after diagnostics are computed under the read lock (R9) |
+| `State.published` | Moves to `Backend.published`, behind its own async mutex. The mutex is held while diagnostics are computed (under the read lock) and sent, so the later of two edits always has the last word (R9) |
 
 **Lifecycle of the initial index**
 
