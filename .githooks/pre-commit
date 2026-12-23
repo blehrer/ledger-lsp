@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Seconds, on every commit: what is staged, not what is in the working tree.
+# Turned on by `git config core.hooksPath .githooks` (`mise install` runs it).
+set -euo pipefail
+. "$(git rev-parse --show-toplevel)/.githooks/lib.sh"
+
+if have gitleaks; then
+  tool gitleaks git --no-banner --log-level warn --redact --pre-commit --staged .
+fi
+
+staged=$(git diff --cached --name-only --diff-filter=d)
+if touches "$staged" '\.rs$|^rustfmt\.toml$|^mise-tasks/'; then
+  tree=$(mktemp -d)
+  trap 'rm -rf "$tree"' EXIT
+  git checkout-index --all --prefix="$tree/"
+  cd "$tree"
+  touches "$staged" '^mise-tasks/' && bash mise-tasks/lint/tasks
+  if touches "$staged" '\.rs$|^rustfmt\.toml$'; then
+    cargo fmt --check || { echo "pre-commit: run 'mise run fmt' (cargo fmt) and stage the result" >&2; exit 1; }
+  fi
+fi

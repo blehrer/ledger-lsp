@@ -48,13 +48,17 @@ overrides the bundled binary.
 Tools are in [`mise.toml`](mise.toml), tasks in [`mise-tasks/`](mise-tasks) (`test/nvim` is `test:nvim`); `mise tasks` lists them.
 
 ```sh
-mise install              # includes the Spec Kit CLI (specify), pinned
+mise install              # pinned tools, and turns on the git hooks in .githooks
 mise run check            # fmt, clippy, task names, workflows, secrets, unit + stdio e2e, own specs
 mise run test:corpus      # eval on pinned real Spec Kit repositories
 mise run test:nvim        # headless Neovim e2e
 mise run test:vscode      # VS Code e2e
 mise run bench            # p50/p95 per LSP operation
 ```
+
+Without mise, turn the hooks on with `git config core.hooksPath .githooks`.
+They check formatting, secrets and the message on commit, and lints, server
+tests, corpus and Neovim on push, for the files that changed.
 
 The project is specified with Spec Kit in
 [`specs/001-ledger-lsp`](specs/001-ledger-lsp/spec.md); the BNF grammars are

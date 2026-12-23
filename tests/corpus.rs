@@ -6,7 +6,8 @@
 //!   committed baseline in `tests/corpus/snapshots/`. A change in recognition
 //!   shows up as a reviewable diff; `UPDATE_SNAPSHOTS=1` accepts it.
 //!
-//! Without the corpus these tests skip, unless `LEDGER_REQUIRE_CORPUS=1`.
+//! Without the corpus, or in a debug build (minutes instead of seconds), these
+//! tests skip, unless `LEDGER_REQUIRE_CORPUS=1`, which `test:corpus` sets.
 
 use std::path::{Path, PathBuf};
 
@@ -15,14 +16,16 @@ use ledger_lsp::syntax::{Key, Kind, Role};
 use ledger_lsp::workspace::{Feature, Resolution, Workspace};
 
 fn corpus(name: &str) -> Option<PathBuf> {
+    let required = std::env::var_os("LEDGER_REQUIRE_CORPUS").is_some();
+    if cfg!(debug_assertions) && !required {
+        eprintln!("skipping: debug build; run mise run test:corpus");
+        return None;
+    }
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join(".corpus").join(name);
     if p.join("specs").is_dir() {
         return Some(p);
     }
-    assert!(
-        std::env::var_os("LEDGER_REQUIRE_CORPUS").is_none(),
-        "corpus {name} missing; run mise run fetch:corpus"
-    );
+    assert!(!required, "corpus {name} missing; run mise run fetch:corpus");
     eprintln!("skipping: corpus {name} not fetched");
     None
 }

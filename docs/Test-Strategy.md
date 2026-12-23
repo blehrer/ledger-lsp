@@ -15,6 +15,21 @@ prove it works on the real artifact; explain the number.
 | Benchmarks (`benches/lsp.rs`) | a real process on the corpus | p50/p95 per operation, with every response checked |
 | Agent benchmark runner (`tests/agents`) | `eval:agents` with real containers and a fake model API | measures, fresh sessions, no network or key in the agent's container, a grading sheet that names no arm |
 
+## Where each check runs
+
+| | On commit | On push | Pull request | `main` |
+| --- | --- | --- | --- | --- |
+| Formatting, staged secrets, task names, commit message | yes | | | |
+| Lints, own specs, server tests (`check`) | | changed parts | yes | yes |
+| Server tests on macOS and Windows | | | on server or test changes | yes |
+| Corpus eval | | changed parts | forks | yes |
+| Neovim | | newest, headless | forks, client changes | yes, every version |
+| VS Code | | | forks, client changes | yes |
+
+The first two columns are the git hooks in `.githooks/`. They run a check only
+where its tool is installed and say when they skip one. A change to `ci.yml`
+runs every job.
+
 ## Does a test fail when the behavior breaks?
 
 A test that keeps passing when the behavior breaks proves nothing. Two ways

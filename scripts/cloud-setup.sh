@@ -15,6 +15,10 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 step() { "$@" || echo "setup: '$*' failed (exit $?)"; }
 
+# The repository's git hooks (.githooks). Global, so they are on in every clone
+# this container makes, even when the tool installs below fail.
+step git config --global core.hooksPath .githooks
+
 # VS Code and xvfb for `mise run test:vscode`
 if [ ! -f /etc/apt/sources.list.d/vscode.list ]; then
   curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > /usr/share/keyrings/microsoft.gpg
