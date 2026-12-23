@@ -23,7 +23,8 @@ References inside ```` ```mermaid ```` fences are ignored.
 ## Install
 
 Download a binary, or a `.vsix` with the binary bundled, from
-[Releases](https://github.com/blehrer/ledger-lsp/releases), or build it:
+[Releases](https://github.com/blehrer/ledger-lsp/releases), or build it
+(needs a C compiler, for the bundled parsers):
 
 ```sh
 cargo install --git https://github.com/blehrer/ledger-lsp

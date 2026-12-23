@@ -12,11 +12,38 @@ exclude = [".corpus/", "editors/", ".specify/", ".claude/"]
 
 [dependencies]
 aho-corasick = "1.1"
+# The two Groovy grammar crates export the same C symbol; only this one
+# separates interpolation from the string around it.
+dekobon-tree-sitter-groovy = "0.9"
 ignore = "0.4"
 regex = "1.13"
 serde_json = "1"
 tokio = { version = "1", features = ["io-std", "macros", "rt-multi-thread"] }
 tower-lsp-server = "0.23"
+tree-sitter = "0.27"
+tree-sitter-bash = "0.25"
+tree-sitter-c = "0.24"
+tree-sitter-c-sharp = "0.25"
+tree-sitter-containerfile = "0.9"
+tree-sitter-cpp = "0.23"
+tree-sitter-go = "0.25"
+tree-sitter-hcl = "1.1"
+tree-sitter-java = "0.23"
+tree-sitter-javascript = "0.25"
+tree-sitter-json = "0.24"
+tree-sitter-kotlin-ng = "1.1"
+tree-sitter-language = "0.1"
+tree-sitter-lua = "0.5"
+tree-sitter-python = "0.25"
+tree-sitter-rust = "0.24"
+tree-sitter-sequel = "0.3"
+tree-sitter-toml-ng = "0.7"
+tree-sitter-typescript = "0.23"
+tree-sitter-xml = "0.7"
+tree-sitter-yaml = "0.7"
+
+[build-dependencies]
+cc = "1"
 
 [dev-dependencies]
 

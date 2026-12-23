@@ -42,10 +42,10 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
   - `symbol` returns `WorkspaceSymbolResponse::Flat`.
 - [x] T003 [P] Move the imports in `tests/common/client.rs`, `tests/corpus.rs` and `benches/lsp.rs` to `tower_lsp_server::ls_types`. `mise run check` passes, and every test of 001, 002 and 004 passes unchanged (quickstart section 0, SC-005).
 - [x] T004 In the same commit as T001 to T003, amend `.specify/memory/constitution.md`: in Delivery Constraints, "`tower-lsp`" becomes "`tower-lsp-server`", and the version goes from 1.8.0 to 1.9.0, with the reason in the commit message. Update `CLAUDE.md` ("A Rust (tower-lsp) language server"), and the mentions of tower-lsp in `docs/LSP-Capabilities.md` and `README.md`.
-- [ ] T005 Add the grammars to `Cargo.toml` at the versions in research R4:
+- [x] T005 Add the grammars to `Cargo.toml` at the versions in research R4:
   - `tree-sitter` 0.27 and `tree-sitter-language` 0.1;
   - one crate per row of R4's table, using `dekobon-tree-sitter-groovy` and not `tree-sitter-groovy`.
-- [ ] T006 Vendor the Go-template grammar (research R5):
+- [x] T006 Vendor the Go-template grammar (research R5):
   - copy `src/parser.c`, `src/tree_sitter/parser.h` and `LICENSE` from `ngalaiko/tree-sitter-go-template` at `06b2fd2ac32a7be71cdcf925eeeb868a68e2acde` into `vendor/tree-sitter-gotmpl/`, with a `README.md` naming the commit and how to update it;
   - add a `build.rs` that compiles it with `cc` (a build dependency in `Cargo.toml`);
   - `cargo build --release --locked` passes.
