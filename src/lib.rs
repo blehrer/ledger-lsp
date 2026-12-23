@@ -1,6 +1,7 @@
 //! Language server for SpecKit entity references.
 
 pub mod check;
+pub mod code;
 pub mod query;
 pub mod server;
 pub mod syntax;

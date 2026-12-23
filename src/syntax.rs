@@ -8,6 +8,7 @@ use std::sync::LazyLock;
 use crate::lsp::Range;
 use regex::Regex;
 
+use crate::code::Language;
 use crate::text;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -102,6 +103,8 @@ pub enum FileRole {
     Checklist,
     DataModel,
     Other,
+    /// Not Markdown: cites entities in comments and strings, defines none.
+    Code(Language),
 }
 
 #[derive(Debug, Default)]
@@ -299,7 +302,7 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                 }
                 fence = None;
             } else if !f.mermaid {
-                scan_refs(&mut out, no, line, &[]);
+                scan_refs(&mut out, no, line, line, &[]);
             }
             continue;
         }
@@ -441,7 +444,7 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
             }
         }
 
-        scan_refs(&mut out, no, line, &taken);
+        scan_refs(&mut out, no, line, line, &taken);
         if !parents.is_empty() {
             for r in out.refs.iter_mut().rev().take_while(|r| r.range.start.line == no) {
                 let start = text::byte_of_col(line, r.range.start.character);
@@ -458,7 +461,20 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
     out
 }
 
-fn scan_refs(out: &mut Parsed, no: u32, line: &str, taken: &[(usize, usize)]) {
+/// The references in a code file: `masked` is `text` with everything outside
+/// its comments and strings blanked ([`crate::code::mask`]). A code file
+/// defines nothing (spec 003, FR-009).
+pub fn parse_code(masked: &str, text: &str) -> Parsed {
+    let mut out = Parsed::default();
+    for (no, (line, original)) in text::lines(masked).zip(text::lines(text)).enumerate() {
+        scan_refs(&mut out, no as u32, line, original, &[]);
+    }
+    out
+}
+
+/// Finds the references in `line`. `original` is the same line before any
+/// masking, with the same byte offsets; positions count its characters.
+fn scan_refs(out: &mut Parsed, no: u32, line: &str, original: &str, taken: &[(usize, usize)]) {
     if !line.bytes().any(|b| b.is_ascii_uppercase()) {
         return;
     }
@@ -489,8 +505,8 @@ fn scan_refs(out: &mut Parsed, no: u32, line: &str, taken: &[(usize, usize)]) {
             key,
             namespace: c
                 .name("ns")
-                .map(|n| (n.as_str().into(), text::range(no, line, n.start(), n.end()))),
-            range: text::range(no, line, whole.start(), whole.end()),
+                .map(|n| (n.as_str().into(), text::range(no, original, n.start(), n.end()))),
+            range: text::range(no, original, whole.start(), whole.end()),
             role: Role::Plain,
         });
     }
@@ -698,8 +714,8 @@ mod tests {
         assert_eq!((r.start.character, r.end.character), (10, 16));
     }
 
-    /// Every production in the grammar has a marker in this file, and every
-    /// marker names a production.
+    /// Every production in the grammar has a marker in this file or in
+    /// `code.rs`, and every marker names a production.
     #[test]
     fn grammar_rules() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/specs/001-ledger-lsp/contracts/grammar");
@@ -713,8 +729,10 @@ mod tests {
             }
         }
         let marker = Regex::new(r"// grammar: ([a-z0-9-]+)").unwrap();
-        let this = include_str!("syntax.rs");
-        let marked: std::collections::BTreeSet<_> = marker.captures_iter(this).map(|c| c[1].to_string()).collect();
+        let marked: std::collections::BTreeSet<_> = [include_str!("syntax.rs"), include_str!("code.rs")]
+            .iter()
+            .flat_map(|src| marker.captures_iter(src).map(|c| c[1].to_string()))
+            .collect();
         assert!(rules.len() > 40, "found only {} grammar rules", rules.len());
         let missing: Vec<_> = rules.difference(&marked).collect();
         let unknown: Vec<_> = marked.difference(&rules).collect();

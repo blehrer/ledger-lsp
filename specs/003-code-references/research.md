@@ -264,7 +264,14 @@ is inside a region (FR-001, FR-003), and the per-line scanner and its
 - **Root**: if an ancestor directory is named `specs`, the file belongs to
   that root, and to a feature if it is below one, as Markdown does today.
   Otherwise the root is `specs/` in the nearest ancestor directory that
-  contains one. The scan memoizes the root of each directory, so 10k files
+  contains one. For code, a `specs` directory counts only if one of its
+  directories holds a Markdown file. speckit-companion has source directories
+  named `specs` (`apps/vscode/src/features/specs/`), and the files in them
+  cite the project's specs (found while implementing, 2026-12-23).
+- If the workspace is a part of a project (`packages/web`), the scan also
+  indexes the `specs/` root above it that its code cites. Otherwise every
+  citation would be reported as `undefined-parent`.
+- The scan memoizes the root of each directory, so 10k files
   cost one `stat` per directory, not per file.
 - Markdown rules don't change: a `.md` file outside `specs/` is still not
   indexed (SC-005).

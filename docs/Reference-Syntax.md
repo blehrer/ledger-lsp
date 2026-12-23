@@ -27,6 +27,13 @@ and unnumbered (`OGC-68-storage`) directories both work.
 | `002-sharing:FR-001` | the feature directory named exactly that |
 | `002:Album` | entity `Album` of feature 002 |
 
+In TypeScript files (`.ts`, `.mts`, `.cts`, `.tsx`), references count inside
+comments and string literals and nowhere else: not in the `${}` of a template
+string, and not in identifiers or regular expressions. Such a file uses the
+nearest `specs/` directory above it. Outside a feature directory, a bare id
+resolves only if one feature defines it, so write `002:FR-001`. Code defines
+no entities.
+
 Ids compare by value: `FR-1`, `FR-01` and `FR-001` are one id.
 Not references: anything inside a ```` ```mermaid ```` fence, the prefix of a
 larger id (`US-021-001`), and colon keys (`cdm:position:22214:IBM`).

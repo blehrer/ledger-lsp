@@ -49,3 +49,22 @@ fn errors_fail_with_or_without_strict() {
     assert_eq!(check(&root, &["--strict"]).0, Some(1));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn code_in_a_subdirectory_is_checked_against_the_specs_above_it() {
+    let root = workspace("code", "Implements FR-999.\n");
+    std::fs::create_dir_all(root.join("web")).unwrap();
+    std::fs::write(root.join("web/a.ts"), "// 001:FR-001\nconst s = '001:FR-002';\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
+        .args(["check", "--strict", "web"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    // The specs resolve the citations, and their own diagnostics stay out.
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "a.ts:2:12: undefined FR-002 is not defined in 001-a\n"
+    );
+    assert_eq!(out.status.code(), Some(1));
+    let _ = std::fs::remove_dir_all(&root);
+}

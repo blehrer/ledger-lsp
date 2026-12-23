@@ -10,8 +10,8 @@ use tower_lsp_server::jsonrpc::{Error, ErrorCode, Result};
 use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 
 use crate::lsp::*;
-use crate::syntax::Kind;
-use crate::workspace::Workspace;
+use crate::syntax::{FileRole, Kind};
+use crate::workspace::{Loc, Workspace, classify, classify_with, is_specs_root};
 
 /// What handlers share. Cloned into the task that runs the first scan.
 #[derive(Clone)]
@@ -68,7 +68,7 @@ impl State {
         }
         let dirty = std::mem::take(&mut self.dirty);
         for p in dirty.iter().filter(|p| !self.open.contains(*p)) {
-            reload(&mut ws, p);
+            reload(&mut ws, &self.roots, p);
         }
         self.ws = ws;
         self.scanned = true;
@@ -78,13 +78,29 @@ impl State {
     }
 }
 
-/// Indexes `p` from disk, or drops it if it can't be read. Returns whether
-/// that changed any definition.
-fn reload(ws: &mut Workspace, p: &Path) -> bool {
+/// Indexes `p` from disk as the scan of `roots` would, or drops it if the scan
+/// would not read it. Returns whether that changed any definition.
+fn reload(ws: &mut Workspace, roots: &[PathBuf], p: &Path) -> bool {
+    // Markdown under a `specs/` directory is indexed wherever it is.
+    let wanted = |text: &str| match classify(p) {
+        Some(loc) if is_code(&loc) => is_stored(&loc, text) && walks_to(roots, p),
+        loc => loc.is_some(),
+    };
     match std::fs::read_to_string(p) {
-        Ok(t) => ws.update(p, &t),
-        Err(_) => ws.remove(p),
+        Ok(t) if wanted(&t) => ws.update(p, &t),
+        _ => ws.remove(p),
     }
+}
+
+fn is_code(loc: &Loc) -> bool {
+    matches!(loc.role, FileRole::Code(_))
+}
+
+/// Whether a file on disk belongs in the index. A code file that can't cite
+/// anything doesn't (research R8), except in a feature directory, where bare
+/// entity names count and any word can be one.
+fn is_stored(loc: &Loc, text: &str) -> bool {
+    !is_code(loc) || loc.feature.is_some() || crate::code::may_cite(text)
 }
 
 /// Reads the state, also after a handler panicked while holding the lock:
@@ -129,23 +145,64 @@ fn locations(found: Vec<(PathBuf, Range)>) -> Vec<Location> {
     found.into_iter().filter_map(|(p, r)| location(&p, r)).collect()
 }
 
-/// Walks `root` for markdown files, honoring `.gitignore`. A file whose parse
-/// panics is left out; the returned messages name each one.
+/// The files under `root` that the index may read, honoring `.gitignore`. With
+/// `target`, only the way to that file.
+fn walk(root: &Path, target: Option<&Path>) -> impl Iterator<Item = PathBuf> {
+    let target = target.map(Path::to_path_buf);
+    ignore::WalkBuilder::new(root)
+        .hidden(false)
+        .filter_entry(move |e| {
+            !matches!(e.file_name().to_str(), Some(".git" | "node_modules" | "target"))
+                && target.as_ref().is_none_or(|t| t.starts_with(e.path()))
+        })
+        .build()
+        .flatten()
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .map(ignore::DirEntry::into_path)
+}
+
+/// Whether the scan of `roots` reaches `p`, which ignore files can prevent.
+fn walks_to(roots: &[PathBuf], p: &Path) -> bool {
+    roots
+        .iter()
+        .filter(|r| p.starts_with(r))
+        .any(|r| walk(r, Some(p)).next().is_some())
+}
+
+/// Indexes the SpecKit documents under `root` and the code files that cite
+/// them, honoring `.gitignore`. A file whose parse panics is left out; the
+/// returned messages name each one.
+///
+/// If `root` is a part of a project (`packages/web`), the `specs/` directory
+/// its code cites is above it, and is indexed too.
 pub fn scan(ws: &mut Workspace, root: &Path) -> Vec<String> {
     let mut failed = Vec::new();
-    let walker = ignore::WalkBuilder::new(root)
-        .hidden(false)
-        .filter_entry(|e| !matches!(e.file_name().to_str(), Some(".git" | "node_modules" | "target")))
-        .build();
-    for entry in walker.flatten() {
-        let p = entry.path();
-        if entry.file_type().is_some_and(|t| t.is_file())
-            && crate::workspace::classify(p).is_some()
-            && let Ok(text) = std::fs::read_to_string(p)
-            && let Err(panic) = guard(|| ws.update(p, &text))
-        {
-            failed.push(format!("ledger-lsp skipped {}: {panic}", p.display()));
+    let mut outside: BTreeSet<Arc<Path>> = BTreeSet::new();
+    // Each directory is asked once, however many files are under it.
+    let mut known: HashMap<PathBuf, bool> = HashMap::new();
+    let mut is_root = |dir: &Path| {
+        if let Some(&known) = known.get(dir) {
+            return known;
         }
+        let found = is_specs_root(dir);
+        known.insert(dir.to_path_buf(), found);
+        found
+    };
+    for p in walk(root, None) {
+        if let Some(loc) = classify_with(&p, &mut is_root)
+            && let Ok(text) = std::fs::read_to_string(&p)
+            && is_stored(&loc, &text)
+        {
+            if let Err(panic) = guard(|| ws.update(&p, &text)) {
+                failed.push(format!("ledger-lsp skipped {}: {panic}", p.display()));
+            }
+            if is_code(&loc) && !loc.root.starts_with(root) && !root.starts_with(&loc.root) {
+                outside.insert(loc.root);
+            }
+        }
+    }
+    for specs in outside {
+        failed.extend(scan(ws, &specs));
     }
     failed
 }
@@ -193,7 +250,7 @@ impl Backend {
         let roots: HashSet<_> = changed
             .paths
             .iter()
-            .filter_map(|p| crate::workspace::classify(p).map(|l| l.root))
+            .filter_map(|p| classify(p).map(|l| l.root))
             .collect();
         if changed.defs {
             paths.extend(roots.iter().flat_map(|r| st.ws.paths_in_root(r)));
@@ -388,7 +445,7 @@ impl LanguageServer for Backend {
             st.open.remove(&p);
             st.touch(&p);
             // Fall back to what is on disk.
-            let defs = reload(&mut st.ws, &p);
+            let defs = reload(&mut st.ws, &st.roots, &p);
             Changed { paths: vec![p], defs }
         })
         .await;
@@ -403,7 +460,7 @@ impl LanguageServer for Backend {
                     continue;
                 }
                 st.touch(&p);
-                changed.defs |= reload(&mut st.ws, &p);
+                changed.defs |= reload(&mut st.ws, &st.roots, &p);
                 changed.paths.push(p);
             }
             changed

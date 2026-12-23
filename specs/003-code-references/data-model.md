@@ -27,7 +27,7 @@ An indexed file whose `Loc.role` is `Code(Language)`.
 
 | Field | Meaning |
 | --- | --- |
-| `loc.root` | The `specs/` root (R7): an ancestor named `specs`, else `specs/` in the nearest ancestor that has one |
+| `loc.root` | The `specs/` root (R7): an ancestor named `specs`, else `specs/` in the nearest ancestor that has one. It must hold a feature |
 | `loc.feature` | The feature directory if the file is under one, else none |
 | `text` | The text as read or as sent by the editor |
 | `masked` | `text` with every byte outside citation regions replaced by a space (R6) |

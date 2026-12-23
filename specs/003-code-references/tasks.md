@@ -27,11 +27,11 @@ A recognition change updates the grammar, the parser markers, a test and the cor
 - **[Story]**: the user story the task serves
 
 Fixture facts the tests rely on (`tests/fixtures/specs/`):
-- Only 001-photo-albums defines FR-002.
+- Only 001-photo-albums defines FR-002, and only its `tasks.md` defines T002.
 - 001-photo-albums, 002-sharing, 003-import-a and 003-import-b all define FR-001.
 - `003` names two features.
 
-The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `tests/fixtures/specs`. They cite only `001:FR-002` and bare `FR-002`, so they publish no diagnostics and every existing test stays unchanged (SC-005). Cases that produce diagnostics build temporary workspaces, as `tests/check.rs` does. `tests/cli.rs`'s `hook_ignores_paths_outside_specs_and_bad_input` must keep passing as is: the hook stays on spec files (research R13).
+The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `tests/fixtures/specs`. They cite only task T002 of 001, qualified or bare, so they publish no diagnostics. No existing test asks for T002's references, as several do for FR-002's, so every existing test stays unchanged (SC-005). Cases that produce diagnostics build temporary workspaces, as `tests/check.rs` does. `tests/cli.rs`'s `hook_ignores_paths_outside_specs_and_bad_input` must keep passing as is: the hook stays on spec files (research R13).
 
 ## Phase 1: Setup
 
@@ -86,33 +86,32 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
 
 ### Recognition core (FR-001, FR-009, FR-011, research R6, R7, R8)
 
-- [ ] T015 Grammar contract:
-  - add `specs/001-ledger-lsp/contracts/grammar/code.bnf` with the EBNF from contracts/code-regions.md (Grammar), and a row for it in that directory's `README.md`;
+- [x] T015 Grammar contract:
+  - add `specs/001-ledger-lsp/contracts/grammar/code.bnf` with the EBNF from contracts/code-regions.md (Grammar), without the Helm productions, which T051 adds with their code, and a row for it in that directory's `README.md`;
   - extend the `grammar_rules` test in `src/syntax.rs` to collect markers from `src/code.rs` as well as `src/syntax.rs`.
   - This lands in the same commit as T016 to T021, with their markers.
-- [ ] T016 Create `src/code.rs` (`pub mod code` in `src/lib.rs`) with the `Language` enum and the file-type lookup of contracts/code-regions.md (File types), first row that fits:
-  - Helm by its `templates/` and `Chart.yaml` rule;
-  - Dockerfile names;
-  - the shebang sniff for files with no extension, which reads only the first line.
-  - Each `Language` carries the fields listed in data-model.md: `Language.grammar`, `Language.comments`, `Language.strings`, `Language.interpolations` and `Language.injection`. This task fills TypeScript and TSX only. The other rows return `None` until Phase 6.
-- [ ] T017 Region walk and masking in `src/code.rs` (research R6, data-model.md Code File `masked` and Citation Region), with the markers `// grammar: code-file`, `citation-region`, `comment-region`, `string-region` and `interpolation`:
+- [x] T016 Create `src/code.rs` (`pub mod code` in `src/lib.rs`) with the `Language` enum and the file-type lookup of contracts/code-regions.md (File types), first row that fits:
+  - The lookups that go beyond an extension come with the language that needs them: the Helm rule in T051, Dockerfile names in T042, and the shebang sniff, which reads only the first line, in T041.
+  - Each `Language` carries the fields listed in data-model.md: `Language.grammar`, `Language.comments`, `Language.strings`, `Language.interpolations` and `Language.injection`. This task adds TypeScript and TSX only. Phase 6 adds the other rows.
+- [x] T017 Region walk and masking in `src/code.rs` (research R6, data-model.md Code File `masked` and Citation Region), with the markers `// grammar: code-file`, `citation-region`, `comment-region`, `string-region` and `interpolation`:
   - parse with the language's grammar;
   - collect comment and string nodes, cutting out interpolation nodes;
   - return a masked copy with the same byte length and the same newlines, every byte outside a region replaced by a space.
   - A file that fails to parse yields the regions its grammar recovers (spec edge case "Parse failures").
-- [ ] T018 Split `syntax::scan_refs` in `src/syntax.rs` into a match line and a position line (data-model.md, last paragraph). Markdown passes the same line twice. Add `syntax::parse_code(masked, text) -> Parsed`, which runs the scanner on every masked line, computes positions from the original line, and never produces definitions (FR-009).
-- [ ] T019 `classify` in `src/workspace.rs` (research R7, data-model.md Code File `loc.root` and `loc.feature`):
+- [x] T018 Split `syntax::scan_refs` in `src/syntax.rs` into a match line and a position line (data-model.md, last paragraph). Markdown passes the same line twice. Add `syntax::parse_code(masked, text) -> Parsed`, which runs the scanner on every masked line, computes positions from the original line, and never produces definitions (FR-009).
+- [x] T019 `classify` in `src/workspace.rs` (research R7, data-model.md Code File `loc.root` and `loc.feature`):
   - add `FileRole::Code(Language)`;
   - an ancestor named `specs` gives the root and feature, as for Markdown;
   - otherwise the root is `specs/` in the nearest ancestor that has one, and the feature is none;
+  - a `specs` directory counts only if it holds a feature (research R7);
   - no root means not indexed.
   - Memoize the directory-to-root lookup for the scan. Markdown classification is unchanged.
-- [ ] T020 Code files in `Workspace::update` in `src/workspace.rs` (data-model.md Code File `refs`, `entity_refs` and `masked`):
+- [x] T020 Code files in `Workspace::update` in `src/workspace.rs` (data-model.md Code File `refs`, `entity_refs` and `masked`):
   - store `masked` with `text`;
   - refs come from `parse_code`;
   - bare entity names are matched on `masked` only when `loc.feature` is set.
   - `hit`, `definition`, `references`, `hover` and `diagnostics` need no change beyond reading the code file's refs.
-- [ ] T021 `scan` in `src/server.rs` (research R8, data-model.md Code File Rules):
+- [x] T021 `scan` in `src/server.rs` (research R8, data-model.md Code File Rules):
   - walk code files of listed types as well as Markdown, keeping today's ignore rules (FR-010);
   - skip a code file outside a feature directory unless its bytes match the ASCII prefilter regex (`(?-u)`);
   - parse each file inside the guard from T008, logging and skipping one that panics.
@@ -123,16 +122,16 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
 
 **Goal**: Find-references on a spec entity lists citations in code comments and strings, and nothing else in code.
 
-**Independent Test**: References on the definition of FR-002 in `tests/fixtures/specs/001-photo-albums/spec.md` include the comment and string citations in `tests/fixtures/code/sample.ts`, and not its code occurrence.
+**Independent Test**: References on the definition of T002 in `tests/fixtures/specs/001-photo-albums/tasks.md` include the comment and string citations in `tests/fixtures/code/sample.ts`, and not its code occurrence.
 
-- [ ] T022 [US1] Add `tests/fixtures/code/sample.ts`, with `001:FR-002` in a line comment, in a block comment and in a string, and the same text in code outside both. Add a references test in `tests/lsp.rs` for story 1 scenarios 1 to 3 (FR-006, SC-001 for TypeScript).
-- [ ] T023 [US1] Template strings in `tests/fixtures/code/sample.ts`: `` `001:FR-002 ${x.FR-002}` `` lists only the literal citation (FR-003). The test is in `tests/lsp.rs`.
-- [ ] T024 [US1] Corpus in whole checkouts (research R12):
+- [x] T022 [US1] Add `tests/fixtures/code/sample.ts`, with `001:T002` in a line comment, in a block comment and in a string, and the same text in code outside both. Add a references test in `tests/lsp.rs` for story 1 scenarios 1 to 3 (FR-006, SC-001 for TypeScript).
+- [x] T023 [US1] Template strings in `tests/fixtures/code/sample.ts`: `` `001:T002 ${T002.x + "001:T002"}` `` lists only the literal citation (FR-003). The test is in `tests/lsp.rs`.
+- [x] T024 [US1] Corpus in whole checkouts (research R12):
   - `scripts/corpus.sh` drops the sparse checkout of `/specs/`, keeping depth 1 and the blob filter;
-  - the corpus job in `.github/workflows/ci.yml` caches `.corpus/` by the revisions in `tests/corpus/repos.txt`;
+  - the corpus job in `.github/workflows/ci.yml` caches `.corpus/` by the revisions in `tests/corpus/repos.txt` and by `scripts/corpus.sh`, so an old checkout of `specs/` alone is not reused;
   - the Markdown snapshot in `tests/corpus.rs` is computed from `.md` files only, and stays byte for byte unchanged (SC-005).
-- [ ] T025 [US1] Code snapshot in `tests/corpus.rs`: every code reference per repository, written to `tests/corpus/snapshots/<repo>.code.txt`, reviewed line by line before `mise run accept:corpus` (constitution II).
-- [ ] T026 [US1] Gold set (SC-002, research R12):
+- [x] T025 [US1] Code snapshot in `tests/corpus.rs`: every code reference per repository, written to `tests/corpus/snapshots/<repo>.code.txt`, reviewed line by line before `mise run accept:corpus` (constitution II).
+- [x] T026 [US1] Gold set (SC-002, research R12):
   - `tests/corpus/code-gold.txt` holds about 100 hand-checked citations from openelis, speckit-companion and skills-viewer (path, line, column, id), and a list of id-shaped text outside comments and strings;
   - a test in `tests/corpus.rs` asserts recall of at least 99% and none of the negatives.
   - It starts with TypeScript and JavaScript files and grows with each language in Phase 6.
@@ -143,17 +142,17 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
 
 **Goal**: Hover and go-to-definition from a citation in code give the same results as from Markdown.
 
-**Independent Test**: Hover on `001:FR-002` in `tests/fixtures/code/sample.ts` equals the hover on the same reference in a Markdown fixture, and definition lands on its line.
+**Independent Test**: Hover on `001:T002` in `tests/fixtures/code/sample.ts` equals the hover on the same reference in a Markdown fixture, and definition lands on its line.
 
-- [ ] T027 [US2] Hover and definition tests in `tests/lsp.rs` (FR-005), for story 2's scenarios:
+- [x] T027 [US2] Hover and definition tests in `tests/lsp.rs` (FR-005), for story 2's scenarios:
   - a qualified reference in a comment, whose hover equals Markdown's;
-  - bare `FR-002` outside `specs/`, which goes to 001's definition;
+  - bare `T002` outside `specs/`, which goes to 001's definition;
   - bare `FR-001` outside `specs/`, which offers every definition (scenario 3).
-- [ ] T028 [US2] A code file in a feature directory (FR-004, spec edge case "Non-Markdown files inside a feature directory"):
-  - add `tests/fixtures/specs/001-photo-albums/contracts/albums.json` citing bare `FR-002`;
+- [x] T028 [US2] A code file in a feature directory (FR-004, spec edge case "Non-Markdown files inside a feature directory"):
+  - add `tests/fixtures/specs/001-photo-albums/contracts/albums.ts` citing bare `T002` (T044 adds a JSON file next to it);
   - definition from it lands in 001, and its file publishes no diagnostics;
   - in a temporary workspace, a bare entity name in a feature's code file resolves against that feature's entities (research R6).
-- [ ] T029 [US2] Completion in code (FR-013, research R6): in `src/workspace.rs`, `completion` reads the context from the masked line at the cursor's byte offset for code files. A test in `tests/lsp.rs` gets items after a comment that ends in `001:` followed by `FR-` and a zero, and an empty list at the same text in code.
+- [x] T029 [US2] Completion in code (FR-013, research R6): in `src/workspace.rs`, `completion` reads the context from the masked line at the cursor's byte offset for code files. A test in `tests/lsp.rs` gets items after a comment that ends in `001:` followed by `FR-` and a zero, and an empty list at the same text in code.
 
 **Checkpoint**: stories 1 and 2 work for TypeScript. This is the MVP.
 
@@ -179,7 +178,7 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
 
 ### Languages (FR-002, SC-001)
 
-Each task below fills the `Language` rows of contracts/code-regions.md in `src/code.rs` and adds `tests/fixtures/code/` fixtures: `001:FR-002` in each comment kind and each string kind, inside and around an interpolation where the language has one, and the same text in code. It adds the files to the table-driven SC-001 test in `tests/lsp.rs`, and adds sample citations to `tests/corpus/code-gold.txt` where the corpus has that type. Each task also updates the code snapshot. They all edit `src/code.rs`, so they run one after another.
+Each task below fills the `Language` rows of contracts/code-regions.md in `src/code.rs` and adds `tests/fixtures/code/` fixtures: `001:T002` in each comment kind and each string kind, inside and around an interpolation where the language has one, and the same text in code. It adds the files to the table-driven SC-001 test in `tests/lsp.rs`, and adds sample citations to `tests/corpus/code-gold.txt` where the corpus has that type. Each task also updates the code snapshot. They all edit `src/code.rs`, so they run one after another.
 
 - [ ] T032 [US4] Add the SC-001 test to `tests/lsp.rs`, driven by a table of fixture paths and expected reference positions. Start it with T022's TypeScript fixture.
 - [ ] T033 [US4] JavaScript and JSX (`sample.js`, `sample.jsx`) and TSX (`sample.tsx`). JSX text between tags is not a region (research R13).
@@ -193,7 +192,7 @@ Each task below fills the `Language` rows of contracts/code-regions.md in `src/c
 - [ ] T041 [US4] Shell (`sample.sh`, and an extensionless `bin/sample` with a `#!/bin/sh` shebang): quoted strings, ANSI-C strings and heredocs. Expansions and unquoted words are not regions.
 - [ ] T042 [US4] Dockerfile (`Dockerfile`, `build.Dockerfile`): comments and quoted and JSON-array strings. A `RUN` line is not a region.
 - [ ] T043 [US4] YAML (`sample.yaml`): comments, plain, quoted and block scalars, and keys. Booleans and numbers are not regions.
-- [ ] T044 [US4] JSON (`sample.json`): keys and values.
+- [ ] T044 [US4] JSON (`sample.json`): keys and values. Add `tests/fixtures/specs/001-photo-albums/contracts/albums.json` citing bare `T002`, as T028 does in TypeScript.
 - [ ] T045 [US4] TOML (`sample.toml`): comments and basic, literal and multi-line strings. Bare keys are not regions.
 - [ ] T046 [US4] Gradle Groovy (`build.gradle`): comments, single- and double-quoted strings, and `${…}` and `$name` interpolation.
 - [ ] T047 [US4] XML (`pom.xml`): comments, attribute values, text content and CDATA.
@@ -203,7 +202,7 @@ Each task below fills the `Language` rows of contracts/code-regions.md in `src/c
 - [ ] T051 [US4] Helm (`chart/Chart.yaml`, `chart/templates/deployment.yaml`, `chart/templates/_helpers.tpl`), with the injection of research R5 and data-model.md `Language.injection` in `src/code.rs`:
   - parse with the vendored Go-template grammar, and take its `comment` nodes as regions;
   - parse YAML with `Parser::set_included_ranges` set to its `text` nodes, and cut YAML regions to those ranges;
-  - add the `// grammar: helm-template`, `helm-text`, `helm-comment` and `helm-action` markers.
+  - add the Helm productions to `code.bnf`, with the `// grammar: helm-template`, `helm-text`, `helm-comment` and `helm-action` markers.
   - Fixture cases: an action inside a quoted string, a `"}}"` inside an action's string, and trim markers.
   - A `deployment.yaml` outside a chart is plain YAML.
 - [ ] T052 [US4] Malformed files: `tests/fixtures/code/malformed/` holds one truncated or invalid file per language, each with a recoverable comment citation. A test in `tests/lsp.rs` shows that the index completes and the recoverable citations are found (contracts/server.md, Failure).
