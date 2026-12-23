@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.3.0...ledger-lsp-v0.4.0) (2026-12-23)
+
+
+### Features
+
+* find an id by name, and benchmark Claude Code's LSP tool ([#24](https://github.com/blehrer/ledger-lsp/issues/24)) ([ab5e177](https://github.com/blehrer/ledger-lsp/commit/ab5e177a781e0b56a7a9ecf0ef07e0cf41e65fd1))
+
+
+### Bug Fixes
+
+* **hook:** report a file directly under specs/ ([#22](https://github.com/blehrer/ledger-lsp/issues/22)) ([46c7485](https://github.com/blehrer/ledger-lsp/commit/46c74854e943c01bf5eac5804320f6ef6365854c))
+
 ## [0.3.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.2.0...ledger-lsp-v0.3.0) (2026-12-21)
 
 
