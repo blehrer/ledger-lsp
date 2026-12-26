@@ -1,10 +1,11 @@
-//! `ledger-lsp def|refs|hover|complete|ids|hook`: the server's lookups as
+//! `ledger-lsp def|refs|hover|complete|ids|walk|hook`: the server's lookups as
 //! one-shot commands for agents (specs/004-agent-queries/contracts/cli.md).
 //!
 //! A query puts its argument in an unsaved document of the feature it is
 //! resolved in and asks the same `Workspace` methods the server asks, so the
 //! answers are the server's (research R2).
 
+use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -12,9 +13,10 @@ use std::process::ExitCode;
 use crate::lsp::{Position, Range};
 use serde_json::{Value, json};
 
-use crate::syntax::{self, FileRole, Key, Kind};
+use crate::syntax::{self, FileRole, Key, Kind, Ref};
 use crate::text;
-use crate::workspace::{Feature, Resolution, Workspace};
+use crate::walk::{self, Node, Reached};
+use crate::workspace::{EntityId, Feature, Resolution, Workspace};
 
 /// Name of the unsaved query document; never written to disk.
 const QUERY_DOC: &str = ".query.md";
@@ -25,8 +27,11 @@ const NOTHING: u8 = 1;
 const USAGE: u8 = 2;
 const AMBIGUOUS: u8 = 3;
 
+/// How many items `walk` lists unless `--limit` says otherwise.
+const WALK_LIMIT: usize = 100;
+
 /// Runs a query subcommand; `cmd` is `def`, `refs`, `hover`, `complete`,
-/// `ids` or `hook`.
+/// `ids`, `walk` or `hook`.
 pub fn run(cmd: &str, args: &[String]) -> ExitCode {
     if cmd == "hook" {
         let mut input = String::new();
@@ -36,15 +41,27 @@ pub fn run(cmd: &str, args: &[String]) -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    match query(cmd, args) {
-        Ok((answer, json)) => {
+    let answered = if cmd == "walk" {
+        walk(args).map(|(answer, json)| {
             if json {
                 println!("{}", answer.json());
             } else {
                 answer.print();
             }
-            ExitCode::from(answer.status.code())
-        }
+            answer.status
+        })
+    } else {
+        query(cmd, args).map(|(answer, json)| {
+            if json {
+                println!("{}", answer.json());
+            } else {
+                answer.print();
+            }
+            answer.status
+        })
+    };
+    match answered {
+        Ok(status) => ExitCode::from(status.code()),
         Err(msg) => {
             eprintln!("ledger-lsp {cmd}: {msg}");
             ExitCode::from(USAGE)
@@ -166,18 +183,40 @@ struct Args {
     arg: String,
     feature: Option<String>,
     json: bool,
+    walk: WalkArgs,
 }
 
-fn parse_args(args: &[String]) -> Result<Args, String> {
+/// The flags that only `walk` has.
+struct WalkArgs {
+    cites: bool,
+    steps: usize,
+    limit: usize,
+}
+
+fn parse_args(cmd: &str, args: &[String]) -> Result<Args, String> {
     let mut positional = Vec::new();
     let mut feature = None;
     let mut json = false;
+    let mut walk = WalkArgs {
+        cites: false,
+        steps: 1,
+        limit: WALK_LIMIT,
+    };
+    let count = |flag: &str, n: Option<&str>| match n.and_then(|n| n.parse().ok()) {
+        Some(n) if n > 0 => Ok(n),
+        _ => Err(format!("{flag} needs a whole number from 1")),
+    };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--json" => json = true,
             "--in" => feature = Some(it.next().ok_or("--in needs a feature")?.clone()),
             _ if a.starts_with("--in=") => feature = Some(a["--in=".len()..].to_string()),
+            "--cites" if cmd == "walk" => walk.cites = true,
+            "--steps" if cmd == "walk" => walk.steps = count(a, it.next().map(String::as_str))?,
+            "--limit" if cmd == "walk" => walk.limit = count(a, it.next().map(String::as_str))?,
+            _ if cmd == "walk" && a.starts_with("--steps=") => walk.steps = count("--steps", a.get(8..))?,
+            _ if cmd == "walk" && a.starts_with("--limit=") => walk.limit = count("--limit", a.get(8..))?,
             _ if a.starts_with("--") => return Err(format!("unknown flag {a}")),
             _ => positional.push(a.clone()),
         }
@@ -187,6 +226,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
             arg: arg.clone(),
             feature,
             json,
+            walk,
         }),
         [] => Err("missing argument".into()),
         _ => Err("too many arguments".into()),
@@ -266,19 +306,33 @@ fn item(ws: &Workspace, base: &Path, path: &Path, range: Range) -> Item {
     }
 }
 
-fn query(cmd: &str, args: &[String]) -> Result<(Answer, bool), String> {
-    let a = parse_args(args)?;
+/// The working directory, and the project root above it.
+fn place() -> Result<(PathBuf, PathBuf), String> {
     let cwd = std::env::current_dir()
         .and_then(|d| d.canonicalize())
         .map_err(|e| e.to_string())?;
     let root = find_root(&cwd).ok_or("no specs/ directory above the working directory")?;
+    Ok((cwd, root))
+}
+
+/// The feature to resolve in: `--in`, else the working directory's.
+fn home(ws: &Workspace, specs: &Path, cwd: &Path, named: Option<&String>) -> Result<Option<PathBuf>, String> {
+    Ok(match named {
+        Some(name) => Some(find_feature(ws, specs, cwd, name)?.dir.to_path_buf()),
+        None => feature_of(cwd).filter(|(s, _)| s == specs).map(|(_, d)| d),
+    })
+}
+
+fn query(cmd: &str, args: &[String]) -> Result<(Answer, bool), String> {
+    let a = parse_args(cmd, args)?;
+    let (cwd, root) = place()?;
     let specs = root.join("specs");
     let mut ws = if cmd == "refs" {
         // A bare word is an entity name, which code cites as `001:Album`.
         let parsed = syntax::parse(&a.arg, FileRole::Other).refs;
         let key = parsed.first().map(|r| r.key.clone());
         let key = key.unwrap_or_else(|| Key::new(Kind::Entity, a.arg.as_str()));
-        crate::server::scan_for(&root, &specs, &key)
+        crate::server::scan_for(&root, &specs, &[key].into())
     } else {
         index(&specs)
     };
@@ -315,11 +369,7 @@ fn query(cmd: &str, args: &[String]) -> Result<(Answer, bool), String> {
         return Ok((answer, a.json));
     }
 
-    // The feature to resolve in: --in, else the working directory's.
-    let feature_dir: Option<PathBuf> = match &a.feature {
-        Some(name) => Some(find_feature(&ws, &specs, &cwd, name)?.dir.to_path_buf()),
-        None => feature_of(&cwd).filter(|(s, _)| *s == specs).map(|(_, d)| d),
-    };
+    let feature_dir = home(&ws, &specs, &cwd, a.feature.as_ref())?;
     Ok((ask(&mut ws, &root, feature_dir.as_deref(), cmd, &a.arg)?, a.json))
 }
 
@@ -386,37 +436,13 @@ fn answer(
         return Ok(answer);
     }
 
-    // The argument must be one whole reference.
-    let r = match ws.refs(doc).collect::<Vec<_>>().as_slice() {
-        [r] if r.range.start.character == 0 && r.range.end.character == end => (*r).clone(),
-        _ => {
-            return Err(format!(
-                "{} is not a reference{}",
-                arg,
-                if !in_feature {
-                    " (a bare entity name needs --in)"
-                } else {
-                    ""
-                }
-            ));
-        }
-    };
+    let r = whole_reference(ws, doc, arg).ok_or_else(|| not_a("reference", arg, in_feature))?;
     // The cursor sits on the id, after any namespace.
     let pos = Position::new(0, end.saturating_sub(1));
 
     if r.namespace.is_none() && !in_feature {
-        let mut defining: Vec<&str> = ws
-            .features()
-            .filter(|f| *f.root == *specs && f.keys().any(|k| *k == r.key))
-            .map(|f| &*f.name)
-            .collect();
-        defining.sort();
         answer.status = Status::Nothing;
-        answer.note = Some(if defining.is_empty() {
-            format!("{} needs a feature (--in); no feature defines it", arg)
-        } else {
-            format!("{} needs a feature (--in); defined in {}", arg, defining.join(", "))
-        });
+        answer.note = Some(needs_feature(ws, &specs, &r.key, arg));
         return Ok(answer);
     }
 
@@ -446,6 +472,257 @@ fn answer(
         answer.status = Status::Nothing;
     }
     Ok(answer)
+}
+
+/// The reference `arg` is, if it is one and nothing else; `doc` holds it.
+fn whole_reference(ws: &Workspace, doc: &Path, arg: &str) -> Option<Ref> {
+    let end = text::utf16_col(arg, arg.len());
+    let mut refs = ws.refs(doc);
+    let r = refs.next().filter(|_| refs.next().is_none())?;
+    (r.range.start.character == 0 && r.range.end.character == end).then(|| r.clone())
+}
+
+fn not_a(what: &str, arg: &str, in_feature: bool) -> String {
+    let hint = match in_feature {
+        true => "",
+        false => " (a bare entity name needs --in)",
+    };
+    format!("{arg} is not a {what}{hint}")
+}
+
+/// Why a bare id outside every feature has no answer.
+fn needs_feature(ws: &Workspace, specs: &Path, key: &Key, arg: &str) -> String {
+    let features = ws.features().filter(|f| *f.root == *specs);
+    let defining = features.filter(|f| f.keys().any(|k| k == key));
+    let mut defining: Vec<&str> = defining.map(|f| &*f.name).collect();
+    defining.sort();
+    if defining.is_empty() {
+        format!("{arg} needs a feature (--in); no feature defines it")
+    } else {
+        format!("{arg} needs a feature (--in); defined in {}", defining.join(", "))
+    }
+}
+
+/// What `walk` returns (specs/005-citation-walk/contracts/walk.md).
+struct WalkAnswer {
+    status: Status,
+    /// Items found; more than are listed when the limit cut some.
+    total: usize,
+    items: Vec<WalkItem>,
+    note: Option<String>,
+}
+
+struct WalkItem {
+    step: usize,
+    name: String,
+    id: Option<String>,
+    kind: String,
+    feature: Option<String>,
+    from: String,
+    ambiguous: bool,
+    /// Path, line and column, from 1.
+    at: (String, u32, u32),
+    citations: Vec<(String, u32, u32)>,
+}
+
+impl WalkAnswer {
+    fn nothing(status: Status, note: String) -> Self {
+        WalkAnswer {
+            status,
+            total: 0,
+            items: vec![],
+            note: Some(note),
+        }
+    }
+
+    fn print(&self) {
+        for i in &self.items {
+            let places: Vec<String> = i.citations.iter().map(|(p, l, c)| format!("{p}:{l}:{c}")).collect();
+            println!("{}\t{}\t{}\t{}", i.step, i.name, i.from, places.join(", "));
+        }
+        if let Some(n) = &self.note {
+            println!("{n}");
+        }
+    }
+
+    fn json(&self) -> Value {
+        let place = |(p, l, c): &(String, u32, u32)| json!({ "path": p, "line": l, "column": c });
+        let item = |i: &WalkItem| {
+            let mut v = place(&i.at);
+            v["step"] = json!(i.step);
+            v["name"] = json!(i.name);
+            v["kind"] = json!(i.kind);
+            v["from"] = json!(i.from);
+            v["ambiguous"] = json!(i.ambiguous);
+            v["citations"] = i.citations.iter().map(place).collect();
+            for (k, f) in [("id", &i.id), ("feature", &i.feature)] {
+                if let Some(f) = f {
+                    v[k] = json!(f);
+                }
+            }
+            v
+        };
+        let items: Vec<Value> = self.items.iter().map(item).collect();
+        let mut v = json!({ "status": self.status.name(), "total": self.total, "items": items });
+        if let Some(n) = &self.note {
+            v["note"] = json!(n);
+        }
+        v
+    }
+}
+
+/// Answers `walk`: every item within some steps of a reference or a feature.
+fn walk(args: &[String]) -> Result<(WalkAnswer, bool), String> {
+    let a = parse_args("walk", args)?;
+    if a.arg.contains(['\n', '\r']) {
+        return Err("the argument must be one line".into());
+    }
+    let (cwd, root) = place()?;
+    let specs = root.join("specs");
+    let (cites, steps) = (a.walk.cites, a.walk.steps);
+    // What one step from an id can find in code is known from the id alone,
+    // so its scan can run beside the first index, as for `refs`.
+    let parsed = syntax::parse(&a.arg, FileRole::Other).refs;
+    let known = parsed.first().filter(|_| !cites && steps == 1);
+    let mut ws = match known {
+        Some(r) => crate::server::scan_for(&root, &specs, &[r.key.clone()].into()),
+        None => index(&specs),
+    };
+    let home = home(&ws, &specs, &cwd, a.feature.as_ref())?;
+    let (start, status, why) = match walk_start(&mut ws, &specs, &cwd, home.as_deref(), &a.arg)? {
+        Ok(start) => start,
+        Err(answer) => return Ok((answer, a.json)),
+    };
+
+    if !cites && known.is_none() {
+        // Code ends a walk, so what can cite in code is known without it, and
+        // one scan finds the citations of every step (research R8).
+        let mut keys: HashSet<Key> = match &start {
+            Node::Entity((_, key)) => [key.clone()].into(),
+            Node::Feature(dir) => {
+                let feature = ws.features().find(|f| f.dir == *dir);
+                feature.into_iter().flat_map(Feature::keys).cloned().collect()
+            }
+            Node::Section | Node::Code => HashSet::new(),
+        };
+        if steps > 1 {
+            let (reached, _) = walk::walk(&ws, &start, cites, steps - 1);
+            keys.extend(reached.into_iter().filter_map(|r| match r.found.item.node {
+                Node::Entity((_, key)) => Some(key),
+                _ => None,
+            }));
+        }
+        ws.add_code(crate::server::scan_citing_code(&root, &specs, &keys));
+    }
+
+    let (reached, left_out) = walk::walk(&ws, &start, cites, steps);
+    let start = match &start {
+        Node::Entity(id) => id_of(&ws, id),
+        Node::Feature(dir) => dir.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+        Node::Section | Node::Code => unreachable!("a walk starts at an entity or a feature"),
+    };
+    let total = reached.len();
+    let mut notes: Vec<String> = why.into_iter().collect();
+    if total == 0 {
+        notes.push(match cites {
+            true => format!("{start} cites nothing"),
+            false => format!("nothing cites {start}"),
+        });
+    }
+    if total > a.walk.limit {
+        notes.push(format!("{} of {total} items shown (--limit)", a.walk.limit));
+    }
+    if left_out > 0 {
+        let s = if left_out == 1 { "" } else { "s" };
+        notes.push(format!("{left_out} ambiguous citation{s} left out"));
+    }
+    let listed = reached.iter().take(a.walk.limit);
+    let answer = WalkAnswer {
+        status: match status {
+            Status::Found if total == 0 => Status::Nothing,
+            _ => status,
+        },
+        total,
+        items: listed.map(|r| walk_item(&ws, &root, &start, r)).collect(),
+        note: (!notes.is_empty()).then(|| notes.join("; ")),
+    };
+    Ok((answer, a.json))
+}
+
+/// Where a walk starts, whether that is ambiguous, and why.
+type WalkStart = (Node, Status, Option<String>);
+
+/// What `arg` names, a reference before a feature. `Ok(Err(_))` is the whole
+/// answer when it names nothing, or no one feature.
+fn walk_start(
+    ws: &mut Workspace,
+    specs: &Path,
+    cwd: &Path,
+    home: Option<&Path>,
+    arg: &str,
+) -> Result<Result<WalkStart, WalkAnswer>, String> {
+    let doc = home.unwrap_or(specs).join(QUERY_DOC);
+    ws.update(&doc, arg);
+    let start = whole_reference(ws, &doc, arg).map(|r| {
+        if r.namespace.is_none() && home.is_none() {
+            let why = needs_feature(ws, specs, &r.key, arg);
+            return Err(WalkAnswer::nothing(Status::Nothing, why));
+        }
+        let end = text::utf16_col(arg, arg.len()).saturating_sub(1);
+        let why = || ws.hover(&doc, Position::new(0, end)).map(|(h, _)| h);
+        let entity = |feature: &std::sync::Arc<Path>| Node::Entity((feature.clone(), r.key.clone()));
+        match ws.resolve(&doc, &r) {
+            Resolution::Resolved(d) => Ok((entity(&d[0].feature), Status::Found, None)),
+            Resolution::AmbiguousDefinition(d) => Ok((entity(&d[0].feature), Status::Ambiguous, why())),
+            Resolution::AmbiguousNamespace(_) => Err(WalkAnswer::nothing(Status::Ambiguous, why().unwrap_or_default())),
+            _ => Err(WalkAnswer::nothing(Status::Nothing, why().unwrap_or_default())),
+        }
+    });
+    // The question itself is no citation.
+    ws.remove(&doc);
+    if let Some(start) = start {
+        return Ok(start);
+    }
+    match find_feature(ws, specs, cwd, arg) {
+        Ok(f) => Ok(Ok((Node::Feature(f.dir.clone()), Status::Found, None))),
+        Err(why) if why.contains("matches") => Ok(Err(WalkAnswer::nothing(Status::Ambiguous, why))),
+        // A number names a feature, if a missing one.
+        Err(why) if arg.starts_with(|c: char| c.is_ascii_digit()) => Ok(Err(WalkAnswer::nothing(Status::Nothing, why))),
+        Err(_) => Err(not_a("reference or a feature", arg, home.is_some())),
+    }
+}
+
+fn id_of(ws: &Workspace, (dir, key): &EntityId) -> String {
+    let def = ws.defs_of(dir, key).first();
+    def.map_or_else(|| key.display(), |d| ws.qualified_id(d))
+}
+
+fn walk_item(ws: &Workspace, base: &Path, start: &str, r: &Reached) -> WalkItem {
+    let place = |p: &Path, r: Range| {
+        let path = slashed(p.strip_prefix(base).unwrap_or(p));
+        (path, r.start.line + 1, r.start.character + 1)
+    };
+    let i = &r.found.item;
+    let feature = ws.loc(&i.path).and_then(|l| l.feature.as_ref());
+    WalkItem {
+        step: r.step,
+        name: i.name.clone(),
+        id: match &i.node {
+            Node::Entity(id) => Some(id_of(ws, id)),
+            _ => None,
+        },
+        kind: match &i.node {
+            Node::Entity((_, key)) => format!("{:?}", key.kind),
+            Node::Feature(_) => "Feature".into(),
+            Node::Section => "Section".into(),
+            Node::Code => "Code".into(),
+        },
+        feature: feature.and_then(|d| Some(d.file_name()?.to_string_lossy().into_owned())),
+        from: r.from.as_ref().map_or_else(|| start.to_string(), |id| id_of(ws, id)),
+        ambiguous: r.found.ambiguous,
+        at: place(&i.path, i.selection),
+        citations: r.found.citations.iter().map(|(p, r)| place(p, *r)).collect(),
+    }
 }
 
 /// The edit hook (contracts/cli.md, The edit hook): the strict check's

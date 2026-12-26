@@ -88,11 +88,11 @@ description: "Tasks for the Citation Walk"
 
 **Independent Test**: start at the third feature of `tests/walk` and get both citing items, each with what it cites, and nothing from the feature itself.
 
-- [ ] T021 [P] [US3] In `tests/lsp.rs`, add `walk_` tests for story 3's scenarios, from a title and from a namespace, and for a namespace two features share, a bare id in code left out, and a citation outside `spec.md` given at the title (research R6).
-- [ ] T022 [US3] In `src/walk.rs`, add the feature as a start, in both directions, in one pass that skips every reference that cannot cross features before resolving it (FR-013, research R5 and R6). Put the inner entities in the names (contracts/walk.md, Names).
-- [ ] T023 [US3] In `src/server.rs`, give the feature from `prepareCallHierarchy` on a namespace and on a `spec.md` title line, and accept it in both directions.
-- [ ] T024 [US3] In `benches/lsp.rs`, add `walk feature incoming` and `walk feature outgoing` (FR-012). Do this right after T022: the prototype's plain version was too slow, so p95 under 10 ms is not yet shown.
-- [ ] T025 [P] [US3] In `editors/nvim/test/e2e.lua` and `editors/vscode/src/test/`, walk one step from a feature (FR-011).
+- [x] T021 [P] [US3] In `tests/lsp.rs`, add `walk_` tests for story 3's scenarios, from a title and from a namespace, and for a namespace two features share, a bare id in code left out, and a citation outside `spec.md` given at the title (research R6).
+- [x] T022 [US3] In `src/walk.rs`, add the feature as a start, in both directions, in one pass that skips every reference that cannot cross features before resolving it (FR-013, research R5 and R6). Put the inner entities in the names (contracts/walk.md, Names).
+- [x] T023 [US3] In `src/server.rs`, give the feature from `prepareCallHierarchy` on a namespace and on a `spec.md` title line, and accept it in both directions.
+- [x] T024 [US3] In `benches/lsp.rs`, add `walk feature incoming` and `walk feature outgoing` (FR-012). Do this right after T022: the prototype's plain version was too slow, so p95 under 10 ms is not yet shown.
+- [x] T025 [P] [US3] In `editors/nvim/test/e2e.lua` and `editors/vscode/src/test/`, walk one step from a feature (FR-011).
 
 **Checkpoint**: story 3 works in both editors.
 
@@ -102,22 +102,22 @@ description: "Tasks for the Citation Walk"
 
 **Independent Test**: run the command on the two-step chain and compare its items with the server's, step by step.
 
-- [ ] T026 [P] [US4] In `tests/cli.rs`, add `walk_` tests for:
+- [x] T026 [P] [US4] In `tests/cli.rs`, add `walk_` tests for:
   - story 4's scenarios, against the server's answers;
   - a circle, `--limit`, `--cites`, a feature by number and by name;
   - text and JSON output, and every exit status of contracts/walk.md.
-- [ ] T027 [US4] In `src/walk.rs`, add the walk of several steps (data-model.md, Walk): breadth first, each item once at its fewest steps, the start left out (FR-010).
-- [ ] T028 [US4] In `src/server.rs`, let `scan_for` take several keys, for one scan of the code files after the Markdown walk is known (research R8). `refs` uses it with one.
-- [ ] T029 [US4] In `src/query.rs` and `src/main.rs`, add `ledger-lsp walk` by contracts/walk.md: the flags, a feature as the argument, text and JSON output, notes and exit statuses (FR-009).
-- [ ] T030 [US4] In `benches/lsp.rs`, add `query walk` beside the other commands (research R9).
+- [x] T027 [US4] In `src/walk.rs`, add the walk of several steps (data-model.md, Walk): breadth first, each item once at its fewest steps, the start left out (FR-010).
+- [x] T028 [US4] In `src/server.rs`, let `scan_for` take several keys, for one scan of the code files after the Markdown walk is known (research R8). `refs` uses it with one.
+- [x] T029 [US4] In `src/query.rs` and `src/main.rs`, add `ledger-lsp walk` by contracts/walk.md: the flags, a feature as the argument, text and JSON output, notes and exit statuses (FR-009).
+- [x] T030 [US4] In `benches/lsp.rs`, add `query walk` beside the other commands (research R9).
 
 **Checkpoint**: an agent reaches an item two citations away with one id (SC-005).
 
 ## Phase 7: Polish
 
-- [ ] T031 [P] Document the command in `docs/Agent-Setup.md` and the feature start in `docs/Editor-Setup.md`. Say that the feature start is mostly empty where features do not cite each other with a namespace (research R5).
-- [ ] T032 [P] Name `walk` in the command list of `README.md`, and in the help text in `src/main.rs`.
-- [ ] T033 Run every section of quickstart.md and the `verify` skill, then record a demo GIF of the command and embed it in the second pull request's description.
+- [x] T031 [P] Document the command in `docs/Agent-Setup.md` and the feature start in `docs/Editor-Setup.md`. Say that the feature start is mostly empty where features do not cite each other with a namespace (research R5).
+- [x] T032 [P] Name `walk` in the command list of `README.md`, and in the help text in `src/main.rs`.
+- [x] T033 Run every section of quickstart.md and the `verify` skill, then record a demo GIF of the command and embed it in the second pull request's description.
 
 ## Dependencies
 
