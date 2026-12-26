@@ -13,6 +13,11 @@ integration test ([Editor Setup](Editor-Setup.md)): every CI run uploads a fresh
 one as the `nvim-demo` artifact, and `mise run test:nvim --container` (on an x86_64 Linux host) refreshes
 this copy.
 
+![ledger-lsp on the command line](media/cli-demo.gif)
+
+CI doesn't re-record the command line demo: do it after a change to what the
+commands print ([Recording Demos](Recording-Demos.md)).
+
 | Page | What it covers |
 | --- | --- |
 | [Reference Syntax](Reference-Syntax.md) | What counts as a definition and a reference |
@@ -23,5 +28,6 @@ this copy.
 | [Benchmark Method](Benchmark-Method.md) | How the p50/p95 numbers are measured, and where CI publishes them |
 | [Corpus Eval](Corpus-Eval.md) | The real Spec Kit repositories every change is checked against |
 | [Test Strategy](Test-Strategy.md) | Test layers, mutation testing, and how evals are judged |
+| [Recording Demos](Recording-Demos.md) | How the GIFs are recorded, also in a cloud session, and shown in a pull request |
 
 The grammar is the contract: [`specs/001-ledger-lsp/contracts/grammar`](../specs/001-ledger-lsp/contracts/grammar/README.md).
