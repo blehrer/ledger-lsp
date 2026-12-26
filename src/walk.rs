@@ -410,10 +410,15 @@ pub fn cited_by_feature(ws: &Workspace, dir: &Path) -> (Vec<Step>, usize) {
     (finish(steps.into_values(), "←"), left_out)
 }
 
-/// `path` from `dir`, with `/` between its parts.
+/// `path` from `dir`, with `/` between its parts. A path elsewhere, as when
+/// specs have a repository of their own, starts where the two part.
 fn below(path: &Path, dir: &Path) -> String {
-    let rel = path.strip_prefix(dir).unwrap_or(path);
-    let parts: Vec<_> = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect();
+    let shared = path.components().zip(dir.components()).take_while(|(a, b)| a == b);
+    let parts: Vec<_> = path
+        .components()
+        .skip(shared.count())
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect();
     parts.join("/")
 }
 

@@ -1,16 +1,18 @@
 //! `ledger-lsp check`: the server's diagnostics as stable text, for CI and the corpus eval.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use crate::lsp::{DiagnosticSeverity, NumberOrString};
 
-use crate::workspace::Workspace;
+use crate::workspace::{Workspace, real_path};
 
 /// Indexes `roots` and returns one line per diagnostic, sorted, with paths
 /// relative to the root they were found under.
 pub fn report(roots: &[PathBuf]) -> (Vec<String>, Summary) {
+    let roots: Vec<PathBuf> = roots.iter().map(|r| whole(r)).collect();
+    let roots = roots.as_slice();
     let mut ws = Workspace::new();
     for r in roots {
         for skipped in crate::server::scan(&mut ws, r) {
@@ -19,6 +21,18 @@ pub fn report(roots: &[PathBuf]) -> (Vec<String>, Summary) {
     }
     // The scan may add the `specs/` directory above a root.
     report_files(&ws, roots, |p| roots.iter().any(|r| p.starts_with(r)))
+}
+
+/// The path from the top of the disk, so that a `specs/` directory above or
+/// beside a root such as `.` can be found.
+fn whole(root: &Path) -> PathBuf {
+    let up = root.components().any(|c| c == Component::ParentDir);
+    let whole = if up {
+        root.canonicalize()
+    } else {
+        std::path::absolute(root)
+    };
+    real_path(&whole.unwrap_or_else(|_| root.to_path_buf()))
 }
 
 /// [`report`] on an index, for the files `include` accepts.

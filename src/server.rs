@@ -12,17 +12,17 @@ use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 use crate::lsp::*;
 use crate::syntax::{self, FileRole, Key, Kind};
 use crate::walk::{self, Item, Node, Step};
-use crate::workspace::{Loc, Workspace, classify, classify_with, is_specs_root};
+use crate::workspace::{Loc, Workspace, classify, classify_with, real_path, specs_root};
 
 /// What handlers share. Cloned into the task that runs the first scan.
 #[derive(Clone)]
 pub struct Backend {
     client: Client,
     state: Arc<RwLock<State>>,
-    /// What was last published per file, so unchanged sets are not resent.
+    /// What was last published per document, so unchanged sets are not resent.
     /// Held while diagnostics are computed and sent, so that of two edits the
     /// later one's diagnostics always arrive last.
-    published: Arc<Mutex<HashMap<PathBuf, Vec<Diagnostic>>>>,
+    published: Arc<Mutex<HashMap<Uri, Vec<Diagnostic>>>>,
 }
 
 #[derive(Default)]
@@ -30,6 +30,9 @@ struct State {
     ws: Workspace,
     roots: Vec<PathBuf>,
     open: HashSet<PathBuf>,
+    /// How the client names an open document that it reached through a linked
+    /// `specs/`. The index knows the document by its real path.
+    linked: HashMap<PathBuf, Uri>,
     watch_dynamic: bool,
     /// The client shows `CompletionItem.labelDetails`.
     label_details: bool,
@@ -48,6 +51,8 @@ struct Changed {
     /// A definition or a feature changed, so every file under the same
     /// `specs/` root is re-checked, not only `paths`.
     defs: bool,
+    /// A name of a document that the client no longer uses.
+    closed: Option<Uri>,
 }
 
 impl State {
@@ -84,7 +89,7 @@ impl State {
 fn reload(ws: &mut Workspace, roots: &[PathBuf], p: &Path) -> bool {
     // Markdown under a `specs/` directory is indexed wherever it is.
     let wanted = |text: &str| match classify(p) {
-        Some(loc) if is_code(&loc) => is_stored(&loc, text) && walks_to(roots, p),
+        Some(loc) if is_code(&loc) => is_stored(&loc, text) && walks_to(roots, &loc.root, p),
         loc => loc.is_some(),
     };
     match std::fs::read_to_string(p) {
@@ -135,7 +140,7 @@ fn internal_error(method: &str) -> Error {
 }
 
 fn path_of(uri: &Uri) -> Option<PathBuf> {
-    uri.to_file_path().map(|p| p.into_owned())
+    uri.to_file_path().map(|p| real_path(&p))
 }
 
 fn location(p: &Path, range: Range) -> Option<Location> {
@@ -192,8 +197,8 @@ fn node_of(ws: &Workspace, item: &CallHierarchyItem) -> Option<Node> {
     Some(Node::Entity((feature.dir.clone(), key.clone())))
 }
 
-/// The files under `root` that the index may read, honoring `.gitignore`. With
-/// `target`, only the way to that file.
+/// The files under `root` that the index may read, honoring `.gitignore`, and
+/// the links named `specs`. With `target`, only the way to that file.
 fn walk(root: &Path, target: Option<&Path>) -> impl Iterator<Item = PathBuf> {
     let target = target.map(Path::to_path_buf);
     ignore::WalkBuilder::new(root)
@@ -204,16 +209,26 @@ fn walk(root: &Path, target: Option<&Path>) -> impl Iterator<Item = PathBuf> {
         })
         .build()
         .flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .filter(|e| {
+            e.file_type()
+                .is_some_and(|t| t.is_file() || t.is_symlink() && e.file_name() == "specs")
+        })
         .map(ignore::DirEntry::into_path)
 }
 
 /// Whether the scan of `roots` reaches `p`, which ignore files can prevent.
-fn walks_to(roots: &[PathBuf], p: &Path) -> bool {
-    roots
+/// `specs` is the directory that `p` cites, which the scan also reads when it
+/// is outside every root.
+fn walks_to(roots: &[PathBuf], specs: &Path, p: &Path) -> bool {
+    let mut around = roots
         .iter()
+        .map(PathBuf::as_path)
         .filter(|r| p.starts_with(r))
-        .any(|r| walk(r, Some(p)).next().is_some())
+        .peekable();
+    let outside = around.peek().is_none() && p.starts_with(specs);
+    around
+        .chain(outside.then_some(specs))
+        .any(|r| walk(r, Some(p)).any(|found| found == p))
 }
 
 /// Indexes the SpecKit documents under `root` and the code files that cite
@@ -221,22 +236,36 @@ fn walks_to(roots: &[PathBuf], p: &Path) -> bool {
 /// returned messages name each one.
 ///
 /// If `root` is a part of a project (`packages/web`), the `specs/` directory
-/// its code cites is above it, and is indexed too.
+/// its code cites is above it, and is indexed too. So is one that a link
+/// named `specs` leads to.
 pub fn scan(ws: &mut Workspace, root: &Path) -> Vec<String> {
+    scan_once(ws, root, &mut BTreeSet::from([root.into()]))
+}
+
+/// [`scan`], for a `root` that is in `seen`: links can lead back to it.
+fn scan_once(ws: &mut Workspace, root: &Path, seen: &mut BTreeSet<Arc<Path>>) -> Vec<String> {
     let mut failed = Vec::new();
     let mut outside: BTreeSet<Arc<Path>> = BTreeSet::new();
     // Each directory is asked once, however many files are under it.
-    let mut known: HashMap<PathBuf, bool> = HashMap::new();
-    let mut is_root = |dir: &Path| {
-        if let Some(&known) = known.get(dir) {
-            return known;
+    let mut known: HashMap<PathBuf, Option<Arc<Path>>> = HashMap::new();
+    let mut root_at = |dir: &Path| {
+        if let Some(known) = known.get(dir) {
+            return known.clone();
         }
-        let found = is_specs_root(dir);
-        known.insert(dir.to_path_buf(), found);
+        let found = specs_root(dir);
+        known.insert(dir.to_path_buf(), found.clone());
         found
     };
     for p in walk(root, None) {
-        if let Some(loc) = classify_with(&p, &mut is_root)
+        if p.file_name().is_some_and(|n| n == "specs") {
+            if let Some(real) = root_at(&p)
+                && (*real == *p || !real.starts_with(root))
+            {
+                outside.insert(real);
+            }
+            continue;
+        }
+        if let Some(loc) = classify_with(&p, &mut root_at)
             && let Ok(text) = std::fs::read_to_string(&p)
             && is_stored(&loc, &text)
         {
@@ -249,7 +278,9 @@ pub fn scan(ws: &mut Workspace, root: &Path) -> Vec<String> {
         }
     }
     for specs in outside {
-        failed.extend(scan(ws, &specs));
+        if seen.insert(specs.clone()) {
+            failed.extend(scan_once(ws, &specs, seen));
+        }
     }
     failed
 }
@@ -270,10 +301,15 @@ pub fn scan_for(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Workspace 
 
 pub fn scan_citing_code(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Workspace {
     let mut ws = Workspace::new();
-    let mut known: HashMap<PathBuf, bool> = HashMap::new();
-    let mut is_root = |dir: &Path| *known.entry(dir.to_path_buf()).or_insert_with(|| is_specs_root(dir));
+    let mut known: HashMap<PathBuf, Option<Arc<Path>>> = HashMap::new();
+    let mut root_at = |dir: &Path| {
+        known
+            .entry(dir.to_path_buf())
+            .or_insert_with(|| specs_root(dir))
+            .clone()
+    };
     for p in walk(project, None).filter(|p| !p.starts_with(specs)) {
-        if let Some(loc) = classify_with(&p, &mut is_root)
+        if let Some(loc) = classify_with(&p, &mut root_at)
             && is_code(&loc)
             && *loc.root == *specs
             && let Ok(text) = std::fs::read_to_string(&p)
@@ -320,8 +356,9 @@ impl Backend {
         }
     }
 
-    /// The diagnostics of every file `changed` can have affected.
-    fn diagnose(&self, changed: &Changed) -> Vec<(PathBuf, Vec<Diagnostic>)> {
+    /// The diagnostics of every file `changed` can have affected, under the
+    /// name the client has for it.
+    fn diagnose(&self, changed: &Changed) -> Vec<(Uri, Vec<Diagnostic>)> {
         let st = read(&self.state);
         if !st.scanned {
             return vec![];
@@ -336,10 +373,19 @@ impl Backend {
             paths.extend(roots.iter().flat_map(|r| st.ws.paths_in_root(r)));
         }
         // A file that left the index has no diagnostics.
-        paths
-            .into_iter()
-            .map(|p| (p.to_path_buf(), st.ws.diagnostics(p)))
-            .collect()
+        let mut sets: Vec<_> = changed.closed.iter().map(|uri| (uri.clone(), vec![])).collect();
+        for p in paths {
+            let named = st.linked.get(p).cloned();
+            let real = Uri::from_file_path(p);
+            // One document must not show its problems under two names.
+            if let (Some(_), Some(real)) = (&named, &real) {
+                sets.push((real.clone(), vec![]));
+            }
+            if let Some(uri) = named.or(real) {
+                sets.push((uri, st.ws.diagnostics(p)));
+            }
+        }
+        sets
     }
 
     /// Publishes the diagnostics that differ from what was last published.
@@ -351,17 +397,15 @@ impl Backend {
         else {
             return;
         };
-        for (p, d) in sets {
-            if published.get(&p).map_or(d.is_empty(), |old| *old == d) {
+        for (uri, d) in sets {
+            if published.get(&uri).map_or(d.is_empty(), |old| *old == d) {
                 continue;
             }
-            if let Some(uri) = Uri::from_file_path(&p) {
-                self.client.publish_diagnostics(uri, d.clone(), None).await;
-            }
+            self.client.publish_diagnostics(uri.clone(), d.clone(), None).await;
             if d.is_empty() {
-                published.remove(&p);
+                published.remove(&uri);
             } else {
-                published.insert(p, d);
+                published.insert(uri, d);
             }
         }
     }
@@ -406,7 +450,11 @@ impl Backend {
         self.client
             .log_message(MessageType::INFO, format!("ledger-lsp indexed {indexed} files"))
             .await;
-        self.publish(Changed { paths, defs: false }).await;
+        self.publish(Changed {
+            paths,
+            ..Default::default()
+        })
+        .await;
     }
 }
 
@@ -498,8 +546,16 @@ impl LanguageServer for Backend {
         };
         self.apply("textDocument/didOpen", |st| {
             st.open.insert(p.clone());
+            let uri = params.text_document.uri;
+            if uri.to_file_path().is_some_and(|named| *named != *p) {
+                st.linked.insert(p.clone(), uri);
+            }
             let defs = st.ws.update(&p, &params.text_document.text);
-            Changed { paths: vec![p], defs }
+            Changed {
+                paths: vec![p],
+                defs,
+                ..Default::default()
+            }
         })
         .await;
     }
@@ -513,7 +569,11 @@ impl LanguageServer for Backend {
         };
         self.apply("textDocument/didChange", |st| {
             let defs = st.ws.update(&p, &change.text);
-            Changed { paths: vec![p], defs }
+            Changed {
+                paths: vec![p],
+                defs,
+                ..Default::default()
+            }
         })
         .await;
     }
@@ -527,7 +587,11 @@ impl LanguageServer for Backend {
             st.touch(&p);
             // Fall back to what is on disk.
             let defs = reload(&mut st.ws, &st.roots, &p);
-            Changed { paths: vec![p], defs }
+            Changed {
+                closed: st.linked.remove(&p),
+                paths: vec![p],
+                defs,
+            }
         })
         .await;
     }

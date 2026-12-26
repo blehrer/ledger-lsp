@@ -1329,3 +1329,74 @@ fn walk_from_a_namespace_two_features_share() {
     assert_eq!(found[0]["from"]["name"], "002 plan.md, Order → FR-001");
     c.shutdown();
 }
+
+/// `<name>/app`, whose `specs` is a link to `<name>/plans/specs`, a repository
+/// of its own.
+#[cfg(unix)]
+fn linked_specs(name: &str) -> (PathBuf, PathBuf) {
+    let top = workspace(
+        name,
+        &[
+            ("app/src/main.ts", "// 001:FR-001 and 001:FR-009\n"),
+            (
+                "plans/specs/001-a/spec.md",
+                "- **FR-001**: Stores samples\n\nSee FR-008.\n",
+            ),
+            ("plans/specs/001-a/tasks.md", "- [ ] T001 Do FR-001\n"),
+        ],
+    );
+    std::os::unix::fs::symlink("../plans/specs", top.join("app/specs")).unwrap();
+    (top.join("app"), top.join("plans"))
+}
+
+#[cfg(unix)]
+#[test]
+fn a_specs_link_joins_code_to_specs_in_another_repository() {
+    let (app, plans) = linked_specs("linked-specs");
+    let code = app.join("src/main.ts");
+    let spec = plans.join("specs/001-a/spec.md");
+    let mut c = Client::start(&app);
+
+    let found = c.definition(&code, 0, 9);
+    assert_eq!(spans(&found, &spec), [(0, 4, 10)], "{found}");
+    // The same document, by its own place and through the link.
+    for named in [&spec, &app.join("specs/001-a/spec.md")] {
+        let refs = c.references(named, 0, 5, false);
+        assert_eq!(refs.as_array().unwrap().len(), 2, "{refs}");
+        assert_eq!(spans(&refs, &code), [(0, 3, 13)]);
+        assert_eq!(spans(&refs, &plans.join("specs/001-a/tasks.md")).len(), 1);
+    }
+    c.settle(Duration::from_millis(200));
+    let undefined = &c.diagnostics[&uri(&code)];
+    assert_eq!(undefined.len(), 1, "{undefined:?}");
+    c.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn diagnostics_follow_the_name_a_linked_document_was_opened_by() {
+    let (app, plans) = linked_specs("linked-diagnostics");
+    let real = uri(&plans.join("specs/001-a/spec.md"));
+    let link = app.join("specs/001-a/spec.md");
+    let mut c = Client::start(&app);
+    assert_eq!(c.wait_diagnostics(&real).len(), 1);
+
+    c.open(&link);
+    assert_eq!(c.wait_diagnostics(&uri(&link)).len(), 1);
+    c.settle(Duration::from_millis(200));
+    assert!(c.diagnostics[&real].is_empty(), "shown twice");
+
+    // The buffer is the document, whichever name a question uses.
+    c.change(&link, 2, "- **FR-001**: Stores samples\n- **FR-008**: New\n");
+    c.settle(Duration::from_millis(200));
+    assert!(c.diagnostics[&uri(&link)].is_empty());
+
+    c.notify(
+        "textDocument/didClose",
+        serde_json::json!({ "textDocument": { "uri": uri(&link) } }),
+    );
+    c.settle(Duration::from_millis(200));
+    assert_eq!(c.diagnostics[&real].len(), 1, "back to what is on disk");
+    assert!(c.diagnostics[&uri(&link)].is_empty());
+    c.shutdown();
+}
