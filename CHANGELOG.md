@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.5.1...ledger-lsp-v0.5.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* read a line about a checkbox task as a citation, not a definition ([#39](https://github.com/blehrer/ledger-lsp/issues/39)) ([fba15ca](https://github.com/blehrer/ledger-lsp/commit/fba15caa6dc4d48998a4bd100822bc8b7131d96c))
+
 ## [0.5.1](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.5.0...ledger-lsp-v0.5.1) (2026-12-26)
 
 
