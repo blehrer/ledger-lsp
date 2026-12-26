@@ -12,7 +12,7 @@ use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 use crate::lsp::*;
 use crate::syntax::{self, FileRole, Key, Kind};
 use crate::walk::{self, Item, Node, Step};
-use crate::workspace::{EntityId, Loc, Workspace, classify, classify_with, is_specs_root};
+use crate::workspace::{Loc, Workspace, classify, classify_with, is_specs_root};
 
 /// What handlers share. Cloned into the task that runs the first scan.
 #[derive(Clone)]
@@ -162,6 +162,10 @@ fn hierarchy_item(i: Item) -> Option<CallHierarchyItem> {
             let data = serde_json::json!({ "feature": feature.to_string_lossy(), "id": key.display() });
             (symbol_kind(key.kind), Some(data))
         }
+        Node::Feature(dir) => {
+            let data = serde_json::json!({ "feature": dir.to_string_lossy() });
+            (SymbolKind::MODULE, Some(data))
+        }
         Node::Section => (SymbolKind::STRING, None),
         Node::Code => (SymbolKind::FILE, None),
     };
@@ -178,12 +182,14 @@ fn hierarchy_item(i: Item) -> Option<CallHierarchyItem> {
 }
 
 /// The entity that an item sent by [`hierarchy_item`] stands for.
-fn entity_of(ws: &Workspace, item: &CallHierarchyItem) -> Option<EntityId> {
+fn node_of(ws: &Workspace, item: &CallHierarchyItem) -> Option<Node> {
     let data = item.data.as_ref()?;
     let feature = ws.feature_at(data["feature"].as_str()?)?;
-    let id = data["id"].as_str()?;
+    let Some(id) = data["id"].as_str() else {
+        return Some(Node::Feature(feature.dir.clone()));
+    };
     let key = feature.keys().find(|k| k.display() == id)?;
-    Some((feature.dir.clone(), key.clone()))
+    Some(Node::Entity((feature.dir.clone(), key.clone())))
 }
 
 /// The files under `root` that the index may read, honoring `.gitignore`. With
@@ -252,9 +258,9 @@ pub fn scan(ws: &mut Workspace, root: &Path) -> Vec<String> {
 /// outside it that may cite `key`. Those define nothing and only this key is
 /// asked for, so the rest are not worth parsing. The two parts share nothing
 /// until they are joined, so each has a thread.
-pub fn scan_for(project: &Path, specs: &Path, key: &Key) -> Workspace {
+pub fn scan_for(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Workspace {
     std::thread::scope(|s| {
-        let code = s.spawn(|| scan_citing_code(project, specs, key));
+        let code = s.spawn(|| scan_citing_code(project, specs, keys));
         let mut ws = Workspace::new();
         scan(&mut ws, specs);
         ws.add_code(code.join().expect("a file whose parse panics is left out"));
@@ -262,7 +268,7 @@ pub fn scan_for(project: &Path, specs: &Path, key: &Key) -> Workspace {
     })
 }
 
-fn scan_citing_code(project: &Path, specs: &Path, key: &Key) -> Workspace {
+pub fn scan_citing_code(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Workspace {
     let mut ws = Workspace::new();
     let mut known: HashMap<PathBuf, bool> = HashMap::new();
     let mut is_root = |dir: &Path| *known.entry(dir.to_path_buf()).or_insert_with(|| is_specs_root(dir));
@@ -272,7 +278,7 @@ fn scan_citing_code(project: &Path, specs: &Path, key: &Key) -> Workspace {
             && *loc.root == *specs
             && let Ok(text) = std::fs::read_to_string(&p)
             && is_stored(&loc, &text)
-            && syntax::may_cite(&text, key)
+            && syntax::may_cite(&text, keys)
             && let Err(panic) = guard(|| ws.update(&p, &text))
         {
             eprintln!("ledger-lsp skipped {}: {panic}", p.display());
@@ -606,11 +612,15 @@ impl LanguageServer for Backend {
         params: CallHierarchyIncomingCallsParams,
     ) -> Result<Option<Vec<CallHierarchyIncomingCall>>> {
         self.answer("callHierarchy/incomingCalls", |st| {
-            let steps = entity_of(&st.ws, &params.item).map(|id| walk::citing(&st.ws, &id));
+            let steps = node_of(&st.ws, &params.item).map(|start| match start {
+                Node::Entity(id) => walk::citing(&st.ws, &id),
+                Node::Feature(dir) => walk::citing_feature(&st.ws, &dir).0,
+                Node::Section | Node::Code => vec![],
+            });
             let call = |s: Step| {
                 Some(CallHierarchyIncomingCall {
                     from: hierarchy_item(s.item)?,
-                    from_ranges: s.citations,
+                    from_ranges: s.citations.into_iter().map(|(_, r)| r).collect(),
                 })
             };
             Some(steps.into_iter().flatten().filter_map(call).collect())
@@ -623,15 +633,29 @@ impl LanguageServer for Backend {
         params: CallHierarchyOutgoingCallsParams,
     ) -> Result<Option<Vec<CallHierarchyOutgoingCall>>> {
         self.answer("callHierarchy/outgoingCalls", |st| {
-            let line = params.item.selection_range.start.line;
-            let steps = entity_of(&st.ws, &params.item).and_then(|id| {
-                let d = walk::definition(&st.ws, &id, &path_of(&params.item.uri)?, line)?;
-                Some(walk::cited(&st.ws, d))
+            let title = params.item.selection_range;
+            let file = path_of(&params.item.uri)?;
+            let steps = node_of(&st.ws, &params.item).and_then(|start| match start {
+                Node::Entity(id) => {
+                    let d = walk::definition(&st.ws, &id, &file, title.start.line)?;
+                    Some(walk::cited(&st.ws, d))
+                }
+                Node::Feature(dir) => Some(walk::cited_by_feature(&st.ws, &dir).0),
+                Node::Section | Node::Code => None,
             });
+            // A client reads the ranges in the start's file. A citation in
+            // another file of a feature is given as the feature's title.
+            let ranges = |s: Vec<(PathBuf, Range)>| {
+                let place = |(p, r)| if p == file { r } else { title };
+                let mut ranges: Vec<Range> = s.into_iter().map(place).collect();
+                ranges.sort_by_key(|r| (r.start.line, r.start.character));
+                ranges.dedup();
+                ranges
+            };
             let call = |s: Step| {
                 Some(CallHierarchyOutgoingCall {
                     to: hierarchy_item(s.item)?,
-                    from_ranges: s.citations,
+                    from_ranges: ranges(s.citations),
                 })
             };
             Some(steps.into_iter().flatten().filter_map(call).collect())

@@ -44,7 +44,7 @@ overrides the bundled binary.
 
 ![ledger-lsp on the command line](docs/media/cli-demo.gif)
 
-**Agents:** `ledger-lsp def|refs|hover|complete REF` and `ledger-lsp ids FEATURE` answer from the command line what the server answers in an editor, and `ledger-lsp hook` shows a Claude Code agent the broken references in a spec it just edited. See [Agent Setup](docs/Agent-Setup.md).
+**Agents:** `ledger-lsp def|refs|hover|complete REF` and `ledger-lsp ids FEATURE` answer from the command line what the server answers in an editor, `ledger-lsp walk REF` lists what cites an item, and what cites that, and `ledger-lsp hook` shows a Claude Code agent the broken references in a spec it just edited. See [Agent Setup](docs/Agent-Setup.md).
 
 ## Develop
 

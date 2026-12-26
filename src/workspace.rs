@@ -11,7 +11,7 @@ use crate::lsp::{
 use aho_corasick::{AhoCorasick, MatchKind};
 
 use crate::code::{self, Language};
-use crate::syntax::{self, Def, FileRole, Key, Kind, Parsed, Ref, Role};
+use crate::syntax::{self, Def, FileRole, Key, Kind, Parsed, Ref, Role, Span};
 use crate::text;
 
 /// Where a file sits: its `specs/` root and, if inside one, its feature.
@@ -607,7 +607,8 @@ impl Workspace {
         }
     }
 
-    fn spec_md(&self, f: &Feature) -> Option<PathBuf> {
+    /// The file that stands for the whole feature: its spec, else its first.
+    pub fn spec_md(&self, f: &Feature) -> Option<PathBuf> {
         f.files
             .iter()
             .find(|p| self.files[*p].loc.role == FileRole::Spec)
@@ -746,10 +747,88 @@ impl Workspace {
             .collect()
     }
 
+    /// Every place outside `f` that cites an entity of it, with the entity,
+    /// and how many are left out because they match other features too
+    /// (spec 005, FR-013).
+    pub fn citations_into<'a>(&'a self, f: &'a Feature) -> (Vec<(Citation, &'a Key)>, usize) {
+        let (mut out, mut left_out) = (Vec::new(), 0);
+        // Whether `r` cites `f` alone, and if so whether ambiguously.
+        let cites = |p, r: &Ref| match self.resolve(p, r) {
+            Resolution::Resolved(d) => d.iter().all(|d| d.feature == f.dir).then_some(false),
+            Resolution::AmbiguousDefinition(d) => d.iter().all(|d| d.feature == f.dir).then_some(true),
+            _ => None,
+        };
+        // As in `citations`: the same bare id has the same answer everywhere.
+        let mut bare: HashMap<&Key, Option<bool>> = HashMap::new();
+        for p in self.paths_in_root(&f.root) {
+            let file = &self.files[p];
+            let home = file.loc.feature.as_ref();
+            if home == Some(&f.dir) {
+                continue;
+            }
+            let homeless = home.is_none_or(|d| !self.features.contains_key(d));
+            // Only these can cross features. Asking first is what makes this
+            // fast enough: resolving a bare id in code tries every feature.
+            let crosses = |ns: &Option<(Box<str>, Range)>| ns.as_ref().map_or(homeless, |(ns, _)| f.is_named(ns));
+            // A bare range whose ends another feature defines may be that
+            // feature's, whatever this one has between them.
+            let others = || self.features.values().filter(|g| g.root == f.root && g.dir != f.dir);
+            let shared = |s: &&Span| {
+                let ends = |g: &Feature| [&s.from, &s.to].into_iter().any(|k| g.defs.contains_key(k));
+                s.namespace.is_none() && others().any(ends)
+            };
+            let spans = file.parsed.spans.iter().filter(|s| crosses(&s.namespace) && !shared(s));
+            let between = spans.flat_map(|s| {
+                f.keys().filter(|k| s.covers(k)).map(|k| Ref {
+                    key: k.clone(),
+                    namespace: s.namespace.clone(),
+                    range: s.range,
+                    role: Role::Plain,
+                })
+            });
+            let between: Vec<Ref> = between.collect();
+            for r in self.refs(p).chain(&between).filter(|r| crosses(&r.namespace)) {
+                let Some((key, _)) = f.defs.get_key_value(&r.key) else {
+                    continue;
+                };
+                let found = match r.namespace {
+                    None => *bare.entry(key).or_insert_with(|| cites(p, r)),
+                    Some(_) => cites(p, r),
+                };
+                let Some(ambiguous) = found else {
+                    left_out += 1;
+                    continue;
+                };
+                let (path, range) = (p.to_path_buf(), r.range);
+                out.push((Citation { path, range, ambiguous }, key));
+            }
+        }
+        (out, left_out)
+    }
+
+    /// The files of `f`, its code included.
+    pub fn files_of<'a>(&self, f: &'a Feature) -> impl Iterator<Item = &'a Path> {
+        f.files.iter().chain(&f.code).map(PathBuf::as_path)
+    }
+
+    /// How many references in `path` have a namespace that several features share.
+    pub fn shared_namespaces(&self, path: &Path) -> usize {
+        let Some(loc) = self.loc(path) else { return 0 };
+        let named = self.refs(path).filter_map(|r| r.namespace.as_ref());
+        named
+            .filter(|(ns, _)| self.features_named(&loc.root, ns).len() > 1)
+            .count()
+    }
+
+    /// A definition's id as its own feature writes it.
+    pub fn local_id(&self, d: &DefLoc) -> String {
+        spell(&d.def.key, self.features[&d.feature].spelling(d.def.key.kind))
+    }
+
     /// A definition's id as a reference from another feature writes it.
     pub fn qualified_id(&self, d: &DefLoc) -> String {
         let f = &self.features[&d.feature];
-        let id = spell(&d.def.key, f.spelling(d.def.key.kind));
+        let id = self.local_id(d);
         self.namespace_for(f).map_or(id.clone(), |ns| format!("{ns}:{id}"))
     }
 

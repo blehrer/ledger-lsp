@@ -490,3 +490,253 @@ fn hook_ignores_paths_outside_specs_and_bad_input() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn walk_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/walk")
+}
+
+fn walk(args: &[&str]) -> Out {
+    let mut all = vec!["walk"];
+    all.extend(args);
+    run_in(&walk_root(), &all, "")
+}
+
+/// `(step, name, from)` of each item of a JSON answer.
+fn walk_items(v: &Value) -> Vec<(u64, String, String)> {
+    let text = |v: &Value| v.as_str().unwrap().to_string();
+    let items = v["items"].as_array().unwrap().iter();
+    items
+        .map(|i| (i["step"].as_u64().unwrap(), text(&i["name"]), text(&i["from"])))
+        .collect()
+}
+
+/// The walk a person makes in an editor: every item asked for its own step,
+/// each new one kept with the step it was found at.
+fn walk_by_hand(c: &mut Client, method: &str, start: Vec<Value>, steps: u64) -> Vec<(u64, String)> {
+    let end = if method == "incoming" { "from" } else { "to" };
+    let key = |i: &Value| match &i["data"] {
+        Value::Null => format!("{} {}", i["uri"], i["range"]),
+        data => data.to_string(),
+    };
+    let mut seen: Vec<String> = start.iter().map(key).collect();
+    let (mut last, mut out) = (start, vec![]);
+    for step in 1..=steps {
+        let mut next: Vec<Value> = vec![];
+        for item in &last {
+            let calls = c.request(&format!("callHierarchy/{method}Calls"), json!({ "item": item }));
+            for call in calls.as_array().unwrap() {
+                let to = call[end].clone();
+                // The definitions of one entity are one item of the command.
+                let again = next.iter().any(|n| key(n) == key(&to) && n["uri"] != to["uri"]);
+                if again || !seen.contains(&key(&to)) {
+                    if !again {
+                        seen.push(key(&to));
+                        out.push((step, to["name"].as_str().unwrap().to_string()));
+                    }
+                    next.push(to);
+                }
+            }
+        }
+        last = next;
+    }
+    out
+}
+
+#[test]
+fn walk_matches_the_server_step_by_step() {
+    let mut c = Client::start(&walk_root());
+    c.settle(Duration::from_millis(200));
+    let mut compared = 0;
+    for (file, needle, arg) in [
+        ("specs/001-billing/spec.md", "FR-001**", "001:FR-001"),
+        ("specs/001-billing/spec.md", "FR-002**", "001:FR-002"),
+        ("specs/001-billing/spec.md", "User Story 1", "001:US1"),
+        ("specs/001-billing/spec.md", "SC-001**", "001:SC-001"),
+        ("specs/001-billing/spec.md", "Payment**", "001:Payment"),
+        ("specs/002-invoices/tasks.md", "T001", "002:T001"),
+        ("specs/001-billing/spec.md", "Feature Spec", "001"),
+        ("specs/003-reports/spec.md", "Feature Spec", "003-reports"),
+    ] {
+        let path = walk_root().join(file);
+        let text = std::fs::read_to_string(&path).unwrap();
+        let line = text.lines().position(|l| l.contains(needle)).unwrap();
+        let at = text.lines().nth(line).unwrap().find(needle).unwrap();
+        let start = c.request(
+            "textDocument/prepareCallHierarchy",
+            Client::at(&path, line as u32, at as u32),
+        );
+        let start = start.as_array().unwrap().clone();
+        for (method, flags) in [("incoming", &[][..]), ("outgoing", &["--cites"][..])] {
+            // A feature's walk leaves out what is inside it at every step,
+            // which an editor cannot know; one step is the same.
+            let steps = if arg.starts_with("00") && !arg.contains(':') {
+                1
+            } else {
+                4
+            };
+            for n in 1..=steps {
+                let n_text = n.to_string();
+                let args = [&[arg, "--json", "--steps", &n_text][..], flags].concat();
+                let out = walk(&args).json();
+                let got: Vec<_> = walk_items(&out).into_iter().map(|(s, name, _)| (s, name)).collect();
+                assert_eq!(got, walk_by_hand(&mut c, method, start.clone(), n), "{args:?}");
+                compared += got.len();
+            }
+        }
+    }
+    assert!(compared > 50, "{compared}");
+    c.shutdown();
+}
+
+#[test]
+fn walk_says_how_each_item_was_reached() {
+    let out = walk(&["001:FR-001", "--steps", "2"]);
+    assert_eq!((out.code, out.stderr.as_str()), (0, ""));
+    let line = "2\t002:T001 Build the list for FR-001\t002:FR-001\tspecs/002-invoices/tasks.md:3:31";
+    assert!(out.stdout.lines().any(|l| l == line), "{}", out.stdout);
+    assert_eq!(
+        out.stdout.lines().next().unwrap(),
+        "1\t001:CHK001 Payments work as FR-001 asks\t001:FR-001\tspecs/001-billing/checklists/release.md:3:31"
+    );
+
+    let v = walk(&["001:FR-001", "--json"]).json();
+    assert_eq!((&v["status"], &v["total"]), (&json!("found"), &json!(6)));
+    assert_eq!(
+        v["items"][4],
+        json!({
+            "step": 1, "name": "002:FR-001 An invoice MUST list the payments of 001:FR-001",
+            "id": "002:FR-001", "kind": "Fr", "feature": "002-invoices", "from": "001:FR-001",
+            "ambiguous": false, "path": "specs/002-invoices/spec.md", "line": 5, "column": 5,
+            "citations": [{ "path": "specs/002-invoices/spec.md", "line": 5, "column": 52 }],
+        })
+    );
+    // What ends a walk has no id, and code has no feature.
+    let code = &v["items"][5];
+    assert_eq!(
+        (&code["name"], &code["kind"]),
+        (&json!("src/sample.ts"), &json!("Code"))
+    );
+    assert!(code.get("id").is_none() && code.get("feature").is_none());
+}
+
+#[test]
+fn walk_ends_in_a_circle_and_lists_each_item_once() {
+    // FR-003 and FR-004 cite each other.
+    let one = walk(&["001:FR-003", "--json", "--steps", "1"]).json();
+    assert_eq!(walk_items(&one).len(), 1);
+    for cites in [&[][..], &["--cites"][..]] {
+        let many = walk(&[&["001:FR-003", "--json", "--steps", "50"][..], cites].concat()).json();
+        assert_eq!(walk_items(&many).len(), 1, "{many}");
+        assert_eq!(many["items"][0]["id"], "001:FR-004");
+    }
+}
+
+#[test]
+fn walk_says_what_the_limit_leaves_out() {
+    let out = walk(&["001:FR-001", "--limit", "2"]);
+    let lines: Vec<_> = out.stdout.lines().collect();
+    assert_eq!((lines.len(), lines[2]), (3, "2 of 6 items shown (--limit)"));
+    let v = walk(&["001:FR-001", "--limit=2", "--json"]).json();
+    assert_eq!((&v["total"], v["items"].as_array().unwrap().len()), (&json!(6), 2));
+    assert_eq!(walk(&["001:FR-001", "--limit", "6"]).stdout.lines().count(), 6);
+}
+
+#[test]
+fn walk_from_a_feature_by_number_name_and_path() {
+    let by_number = walk(&["001"]);
+    assert_eq!(by_number.code, 0);
+    let lines: Vec<_> = by_number.stdout.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "1\t002:FR-001 An invoice MUST list the payments of 001:FR-001 → FR-001\t001-billing\tspecs/002-invoices/spec.md:5:52",
+            "1\tsrc/sample.ts → FR-001\t001-billing\tsrc/sample.ts:1:26",
+            // The bare FR-002 in the code, which 003 defines too.
+            "1 ambiguous citation left out",
+        ]
+    );
+    for name in ["001-billing", "specs/001-billing/plan.md"] {
+        assert_eq!(walk(&[name]).stdout, by_number.stdout, "{name}");
+    }
+    // In what it cites, a place is the real one, also outside the spec.
+    let cites = walk(&["002", "--cites"]);
+    assert!(
+        cites
+            .stdout
+            .contains("← T002\t002-invoices\tspecs/002-invoices/tasks.md:4:")
+    );
+    // Further steps go on from the items, and never back into the feature.
+    let v = walk(&["003", "--steps", "3", "--json"]).json();
+    let items = walk_items(&v);
+    assert!(
+        items
+            .iter()
+            .any(|(s, n, from)| (*s, &from[..]) == (2, "001:FR-002") && n.starts_with("001:T001"))
+    );
+    assert!(items.iter().all(|(_, n, _)| !n.starts_with("003")), "{items:?}");
+}
+
+#[test]
+fn walk_resolves_a_bare_id_as_the_other_commands_do() {
+    let bare = walk(&["FR-001", "--in", "002"]);
+    assert_eq!(bare.stdout, walk(&["002:FR-001"]).stdout);
+    let inside = run_in(&walk_root().join("specs/002-invoices"), &["walk", "FR-001"], "");
+    assert_eq!(inside.stdout, bare.stdout);
+    // A data-model entity by its name, which code can cite too.
+    assert_eq!(walk(&["Payment", "--in", "001"]).stdout, walk(&["001:Payment"]).stdout);
+}
+
+#[test]
+fn walk_exit_statuses() {
+    let says = |args: &[&str], code: i32, text: &str| {
+        let out = walk(args);
+        assert_eq!(out.code, code, "{args:?}: {} {}", out.stdout, out.stderr);
+        let said = if code == 2 { &out.stderr } else { &out.stdout };
+        assert!(said.contains(text), "{args:?}: {said}");
+    };
+    says(&["001:FR-005"], 1, "nothing cites 001:FR-005");
+    says(&["001:FR-005", "--cites"], 1, "001:FR-005 cites nothing");
+    says(&["001:FR-900"], 1, "FR-900");
+    says(
+        &["FR-001"],
+        1,
+        "needs a feature (--in); defined in 001-billing, 002-invoices, 003-reports",
+    );
+    says(&["009"], 1, "no feature 009");
+    says(&["nonsense"], 2, "nonsense is not a reference or a feature");
+    says(
+        &["001:FR-001", "--steps", "0"],
+        2,
+        "--steps needs a whole number from 1",
+    );
+    says(&["001:FR-001", "--limit"], 2, "--limit needs a whole number from 1");
+    says(&[], 2, "missing argument");
+    // The flags are the walk's alone.
+    assert_eq!(run(&["refs", "001:FR-001", "--steps", "2"]).code, 2);
+
+    let twice = std::env::temp_dir().join(format!("ledger-lsp-walk-twice-{}", std::process::id()));
+    for (path, text) in [
+        ("specs/001-a/spec.md", "- **FR-001**: One\n- **FR-001**: Two\n"),
+        ("specs/001-b/spec.md", "- **FR-001**: Three\n"),
+        ("specs/001-a/plan.md", "Uses FR-001\n"),
+    ] {
+        let path = twice.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    // Two definitions: ambiguous, and the citing items are still given.
+    let out = run_in(&twice, &["walk", "001-a:FR-001", "--json"], "");
+    assert_eq!((out.code, &out.json()["status"]), (3, &json!("ambiguous")));
+    assert_eq!(out.json()["items"][0]["name"], "001-a plan.md (ambiguous)");
+    // Two features with the number: only their names.
+    for arg in ["001", "001:FR-001"] {
+        let out = run_in(&twice, &["walk", arg], "");
+        assert_eq!(out.code, 3, "{arg}");
+        assert!(
+            out.stdout.contains("001-a") && out.stdout.contains("001-b"),
+            "{}",
+            out.stdout
+        );
+    }
+    std::fs::remove_dir_all(twice).unwrap();
+}

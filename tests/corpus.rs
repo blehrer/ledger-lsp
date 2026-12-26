@@ -612,7 +612,7 @@ fn refs_find_the_code_citations_a_whole_index_finds() {
                 .collect();
             defs.sort_by(|a, b| a.0.cmp(&b.0));
             let Some((path, at)) = defs.first() else { continue };
-            let part = ledger_lsp::server::scan_for(&root, &specs, key);
+            let part = ledger_lsp::server::scan_for(&root, &specs, &[key.clone()].into());
             assert_eq!(
                 part.references(path, *at, true),
                 whole.references(path, *at, true),
@@ -677,7 +677,7 @@ fn walk_agrees_with_references_and_with_itself() {
             let steps = walk::citing(&ws, id);
             let mut got: Vec<_> = steps
                 .iter()
-                .flat_map(|s| s.citations.iter().map(|r| (s.item.path.clone(), r.start, r.end)))
+                .flat_map(|s| s.citations.iter().map(|(p, r)| (p.clone(), r.start, r.end)))
                 .collect();
             got.sort();
             let own = |p: &Path, line: u32| {
@@ -724,6 +724,62 @@ fn walk_agrees_with_references_and_with_itself() {
         assert!(one_way.is_empty(), "{name}: listed in one direction only: {one_way:#?}");
         eprintln!("{name}: {} entities, {} pairs", entities.len(), incoming.len());
     }
+}
+
+/// Spec 005 FR-013: a feature's walk holds the certain citations that the
+/// walks of its entities hold, without those inside it, in both directions.
+#[test]
+fn walk_from_a_feature_agrees_with_its_entities() {
+    let mut cited_from_outside = 0;
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root);
+        let all = entities(&ws);
+        for f in ws.features() {
+            let mut want: BTreeSet<(PathBuf, Position)> = BTreeSet::new();
+            for id in all.iter().map(|(id, _)| id).filter(|(dir, _)| *dir == f.dir) {
+                // A bare id in code can match other features too.
+                let certain = |p: &Path, r: &Range| {
+                    // An id between the ends of a range is cited where that starts.
+                    let mut refs = ws.refs(p).filter(|x| x.range.start == r.start);
+                    refs.any(|x| {
+                        let found = Workspace::symbols(&ws.resolve(p, x), &x.key);
+                        found.iter().all(|(dir, _)| *dir == f.dir)
+                    })
+                };
+                for s in walk::citing(&ws, id) {
+                    let outside = s.citations.into_iter().filter(|(p, _)| !p.starts_with(&f.dir));
+                    let kept = outside.filter(|(p, r)| certain(p, r));
+                    want.extend(kept.map(|(p, r)| (p, r.start)));
+                }
+            }
+            let (steps, _) = walk::citing_feature(&ws, &f.dir);
+            let places = |steps: &[walk::Step]| -> BTreeSet<(PathBuf, Position)> {
+                let all = steps.iter().flat_map(|s| s.citations.iter());
+                all.map(|(p, r)| (p.clone(), r.start)).collect()
+            };
+            assert_eq!(places(&steps), want, "{name}: what cites {}", f.name);
+            cited_from_outside += usize::from(!want.is_empty());
+
+            // Each entity that cites into `f` is in the walk of its own
+            // feature, in the other direction.
+            for s in &steps {
+                let Node::Entity((from, _)) = &s.item.node else {
+                    continue;
+                };
+                let back = places(&walk::cited_by_feature(&ws, from).0);
+                for (p, r) in &s.citations {
+                    assert!(
+                        back.contains(&(p.clone(), r.start)),
+                        "{name}: {} to {}",
+                        s.item.name,
+                        f.name
+                    );
+                }
+            }
+        }
+    }
+    eprintln!("{cited_from_outside} features cited from outside");
 }
 
 /// Spec 005 SC-004: a citation belongs to the item a reader says it does.
