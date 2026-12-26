@@ -49,6 +49,9 @@ Where 0.5.0 differs from the keys, the key stands:
 The second group in T01 to T06 (what depends on a change without citing it)
 is a judgement. A person should read those keys before the set is frozen.
 
+T14 works as a trap only while the range gap exists, so a run must pin
+ledger-lsp 0.5.0. With a version that fixes it, T14 is an ordinary audit.
+
 ## Before a run
 
 1. A person reviews the keys, and the set is frozen with a tag.
