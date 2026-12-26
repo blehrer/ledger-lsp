@@ -6,7 +6,14 @@
 
 **Status**: Draft
 
-**Input**: User description: "Do we already have cross-repo reference? Seems implicit here." and "We should spec that next." It follows from the talk on what a change can reach: what one service promises, another one relies on, and the two often live in different repositories.
+## Clarifications
+
+### Session 2026-12-26
+
+- Q: How is a reference to another repository written? → A: `platform/002:FR-003`: the name, a slash, then the reference as that repository writes it.
+- Q: Whose name is it? → A: The citing repository may choose its own alias, and a repository may advertise the names it goes by.
+
+**Input**: User description: "Do we already have cross-repo reference? Seems implicit here." and "We should spec that next." It follows from the talk on what a change can reach: what one service promises, another one relies on, and the two often live in different repositories. Later: "It would be nice to allow configurable aliases and advertisement of aliases."
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -84,9 +91,33 @@ for references, and take two steps of the walk into one of them.
 3. **Given** `web` calls the repository `platform` and a third repository calls it `core`, **When** references are asked for, **Then** the citations of both are listed: what counts is the repository meant, not the name used.
 4. **Given** a listed repository that is not on this machine, **When** the command answers, **Then** it says that repository was not searched, so a short list is not taken for a complete one.
 
+### User Story 4 - Choose a name, and say what you are called (Priority: P2)
+
+The maintainer of `platform` states once, in the repository, that it is called
+`platform` and used to be called `core`. Whoever wants to cite it sees that
+name offered, and does not have to match folder names by hand. An author who
+prefers a shorter alias lists `platform` as `plat` and writes that.
+
+**Why this priority**: Folder names differ between people, and repositories
+get renamed. Story 1 works without this when folder names match.
+
+**Independent Test**: Check a repository out in a folder of another name, let
+it advertise its own, and follow a reference that uses an alias for it.
+
+**Acceptance Scenarios**:
+
+1. **Given** `platform` advertises that name and is checked out beside `web` in a folder called `platform-main`, **When** a reference in `web` names `platform`, which `web` lists, **Then** it resolves with no further setup.
+2. **Given** `web` lists `platform` under the alias `plat`, **When** a document has `plat/002:FR-003`, **Then** it resolves in `platform`, and hover shows both names.
+3. **Given** `platform` advertises `core` as a former name, and `web` lists `core`, **When** a reference uses `core`, **Then** it resolves, and a hint gives the current name.
+4. **Given** several repositories beside `web`, **When** a person asks which ones they can cite, **Then** they get each one's advertised name, its folder, and whether `web` lists it.
+5. **Given** a repository that advertises nothing, **When** it is listed, **Then** its folder's name is used, as in story 1.
+
 ### Edge Cases
 
 - A repository checked out under another folder name, or in several copies: the person says once, for their own machine, which folder a name means. That is not committed.
+- Two folders beside the current one that advertise the same name, such as two copies of one repository: the folder that has that very name wins. If neither has it, the name is reported as ambiguous, with both folders, until the person picks one.
+- A repository that is not listed but advertises a name: its name is plain text in documents. What counts as a reference never depends on which checkouts a machine has.
+- A repository that starts to advertise a name another one already has: nothing changes for a repository that lists only one of them and finds it by its folder.
 - A checkout that is behind, or on another branch: answers come from the files on disk. ledger-lsp does not fetch, so it cannot know that they are old.
 - Two repositories that list each other: neither the index nor the walk goes round in circles.
 - A repository that relies on a second, which relies on a third: opening a file of the second uses the second's own list. The first gets no references to the third unless it lists it.
@@ -101,10 +132,10 @@ for references, and take two steps of the walk into one of them.
 
 ### Functional Requirements
 
-- **FR-001**: A repository MUST be able to list, in one committed file, the other repositories its documents may cite or be cited by. Each entry MUST have a short name, and MAY have the address it can be cloned from.
+- **FR-001**: A repository MUST be able to list, in one committed file, the other repositories its documents may cite or be cited by. Each entry MUST have the name used in references, which can be an alias of the author's choice. It MAY have the repository's own name, when that differs, and the address it can be cloned from.
 - **FR-002**: A reference to another repository MUST be the repository's name, `/`, and a qualified reference of 001:FR-002, such as `platform/002:FR-003`. The grammar of 001:FR-001 MUST gain a production for it before any code does.
 - **FR-003**: Such text MUST count as a reference only when the name is listed in the document's own repository. In every other repository it MUST stay plain text, so nothing recognized today changes.
-- **FR-004**: A listed repository MUST be looked for in the folder of that name beside the current repository. A person MUST be able to name another folder for their own machine, without changing a committed file.
+- **FR-004**: A listed repository MUST be looked for beside the current repository: first a folder of its own name, then one that advertises that name (FR-015). A person MUST be able to name another folder for their own machine, without changing a committed file.
 - **FR-005**: The reference MUST resolve in the `specs/` root at the top of that repository, by the rules of 001:FR-003 and 001:FR-009. A bare id or a reference without a repository's name MUST never resolve in another repository.
 - **FR-006**: Definition, references, hover, completion, the citation walk and the command-line queries MUST treat such a reference as they treat any other, in Markdown and in the code files of 003:FR-002. Every answer that comes from another repository MUST name it.
 - **FR-007**: What cites an entity MUST include citations in every listed repository found on the machine, whatever name that repository uses for this one.
@@ -115,11 +146,17 @@ for references, and take two steps of the walk into one of them.
 - **FR-012**: A repository that lists no other MUST behave and perform as before.
 - **FR-013**: An edit to an open document of another listed repository, and a changed file there, MUST be seen as one in the current repository is (001:FR-011).
 - **FR-014**: The benchmarks MUST report p50 and p95 latency with two listed repositories.
+- **FR-015**: A repository MUST be able to advertise, in a committed file of its own, the name it goes by and any former names. This MUST be optional.
+- **FR-016**: Only the current repository's own list MUST decide which names are references. Advertised names MUST serve to find a listed repository, to show its name, and to suggest what to list.
+- **FR-017**: A reference through a former name MUST resolve, and MUST carry at most a hint that gives the current one.
+- **FR-018**: On request, the command MUST list the repositories that are listed or found beside the current one, each with its names, its folder and whether it is listed.
 
 ### Key Entities
 
 - **Listed repository**: a name for another repository, with an optional address to clone it from.
 - **Repository list**: the committed file that holds them. Being in it means "we cite each other", and says nothing about which one relies on the other.
+- **Alias**: the name the current repository uses for another, when it is not that repository's own.
+- **Advertised name**: what a repository says it is called, now or formerly.
 - **Local folder**: where a listed repository is on one person's machine, when it is not beside the current one.
 
 ## Success Criteria *(mandatory)*
@@ -132,13 +169,17 @@ for references, and take two steps of the walk into one of them.
 - **SC-004**: With one of the three missing, the strict check gives no error or warning about it, and every answer it would have added to says it was not searched.
 - **SC-005**: With two listed repositories of the size of the largest corpus one, the editor budgets of 001:SC-002 hold.
 - **SC-006**: The command answers within the budget of 004:SC-002 when it needs one other repository of that size.
+- **SC-007**: In the set of SC-003, renaming a checkout's folder breaks no reference to a repository that advertises its name.
 
 ## Assumptions
 
 - The other repository also uses SpecKit and is checked out on the same machine. A look at other tools supports this: OpenSpec lists other repositories by name in a committed file, keeps the folder of each on the person's own machine, and never clones one itself. Sphinx also has each project choose its own names for others.
 - The `/` form is free. It appears nowhere in the five corpus repositories, and the grammar already says that a namespace after `/` is no reference.
 - The need comes from the owner's experience of services that depend on each other. The corpus holds five separate public projects, and their specs hardly mention another repository. So it cannot show how people would use this, and the test set has to be made.
-- A repository can use a name of its own choice for another. There is no shared list of names to agree on.
+- There is no shared list of names to agree on, and nothing makes advertised names unique.
+- Spec Kit has nothing for this. Its main branch (1.5.2 in development) and its catalogs of 219 community extensions and 45 presets were searched on 2026-12-26. Its own "aliases" are for commands. Two extensions name other repositories: Multirepo Workspace Orchestration lists members by an id and a relative folder in one central repository, and Shared Knowledge gives each source a label that the reader chooses and cites a file as "label, path". Neither lets a repository say what it is called, and neither cites a single requirement.
+- Other tools do advertise: SpecSync has a repository commit a list of the modules others may name, and Backstage describes each component in a file that gives the component's name.
+- Reading the member list of an extension, for people who already have one, is a follow-up.
 - **Out of scope**: reading contracts such as OpenAPI files as entities; related places across repositories (006), until they have proven themselves inside one; pinning a reference to a version; several `specs/` roots of one repository citing each other. Each can follow.
 
 ### Dependencies
