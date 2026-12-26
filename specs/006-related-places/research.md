@@ -2,6 +2,8 @@
 
 Numbers come from prototypes run on 2026-12-26 on the pinned corpus
 (`tests/corpus/repos.txt`) and on this repository. The prototypes are not kept.
+Those repositories are test data: each is searched alone, and nothing here
+links one repository to another.
 
 ## R1. What is searched
 

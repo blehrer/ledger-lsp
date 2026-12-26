@@ -36,6 +36,7 @@ LLM. See [research.md](./research.md) for the decisions and
 **Constraints**:
 - Citations come from feature 005's walk, so the list and the walk cannot disagree (FR-005).
 - No text leaves the process except to the caller (FR-010).
+- One `specs/` root at a time. References do not cross repositories (001:FR-003), and this adds nothing that does. The other repositories named in the research are test data, each searched alone.
 - No grammar change.
 
 **Scale/Scope**: the largest corpus repository has about 24,000 lines long enough to compare
