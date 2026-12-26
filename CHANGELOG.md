@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.5.0...ledger-lsp-v0.5.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* find story-id headings, ranges and code citations ([#36](https://github.com/blehrer/ledger-lsp/issues/36)) ([80e2c02](https://github.com/blehrer/ledger-lsp/commit/80e2c02cbb68ba39ab0769ee692014c81edbe155))
+
 ## [0.5.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.4.0...ledger-lsp-v0.5.0) (2026-12-26)
 
 
