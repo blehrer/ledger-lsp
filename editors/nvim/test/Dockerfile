@@ -18,6 +18,7 @@ WORKDIR /work
 COPY target/release/ledger-lsp /usr/local/bin/ledger-lsp
 COPY editors/nvim editors/nvim
 COPY tests/fixtures tests/fixtures
+COPY tests/walk tests/walk
 ENV LEDGER_LSP=/usr/local/bin/ledger-lsp
 # Isolates Neovim from any other config (constitution: Documentation
 # Conventions); the host run sets the same name on its nvim command.

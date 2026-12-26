@@ -50,7 +50,8 @@ nothing cites.
 ## `callHierarchy/outgoingCalls`: what it cites
 
 One call per definition of each cited entity. `fromRanges` holds the
-citations in the start's own text. The order is that of the first citation.
+citations in the start's own text. The order is that
+of the first citation, certain ones before ambiguous ones.
 For a feature, a citation outside the start's file is given as the title's
 range, with the citing file in the name.
 

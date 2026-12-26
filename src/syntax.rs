@@ -567,6 +567,89 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
     out
 }
 
+/// A heading outside every fenced block.
+pub struct Heading {
+    pub line: u32,
+    pub level: usize,
+    pub text: Box<str>,
+}
+
+/// What a Markdown document is divided into: its headings, and how far the
+/// text of each definition reaches (spec 005, research R3).
+#[derive(Default)]
+pub struct Outline {
+    pub headings: Vec<Heading>,
+    /// For each definition line, in the order given, the line after its text.
+    pub ends: Vec<u32>,
+}
+
+/// The outline of `text`, whose definitions start on the lines `defs`, in order.
+pub fn outline(text: &str, defs: &[u32]) -> Outline {
+    static BULLET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[ \t]*(?:[-*+]|[0-9]+\.)[ \t]").unwrap());
+    let lines: Vec<&str> = text::lines(text).collect();
+    let mut headings = Vec::new();
+    let mut fence: Option<Fence> = None;
+    for (no, line) in (0u32..).zip(&lines) {
+        // Most lines are neither, and the expressions are slower to say so.
+        if !line.trim_start_matches(' ').starts_with(['#', '`', '~']) {
+            continue;
+        }
+        if let Some(f) = &fence {
+            if f.is_closed_by(line) {
+                fence = None;
+            }
+        } else if let Some(f) = Fence::open(line, no) {
+            fence = Some(f);
+        } else if let Some(h) = HEADING.captures(line) {
+            headings.push(Heading {
+                line: no,
+                level: h[1].len(),
+                text: h[2].into(),
+            });
+        }
+    }
+    let indent = |line: &str| -> usize {
+        let blank = line.chars().take_while(|c| matches!(c, ' ' | '\t'));
+        blank.map(|c| if c == '\t' { 4 } else { 1 }).sum()
+    };
+    let is_def = |no: u32| defs.binary_search(&no).is_ok();
+    let end_of = |start: u32| -> u32 {
+        // The first heading from here on; the definition's own, or the next.
+        let at = headings.partition_point(|h| h.line < start);
+        let own = headings.get(at).filter(|h| h.line == start);
+        if let Some(own) = own {
+            let next = headings[at + 1..].iter().find(|h| h.level <= own.level);
+            return next.map_or(lines.len() as u32, |h| h.line);
+        }
+        let limit = headings.get(at).map_or(lines.len() as u32, |h| h.line);
+        let first = lines[start as usize];
+        let (base, in_list) = (indent(first), BULLET.is_match(first));
+        let (mut end, mut after_blank) = (start + 1, false);
+        for no in start + 1..limit {
+            let line = lines[no as usize];
+            if line.trim().is_empty() {
+                if !in_list {
+                    break;
+                }
+                after_blank = true;
+                continue;
+            }
+            let ends = match in_list {
+                true => indent(line) <= base && (after_blank || BULLET.is_match(line) || is_def(no)),
+                false => BULLET.is_match(line) || is_def(no),
+            };
+            if ends {
+                break;
+            }
+            after_blank = false;
+            end = no + 1;
+        }
+        end
+    };
+    let ends = defs.iter().map(|&d| end_of(d)).collect();
+    Outline { headings, ends }
+}
+
 /// The references in a code file: `masked` is `text` with everything outside
 /// its comments and strings blanked ([`crate::code::mask`]). A code file
 /// defines nothing (spec 003, FR-009).

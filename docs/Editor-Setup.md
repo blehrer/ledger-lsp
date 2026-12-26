@@ -62,6 +62,15 @@ id after `:`, `-` or a digit; `Ctrl-x Ctrl-o` asks for it anywhere.
 `:lua vim.lsp.buf.workspace_symbol('FR-003')` lists that id's definitions in
 every feature.
 
+`:lua vim.lsp.buf.incoming_calls()` lists what cites the requirement, story,
+task or entity at the cursor, and `outgoing_calls()` what it cites
+([more below](#follow-citations)). To give them keys:
+
+```lua
+vim.keymap.set('n', 'grc', vim.lsp.buf.incoming_calls)
+vim.keymap.set('n', 'gro', vim.lsp.buf.outgoing_calls)
+```
+
 **Test:** `mise run test:nvim` (headless), or `mise run test:nvim --container`,
 which runs the same test inside the VHS image and records the GIF in [the docs index](README.md). The container needs an x86_64 Linux host, since it runs the host's server build; elsewhere, use the headless test.
 
@@ -70,7 +79,29 @@ which runs the same test inside the VHS image and records the GIF in [the docs i
 Install the `.vsix` for your platform from the release. It bundles the
 server. To use another binary, set `ledger.serverPath`. "Go to Symbol in
 Workspace" (`Ctrl+T`, `Cmd+T` on a Mac) finds a definition by its id.
+"Show Call Hierarchy" (`Shift+Alt+H`) opens a tree of what cites the item at
+the cursor; the button at its top turns it round to what the item cites
+([more below](#follow-citations)).
 
 **Test:** `mise run test:vscode` launches VS Code on `tests/fixtures` with a
 fresh profile and checks diagnostics, definition, hover, references,
-accepting a completion and finding a symbol.
+accepting a completion, finding a symbol and a walk of two steps.
+
+## Follow citations
+
+Before you change something, ask what cites it, then what cites that. Editors
+call this the call hierarchy.
+
+- **Start** on an id, or anywhere in the text of a requirement, story, task,
+  checklist item or data-model entity. On a citation, you start at what it
+  names.
+- **Each line is an item**, not a place: the task or requirement that holds
+  the citation, or the heading or code file if it is in none. Headings and
+  code files end the walk.
+- **In Neovim**, opening a line of the list puts the cursor on the citation.
+  Press `^` before you ask again, to go on from the item that holds it.
+- **`(ambiguous)`** marks an item whose citation matches more than one
+  definition, such as a bare `FR-007` in a code comment.
+
+The walk knows only what is cited. An empty list does not mean that nothing
+depends on the item.

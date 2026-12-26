@@ -11,7 +11,8 @@ use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 
 use crate::lsp::*;
 use crate::syntax::{self, FileRole, Key, Kind};
-use crate::workspace::{Loc, Workspace, classify, classify_with, is_specs_root};
+use crate::walk::{self, Item, Node, Step};
+use crate::workspace::{EntityId, Loc, Workspace, classify, classify_with, is_specs_root};
 
 /// What handlers share. Cloned into the task that runs the first scan.
 #[derive(Clone)]
@@ -143,6 +144,46 @@ fn location(p: &Path, range: Range) -> Option<Location> {
 
 fn locations(found: Vec<(PathBuf, Range)>) -> Vec<Location> {
     found.into_iter().filter_map(|(p, r)| location(&p, r)).collect()
+}
+
+fn symbol_kind(kind: Kind) -> SymbolKind {
+    match kind {
+        Kind::Entity => SymbolKind::CLASS,
+        _ => SymbolKind::KEY,
+    }
+}
+
+/// An item of the citation walk (specs/005-citation-walk/contracts/walk.md).
+/// `data` names the entity, so that an edit before the next step does not
+/// lose it; without it the walk ends.
+fn hierarchy_item(i: Item) -> Option<CallHierarchyItem> {
+    let (kind, data) = match &i.node {
+        Node::Entity((feature, key)) => {
+            let data = serde_json::json!({ "feature": feature.to_string_lossy(), "id": key.display() });
+            (symbol_kind(key.kind), Some(data))
+        }
+        Node::Section => (SymbolKind::STRING, None),
+        Node::Code => (SymbolKind::FILE, None),
+    };
+    Some(CallHierarchyItem {
+        name: i.name,
+        kind,
+        tags: None,
+        detail: Some(i.detail),
+        uri: Uri::from_file_path(&i.path)?,
+        range: i.range,
+        selection_range: i.selection,
+        data,
+    })
+}
+
+/// The entity that an item sent by [`hierarchy_item`] stands for.
+fn entity_of(ws: &Workspace, item: &CallHierarchyItem) -> Option<EntityId> {
+    let data = item.data.as_ref()?;
+    let feature = ws.feature_at(data["feature"].as_str()?)?;
+    let id = data["id"].as_str()?;
+    let key = feature.keys().find(|k| k.display() == id)?;
+    Some((feature.dir.clone(), key.clone()))
 }
 
 /// The files under `root` that the index may read, honoring `.gitignore`. With
@@ -402,6 +443,7 @@ impl LanguageServer for Backend {
                 definition_provider: Some(OneOf::Left(true)),
                 references_provider: Some(OneOf::Left(true)),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
+                call_hierarchy_provider: Some(true.into()),
                 workspace_symbol_provider: Some(OneOf::Left(true)),
                 completion_provider: Some(CompletionOptions {
                     trigger_characters: Some(
@@ -543,16 +585,67 @@ impl LanguageServer for Backend {
         .await
     }
 
+    async fn prepare_call_hierarchy(
+        &self,
+        params: CallHierarchyPrepareParams,
+    ) -> Result<Option<Vec<CallHierarchyItem>>> {
+        let pp = params.text_document_position_params;
+        let Some(p) = path_of(&pp.text_document.uri) else {
+            return Ok(None);
+        };
+        self.answer("textDocument/prepareCallHierarchy", |st| {
+            let items = walk::start(&st.ws, &p, pp.position).into_iter();
+            let items: Vec<_> = items.filter_map(hierarchy_item).collect();
+            (!items.is_empty()).then_some(items)
+        })
+        .await
+    }
+
+    async fn incoming_calls(
+        &self,
+        params: CallHierarchyIncomingCallsParams,
+    ) -> Result<Option<Vec<CallHierarchyIncomingCall>>> {
+        self.answer("callHierarchy/incomingCalls", |st| {
+            let steps = entity_of(&st.ws, &params.item).map(|id| walk::citing(&st.ws, &id));
+            let call = |s: Step| {
+                Some(CallHierarchyIncomingCall {
+                    from: hierarchy_item(s.item)?,
+                    from_ranges: s.citations,
+                })
+            };
+            Some(steps.into_iter().flatten().filter_map(call).collect())
+        })
+        .await
+    }
+
+    async fn outgoing_calls(
+        &self,
+        params: CallHierarchyOutgoingCallsParams,
+    ) -> Result<Option<Vec<CallHierarchyOutgoingCall>>> {
+        self.answer("callHierarchy/outgoingCalls", |st| {
+            let line = params.item.selection_range.start.line;
+            let steps = entity_of(&st.ws, &params.item).and_then(|id| {
+                let d = walk::definition(&st.ws, &id, &path_of(&params.item.uri)?, line)?;
+                Some(walk::cited(&st.ws, d))
+            });
+            let call = |s: Step| {
+                Some(CallHierarchyOutgoingCall {
+                    to: hierarchy_item(s.item)?,
+                    from_ranges: s.citations,
+                })
+            };
+            Some(steps.into_iter().flatten().filter_map(call).collect())
+        })
+        .await
+    }
+
     async fn symbol(&self, params: WorkspaceSymbolParams) -> Result<Option<WorkspaceSymbolResponse>> {
         self.answer("workspace/symbol", |st| {
             let symbols = st.ws.find_symbols(&params.query).into_iter().filter_map(|s| {
                 #[allow(deprecated)] // `deprecated` has no default to fall back on
                 Some(SymbolInformation {
                     name: s.name,
-                    kind: match s.kind {
-                        Kind::Entity => SymbolKind::CLASS,
-                        _ => SymbolKind::KEY,
-                    },
+                    kind: symbol_kind(s.kind),
                     tags: None,
                     deprecated: None,
                     location: location(&s.path, s.range)?,

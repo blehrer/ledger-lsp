@@ -1,0 +1,61 @@
+# Which item contains a citation, read by hand (spec 005, SC-004): 56 of the
+# corpus's resolving Markdown citations, taken at a fixed stride through each
+# repository, and judged before the tool's answer was seen.
+# "#N" is the heading on line N; anything else is the id of an entity.
+#   repository  path  line  column (UTF-16, from 1)  item
+openelis	specs/001-sample-storage/contracts/fhir-mappings.md	760	19	#746
+openelis	specs/001-sample-storage/research.md	171	3	#120
+openelis	specs/001-sample-storage/spec.md	1481	73	FR-028
+openelis	specs/001-sample-storage/tasks.md	1315	44	T091d
+openelis	specs/002-shipment-support/checklists/requirements.md	3	3	#1
+openelis	specs/002-shipment-support/tasks.md	650	17	T144
+openelis	specs/005-eqa-module/research.md	42	8	#39
+openelis	specs/008-patient-merge/README.md	298	76	#296
+openelis	specs/010-sample-management/tasks.md	417	1	#380
+openelis	specs/310-turnaround-time/tasks.md	320	17	T021
+openelis	specs/479-reporting-mvp/tasks.md	145	13	T011
+openelis	specs/OGC-284-barcode-label-quantity-management/quickstart.md	480	44	#480
+openelis	specs/OGC-285-barcode-label-presets/tasks.md	212	13	T079
+openelis	specs/OGC-949-unified-test-catalog/plan.md	87	186	#82
+speckit-companion	specs/008-spec-viewer-ux/tasks.md	75	13	T016
+speckit-companion	specs/172-composable-command-nodes/research.md	48	88	#40
+speckit-companion	specs/406-living-spec-components/tasks.md	102	175	T021
+speckit-companion	specs/535-surface-install-companion/tasks.md	25	46	#25
+speckit-companion	specs/597-activation-funnel/tasks.md	120	14	#108
+speckit-companion	specs/600-fix-vendoring-regressions/tasks.md	94	55	#91
+speckit-companion	specs/605-requirement-level-living-specs/tasks.md	112	21	T019
+speckit-companion	specs/613-living-viewer-fixes/tasks.md	195	202	#193
+speckit-companion	specs/624-claude-code-mod/checklists/requirements.md	34	111	#32
+speckit-companion	specs/631-sizing-and-unverified-guards/tasks.md	86	17	#83
+speckit-companion	specs/644-viewer-converge-step/tasks.md	92	11	#86
+speckit-companion	specs/667-lowered-bar-concerns/tasks.md	8	21	T006
+speckit-companion	specs/675-amend-spec/tasks.md	92	49	#87
+speckit-companion	specs/689-builder-stock-board/tasks.md	39	13	#39
+skills-viewer	specs/001-005-code-quality/tasks.md	234	22	#226
+skills-viewer	specs/001-core-skill-explorer/tasks.md	286	4	#280
+skills-viewer	specs/003-keyboard-shortcuts/tasks.md	184	13	T054
+skills-viewer	specs/004-ui-ux-polish/tasks.md	226	21	#220
+skills-viewer	specs/013-visual-regression-testing/tasks.md	406	38	#394
+skills-viewer	specs/015-intelligent-diagram-generation/contracts/claude-cli-api.md	22	28	#7
+skills-viewer	specs/016-improved-ui-layout/data-model.md	183	11	BreadcrumbNavigation
+skills-viewer	specs/016-improved-ui-layout/tasks.md	217	24	#215
+skills-viewer	specs/018-diagram-toolbar-redesign/tasks.md	295	5	#288
+skills-viewer	specs/019-keyboard-shortcuts/IMPLEMENTATION_STATUS.md	221	32	#215
+skills-viewer	specs/019-keyboard-shortcuts/tasks.md	380	6	#375
+skills-viewer	specs/020-test-backfill-critical-paths/ANALYSIS.md	247	55	#236
+skills-viewer	specs/020-test-backfill-critical-paths/spec.md	137	15	SC-003
+skills-viewer	specs/021-skill-evaluation-pda-analysis/data-model.md	491	32	#491
+traderx	specs/001-baseline-uncontainerized-parity/components/trade-feed.md	17	8	#14
+traderx	specs/001-baseline-uncontainerized-parity/conformance/reference-data.md	8	4	#5
+traderx	specs/001-baseline-uncontainerized-parity/spec.md	212	15	SC-013
+traderx	specs/001-baseline-uncontainerized-parity/system/user-stories.md	3	4	#1
+traderx	specs/006-messaging-nats-replacement/components/nats-broker.md	18	26	#15
+traderx	specs/014-fdc3-intent-interoperability/tasks.md	34	10	#32
+traderx	specs/017-cdm-lifecycle-mapping/tasks.md	13	13	T01704
+spring-react-demo	specs/001-llm-perf-analytics/data-model.md	169	165	#156
+spring-react-demo	specs/001-llm-perf-analytics/research.md	173	12	#169
+spring-react-demo	specs/001-llm-perf-analytics/tasks.md	42	35	T012
+spring-react-demo	specs/001-llm-perf-analytics/tasks.md	107	13	T041
+spring-react-demo	specs/001-llm-perf-analytics/tasks.md	183	17	T070
+spring-react-demo	specs/001-llm-perf-analytics/tasks.md	266	1	#260
+spring-react-demo	specs/001-llm-perf-analytics/tasks.md	328	27	#322

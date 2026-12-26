@@ -19,7 +19,7 @@ description: "Tasks for the Citation Walk"
 
 ## Phase 1: Setup
 
-- [ ] T001 Create a workspace of its own for the walk in `tests/walk/specs/`, so no test that counts what `tests/fixtures` holds changes. Three small features hold:
+- [x] T001 Create a workspace of its own for the walk in `tests/walk/specs/`, so no test that counts what `tests/fixtures` holds changes. Three small features hold:
   - a requirement cited by a second feature's requirement, which a task of that feature cites (story 1's independent test);
   - a task with a story marker that cites two requirements, and a later task that names it;
   - a requirement that goes on over several lines, with a citation on the last one;
@@ -31,9 +31,9 @@ description: "Tasks for the Citation Walk"
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T002 In `src/syntax.rs`, add `outline(text, defs)`: headings and definition extents by the rules of research R3 (data-model.md, Outline). Share the parser's heading and fence expressions. Nothing is added to `Def` or `Parsed`.
-- [ ] T003 In `src/workspace.rs`, split `references` so the citations of a set of entities can be asked for without a position. Each answer says whether it is ambiguous (data-model.md, Citation). `references` keeps its behavior on top of it, and every existing test passes unchanged.
-- [ ] T004 Create `src/walk.rs` with the items of data-model.md, Item, and their names (FR-006; contracts/walk.md, Names): `containing(path, range)` gives the innermost entity, else the section, else the file, and a code file for code. Declare it in `src/lib.rs`.
+- [x] T002 In `src/syntax.rs`, add `outline(text, defs)`: headings and definition extents by the rules of research R3 (data-model.md, Outline). Share the parser's heading and fence expressions. Nothing is added to `Def` or `Parsed`.
+- [x] T003 In `src/workspace.rs`, split `references` so the citations of a set of entities can be asked for without a position. Each answer says whether it is ambiguous (data-model.md, Citation). `references` keeps its behavior on top of it, and every existing test passes unchanged.
+- [x] T004 Create `src/walk.rs` with the items of data-model.md, Item, and their names (FR-006; contracts/walk.md, Names): `containing(path, range)` gives the innermost entity, else the section, else the file, and a code file for code. Declare it in `src/lib.rs`.
 
 **Checkpoint**: any citation can be placed under its item. Nothing is visible yet.
 
@@ -45,20 +45,20 @@ description: "Tasks for the Citation Walk"
 
 ### Tests for User Story 1
 
-- [ ] T005 [P] [US1] In `tests/lsp.rs`, add `walk_` tests for story 1's eight scenarios and one per kind of start (SC-006): requirement, success criterion, story, task, checklist item and data-model entity. Check names, ranges and that no `fromRanges` is empty (contracts/walk.md).
-- [ ] T006 [P] [US1] In `tests/lsp.rs`, add the edge cases of the start: plain text inside an entity, an entity with two definitions, an undefined reference and text in no entity (both `null`), and a request while the first index runs.
-- [ ] T007 [P] [US1] In `tests/corpus.rs`, check for every entity of the corpus that one step's citations equal find-references without self-citations (SC-001). That also shows that nothing which only looks related gets in (FR-008).
-- [ ] T008 [P] [US1] Write `tests/corpus/walk-gold.txt`: at least 50 corpus citations from all five repositories, each with the item a reader says contains it. Pick them by a fixed stride over all citations and read them before looking at the tool's answer. Add the test to `tests/corpus.rs`; it fails under 98% (SC-004).
+- [x] T005 [P] [US1] In `tests/lsp.rs`, add `walk_` tests for story 1's eight scenarios and one per kind of start (SC-006): requirement, success criterion, story, task, checklist item and data-model entity. Check names, ranges and that no `fromRanges` is empty (contracts/walk.md).
+- [x] T006 [P] [US1] In `tests/lsp.rs`, add the edge cases of the start: plain text inside an entity, an entity with two definitions, an undefined reference and text in no entity (both `null`), and a request while the first index runs.
+- [x] T007 [P] [US1] In `tests/corpus.rs`, check for every entity of the corpus that one step's citations equal find-references without self-citations (SC-001). That also shows that nothing which only looks related gets in (FR-008).
+- [x] T008 [P] [US1] Write `tests/corpus/walk-gold.txt`: at least 50 corpus citations from all five repositories, each with the item a reader says contains it. Pick them by a fixed stride over all citations and read them before looking at the tool's answer. Add the test to `tests/corpus.rs`; it fails under 98% (SC-004).
 
 ### Implementation for User Story 1
 
-- [ ] T009 [US1] In `src/walk.rs`, add `start(path, position)` by the table in contracts/walk.md for entities (FR-001) and `citing(entity)`: citations grouped by item, self-citations dropped, certain items first (FR-002, FR-004, FR-005, FR-007).
-- [ ] T010 [US1] In `src/server.rs`, announce `callHierarchyProvider`, and handle `prepareCallHierarchy` and `incomingCalls` through `answer`, so they hold up under a panic like every other request. `data` names the feature and the entity, so an edit between two steps does not lose the item.
+- [x] T009 [US1] In `src/walk.rs`, add `start(path, position)` by the table in contracts/walk.md for entities (FR-001) and `citing(entity)`: citations grouped by item, self-citations dropped, certain items first (FR-002, FR-004, FR-005, FR-007).
+- [x] T010 [US1] In `src/server.rs`, announce `callHierarchyProvider`, and handle `prepareCallHierarchy` and `incomingCalls` through `answer`, so they hold up under a panic like every other request. `data` names the feature and the entity, so an edit between two steps does not lose the item.
 
 ### Editors for User Story 1
 
-- [ ] T011 [P] [US1] In `editors/nvim/test/e2e.lua`, walk two steps from a requirement with `vim.lsp.buf.incoming_calls()`, using `^` between them (FR-011, research R2).
-- [ ] T012 [P] [US1] In `editors/vscode/src/test/`, walk the same two steps with `vscode.prepareCallHierarchy` and `vscode.provideIncomingCalls` (FR-011).
+- [x] T011 [P] [US1] In `editors/nvim/test/e2e.lua`, walk two steps from a requirement with `vim.lsp.buf.incoming_calls()`, using `^` between them (FR-011, research R2).
+- [x] T012 [P] [US1] In `editors/vscode/src/test/`, walk the same two steps with `vscode.prepareCallHierarchy` and `vscode.provideIncomingCalls` (FR-011).
 
 **Checkpoint**: story 1 works in both editors.
 
@@ -68,17 +68,17 @@ description: "Tasks for the Citation Walk"
 
 **Independent Test**: from the task that cites two requirements, get exactly those and its story; open one and get what its text cites.
 
-- [ ] T013 [P] [US2] In `tests/lsp.rs`, add `walk_` tests for story 2's scenarios, and for an id range, a section as the start (`[]`) and an entity with two texts (research R7).
-- [ ] T014 [P] [US2] In `tests/corpus.rs`, check that for every pair of entities the two directions agree (SC-002).
-- [ ] T015 [US2] In `src/walk.rs`, add `cited(entity, definition)`: every reference and every defined id inside a range in that definition's extent, resolved as `references` resolves it (FR-003, research R4). Handle `outgoingCalls` in `src/server.rs`.
+- [x] T013 [P] [US2] In `tests/lsp.rs`, add `walk_` tests for story 2's scenarios, and for an id range, a section as the start (`[]`) and an entity with two texts (research R7).
+- [x] T014 [P] [US2] In `tests/corpus.rs`, check that for every pair of entities the two directions agree (SC-002).
+- [x] T015 [US2] In `src/walk.rs`, add `cited(entity, definition)`: every reference and every defined id inside a range in that definition's extent, resolved as `references` resolves it (FR-003, research R4). Handle `outgoingCalls` in `src/server.rs`.
 
 ### Finish the first pull request
 
-- [ ] T016 In `benches/lsp.rs`, add `walk incoming` and `walk outgoing` from an entity (FR-012). p95 is under 10 ms on the largest repository (SC-003).
-- [ ] T017 [P] Document the walk in `docs/LSP-Capabilities.md` and how to start it in each editor in `docs/Editor-Setup.md` (FR-011). Say that an empty walk does not mean nothing depends on the start.
-- [ ] T018 [P] Amend principle IV of `.specify/memory/constitution.md` to name the call hierarchy among the measured operations, with a minor version bump and the reason in the commit message.
-- [ ] T019 In a Claude Code session with the plugin, run quickstart section 5. Record in research R2 which items it follows when a start has several.
-- [ ] T020 Run the `verify` skill, then record a demo GIF of a two-step walk with VHS and embed it in the pull request's description.
+- [x] T016 In `benches/lsp.rs`, add `walk incoming` and `walk outgoing` from an entity (FR-012). p95 is under 10 ms on the largest repository (SC-003).
+- [x] T017 [P] Document the walk in `docs/LSP-Capabilities.md` and how to start it in each editor in `docs/Editor-Setup.md` (FR-011). Say that an empty walk does not mean nothing depends on the start.
+- [x] T018 [P] Amend principle IV of `.specify/memory/constitution.md` to name the call hierarchy among the measured operations, with a minor version bump and the reason in the commit message.
+- [x] T019 In a Claude Code session with the plugin, run quickstart section 5. Record in research R2 which items it follows when a start has several.
+- [x] T020 Run the `verify` skill, then record a demo GIF of a two-step walk with VHS and embed it in the pull request's description.
 
 **Checkpoint**: first pull request. Useful alone, and no later task changes it.
 
