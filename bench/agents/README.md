@@ -160,8 +160,11 @@ A run writes two directories, and the workflow uploads them as two artifacts:
 - `results/`: `results.json` and the transcripts. They name the arms, so
   leave them closed until the grades are in.
 
-A person grades each answer against its key as `correct`, `partial` or
-`wrong`, using the task's grading note. SC-007's share of correct answers
+Each answer is graded against its key as `correct`, `partial` or `wrong`,
+using the task's grading note. A person grades, or an agent does from the
+`grading` directory alone, with a reason per answer, and a person then checks
+its close calls and a sample of the rest. Say who graded when you share the
+report. SC-007's share of correct answers
 counts `correct` only. Line numbers may be off by a few lines and still
 count; file and function names must match.
 

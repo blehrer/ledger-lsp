@@ -148,7 +148,7 @@ that changes the server and the CLI together.
 
 **Decision**:
 - An `eval:agents` task (a new target, `agents`, added to the task
-  vocabulary). It is slow and graded by a person, so never part of `check`
+  vocabulary). It is slow and graded by hand, so never part of `check`
   or `test` (constitution, Task Conventions).
 - Tasks live in `bench/agents/`: one file per task with its prompt, the
   repository and revision it runs on, and its answer key. The set is frozen
@@ -181,6 +181,10 @@ that changes the server and the CLI together.
   every model called. Input alone would mostly measure how warm the prompt
   cache was. The parts, and output tokens, are recorded separately.
 - Grading is blind: the sheet shuffles the arms per task and names none.
+- An agent may grade, and a person then checks its close calls and a sample of
+  the rest (maintainer's decision, 2026-12-25). Most keys are lists of files
+  and lines, so little is left to judgement; the check guards against a model
+  favoring answers from its own family.
 - Every comparison is within one run of all its arms, so model, harness and
   date never differ between arms, and no results are merged across runs.
 

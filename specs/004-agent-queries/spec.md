@@ -89,12 +89,12 @@ spec 003.
 
 **Independent Test**: Run the task set under the bare arm and the
 pre-003 server arms, and confirm each run yields the measures below for every
-task, and that a person can grade each answer against the task's answer key.
+task, and that each answer can be graded against the task's answer key.
 
 **Acceptance Scenarios**:
 
 1. **Given** the task set, **When** a maintainer runs the benchmark for one arm, **Then** each task yields tokens read, tool calls, wall time and the agent's answer.
-2. **Given** a finished run, **When** a person grades it, **Then** each answer is scored against the answer key written with the task, before any arm was run.
+2. **Given** a finished run, **When** its answers are graded, **Then** each answer is scored against the answer key written with the task, before any arm was run.
 3. **Given** the task set was frozen before spec 003's implementation began, **When** someone changes a task later, **Then** the change makes a new version of the set, and results from different versions are not compared.
 4. **Given** the arms, **When** results are reported, **Then** they name the tool versions each arm ran (the agent harness, the ledger-lsp versions) and the repository revision.
 
@@ -126,7 +126,7 @@ task, and that a person can grade each answer against the task's answer key.
 - **FR-011**: The project MUST provide a set of agent tasks framed as real work (for example implementing part of a spec, or analyzing a feature's coverage), each with an answer key, including tasks that need lookups in code.
 - **FR-012**: The task set MUST be frozen, with a recorded revision, before spec 003's implementation begins; later changes make a new version of the set.
 - **FR-013**: The benchmark MUST run the task set under these arms: the agent harness as shipped, the same with a ledger-lsp release without spec 003 and a rule to always use it, once through its commands and once through the harness's own language server support, and the same with ledger-lsp with spec 003.
-- **FR-014**: For each task and arm the benchmark MUST record tokens read, tool calls, wall time and the agent's answer, and a person MUST grade the answers against the answer keys.
+- **FR-014**: For each task and arm the benchmark MUST record tokens read, tool calls, wall time and the agent's answer, and every answer MUST be graded against its answer key, by a person or by an agent whose grades a person spot-checks.
 - **FR-015**: Benchmark results MUST name each arm's tool versions, the model and agent harness, and the repository revision.
 - **FR-016**: The server MUST answer a workspace symbol search for an id or entity name, alone or qualified by a feature, with the matching definitions in every feature, so an agent or editor that has only the name needs no position first.
 
@@ -160,6 +160,6 @@ task, and that a person can grade each answer against the task's answer key.
 - The agent harness for the benchmark is Claude Code run without an editor; the model is named with the results, and every arm uses the same one.
 - The pre-003 arms use the ledger-lsp release that contains stories 1 and 2, so it can be installed again later by version.
 - Text search is whatever the pinned agent harness ships; the benchmark neither adds nor removes a search tool.
-- Grading is done by a person against the answer keys, as for other slow evaluations judged by a person; it is never part of the fast checks.
+- Grading is done against the answer keys by a person, or by an agent with a person checking its close calls and a sample of the rest; it is never part of the fast checks.
 - The edit check is the agent harness's own hook after file edits, which sees every edit under `specs/` whichever command made it. SpecKit's extension hooks, which work with any agent SpecKit supports but run only after its commands, are a follow-up for when another agent needs it.
 - Out of scope, kept as follow-ups: an MCP server and MCP resources, hover showing a definition's whole entry, reporting the definition that encloses a reference, coverage tables handed to analyze, and recently used ids.
