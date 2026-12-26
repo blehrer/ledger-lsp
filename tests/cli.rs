@@ -759,11 +759,12 @@ const UNDEFINED_IN_CODE: &str = "src/main.ts:1:19: undefined FR-009 is not defin
 
 #[test]
 fn check_finds_the_specs_beside_the_directory_it_is_given() {
+    // Windows prints its own separator.
     let app = apart("specs-beside", "specs").join("app");
     let out = run_in(&app, &["check", "."], "");
-    assert_eq!(out.stdout, UNDEFINED_IN_CODE);
+    assert_eq!(out.stdout.replace('\\', "/"), UNDEFINED_IN_CODE);
     let out = run_in(&app.join("src"), &["check", ".."], "");
-    assert_eq!(out.stdout, UNDEFINED_IN_CODE);
+    assert_eq!(out.stdout.replace('\\', "/"), UNDEFINED_IN_CODE);
 }
 
 #[cfg(unix)]
