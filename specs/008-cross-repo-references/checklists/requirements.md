@@ -32,4 +32,4 @@
 ## Notes
 
 - The form of a reference is part of the specification here, as it is in feature 001: authors write it.
-- The `/` form (FR-002) was chosen by the owner. Open to review: a missing repository is information only (FR-009), and an advertised name alone never makes a reference (FR-016).
+- The owner chose the `/` form (FR-002) and the workspace file as the only source of names (FR-001). Open to review: how a member finds the file (FR-004), and a missing repository being information only (FR-009).
