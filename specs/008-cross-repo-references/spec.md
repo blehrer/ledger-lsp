@@ -46,6 +46,7 @@ other, write one reference, and follow it from an editor and a terminal.
 4. **Given** the reference in a code comment of `web`, **When** definition is asked for, **Then** the answer is the same.
 5. **Given** the same words in a repository that lists no `platform`, **When** the document is read, **Then** they are plain text, as they are today.
 6. **Given** an agent in `web`, **When** it asks the command for `platform/002:FR-003`, **Then** it gets the same definition.
+7. **Given** a repository with code but no `specs/`, whose specs all live in a central repository `hub` that it lists, **When** definition is asked for on `hub/002:FR-003` in its code, **Then** the requirement in `hub` opens.
 
 ---
 
@@ -125,7 +126,7 @@ it advertise its own, and follow a reference that uses an alias for it.
 - A listed name that is also a word in a path or a URL, such as `github.com/acme/platform/002`: not a reference, by the rule that already excludes text after `/`.
 - Two entries with one name, or a name that cannot be written in a reference: reported where the list is, and the entry is not used.
 - A repository that holds several `specs/` roots: a name means the one at its top.
-- A listed repository without `specs/`, such as one that offers only an API description: its name cannot be cited, and the list says so.
+- A listed repository without `specs/`, such as one whose specs live in a central repository: it has nothing to cite, and a reference that uses its name says so. Its code can still cite others, so it is searched for citations.
 - An entry that tries to reach a folder of its choosing on the reader's disk: not possible, because the committed list holds names, not folders.
 
 ## Requirements *(mandatory)*
@@ -150,6 +151,7 @@ it advertise its own, and follow a reference that uses an alias for it.
 - **FR-016**: Only the current repository's own list MUST decide which names are references. Advertised names MUST serve to find a listed repository, to show its name, and to suggest what to list.
 - **FR-017**: A reference through a former name MUST resolve, and MUST carry at most a hint that gives the current one.
 - **FR-018**: On request, the command MUST list the repositories that are listed or found beside the current one, each with its names, its folder and whether it is listed.
+- **FR-019**: A repository without a `specs/` root MUST be able to have a list, and references to listed repositories in its code files MUST work as in any other.
 
 ### Key Entities
 
@@ -177,9 +179,10 @@ it advertise its own, and follow a reference that uses an alias for it.
 - The `/` form is free. It appears nowhere in the five corpus repositories, and the grammar already says that a namespace after `/` is no reference.
 - The need comes from the owner's experience of services that depend on each other. The corpus holds five separate public projects, and their specs hardly mention another repository. So it cannot show how people would use this, and the test set has to be made.
 - There is no shared list of names to agree on, and nothing makes advertised names unique.
-- Spec Kit has nothing for this. Its main branch (1.5.2 in development) and its catalogs of 219 community extensions and 45 presets were searched on 2026-12-26. Its own "aliases" are for commands. Two extensions name other repositories: Multirepo Workspace Orchestration lists members by an id and a relative folder in one central repository, and Shared Knowledge gives each source a label that the reader chooses and cites a file as "label, path". Neither lets a repository say what it is called, and neither cites a single requirement.
+- Spec Kit has nothing for this. Its main branch (1.5.2 in development) and its catalogs of 219 community extensions and 45 presets were searched on 2026-12-26. Its own "aliases" are for commands. Three extensions name other repositories: Multirepo Workspace Orchestration lists members by an id and a relative folder in one central repository (`.specify/workspace.yml`); speckit-crossrepo, which is not in a catalog and has no release yet, builds on it and reads the same file; and Shared Knowledge gives each source a label that the reader chooses and cites a file as "label, path". None lets a repository say what it is called, or describes a way to cite a single requirement from another repository.
 - Other tools do advertise: SpecSync has a repository commit a list of the modules others may name, and Backstage describes each component in a file that gives the component's name.
-- Reading the member list of an extension, for people who already have one, is a follow-up.
+- Two of those extensions keep all specs in one central repository, beside code repositories that may have none. FR-019 is for that layout.
+- Reading their shared member list, so nobody writes the same names twice, is a follow-up. It serves only the central repository, because the members do not have the file.
 - **Out of scope**: reading contracts such as OpenAPI files as entities; related places across repositories (006), until they have proven themselves inside one; pinning a reference to a version; several `specs/` roots of one repository citing each other. Each can follow.
 
 ### Dependencies
