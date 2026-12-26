@@ -77,8 +77,8 @@ description: "Tasks for the Citation Walk"
 - [x] T016 In `benches/lsp.rs`, add `walk incoming` and `walk outgoing` from an entity (FR-012). p95 is under 10 ms on the largest repository (SC-003).
 - [x] T017 [P] Document the walk in `docs/LSP-Capabilities.md` and how to start it in each editor in `docs/Editor-Setup.md` (FR-011). Say that an empty walk does not mean nothing depends on the start.
 - [x] T018 [P] Amend principle IV of `.specify/memory/constitution.md` to name the call hierarchy among the measured operations, with a minor version bump and the reason in the commit message.
-- [ ] T019 In a Claude Code session with the plugin, run quickstart section 5. Record in research R2 which items it follows when a start has several.
-- [ ] T020 Run the `verify` skill, then record a demo GIF of a two-step walk with VHS and embed it in the pull request's description.
+- [x] T019 In a Claude Code session with the plugin, run quickstart section 5. Record in research R2 which items it follows when a start has several.
+- [x] T020 Run the `verify` skill, then record a demo GIF of a two-step walk with VHS and embed it in the pull request's description.
 
 **Checkpoint**: first pull request. Useful alone, and no later task changes it.
 
