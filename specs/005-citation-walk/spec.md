@@ -11,6 +11,8 @@
 ### Session 2026-12-26
 
 - Q: Can only a requirement start a walk? → A: No. Every kind of thing a SpecKit repository defines can: a whole feature, user stories, functional and non-functional requirements, success criteria, tasks, checklist items and data-model entities, and decisions once feature 007 adds them.
+- Q: A bare id in code can match many features. Does it count as leaning on each of them? → A: For a single entity yes, as find-references does, marked as ambiguous. For a whole feature no: on the largest corpus repository it would give a typical feature 92 citing items, none of them real (planning, 2026-12-26).
+- Q: Where can a walk start when the cursor is on plain text? → A: At the item whose text it is in. Without this, Neovim and agents have to find the id by hand after every step.
 
 **Input**: User description: "From one requirement, follow citations hop by hop: what cites it, what cites that, and the other way round. It needs no new syntax and no LLM. People do it in the editor through its call hierarchy; agents do it with a command. It is the first of several separate features about the blast radius of a change, each citing what it depends on in the others."
 
@@ -130,7 +132,9 @@ and compare its items with those the editor shows step by step.
 - The start is an id with more than one definition: each definition is offered as a start, as 001:FR-004 offers each for definition.
 - The start is a namespace, such as the number before the colon in a qualified reference, or the title of a feature's spec: the walk starts at that feature.
 - A namespace that matches more than one feature: each is offered as a start.
-- The start is text that is no reference: there is nothing to walk, and the answer is empty.
+- The cursor is on plain text inside an entity's definition text: the walk starts at that entity.
+- The start is text that is no reference and in no entity's text: there is nothing to walk, and the answer is empty.
+- A citation that matches more than one definition, such as a bare id in code: the items it leads to are listed after the certain ones and marked as ambiguous.
 - A range such as the ones 001:FR-005 describes cites every id it covers, so it counts in both directions.
 - A story is cited by the markers of its tasks: those tasks are listed as citing it.
 - A requirement cited by hundreds of items: all are listed in the editor. The command says how many there are and how many it shows.
@@ -141,7 +145,7 @@ and compare its items with those the editor shows step by step.
 
 ### Functional Requirements
 
-- **FR-001**: From a reference or a definition of any entity that 001:FR-001 recognizes, whatever its kind, a person MUST be able to ask in the editor what cites that entity and what that entity cites, through the editor's own call hierarchy.
+- **FR-001**: From a reference or a definition of any entity that 001:FR-001 recognizes, whatever its kind, a person MUST be able to ask in the editor what cites that entity and what that entity cites, through the editor's own call hierarchy. Elsewhere in an entity's definition text, the start MUST be that entity.
 - **FR-002**: "What cites it" MUST hold exactly the citations that find-references gives for the entity under 001:FR-005 and 003:FR-006, each placed under the item that contains it.
 - **FR-003**: "What it cites" MUST hold every entity that a reference in the item's own text resolves to, by the rules of 001:FR-003.
 - **FR-004**: The item that contains a citation MUST be the innermost entity whose definition text covers it: a list-item entity's text includes its continuation lines, and a heading entity's text runs to the next heading of the same or a higher level.
@@ -153,7 +157,7 @@ and compare its items with those the editor shows step by step.
 - **FR-010**: The command MUST list each item once, at the fewest steps from the start, and MUST say when it leaves items out.
 - **FR-011**: Each editor's end-to-end test MUST walk two steps from a requirement and one step from a feature, and the docs MUST show how to start a walk in each editor.
 - **FR-012**: The benchmarks MUST report p50 and p95 latency for one step of the walk in each direction, from an entity and from a feature.
-- **FR-013**: A whole feature MUST be a valid start, from a qualified reference's namespace, from the title of its spec, and by number or name on the command line. What cites it MUST be every item outside the feature that cites an entity in it. What it cites MUST be every entity outside it that its documents cite. Each listed item MUST name the entity inside the feature that the citation joins it to.
+- **FR-013**: A whole feature MUST be a valid start, from a qualified reference's namespace, from the title of its spec, and by number or name on the command line. What cites it MUST be every item outside the feature that cites an entity in it. What it cites MUST be every entity outside it that its files cite. A citation that matches entities of more than one feature MUST be left out of a feature's walk. Each listed item MUST name the entity inside the feature that the citation joins it to.
 - **FR-014**: An entity kind that a later feature adds to the grammar MUST join the walk without a change to this specification, in both directions.
 
 ### Key Entities
@@ -166,7 +170,7 @@ and compare its items with those the editor shows step by step.
 
 ### Measurable Outcomes
 
-- **SC-001**: For every entity in the corpus, the citations under one step of "what cites it" are the same set that find-references gives, with none missing and none added.
+- **SC-001**: For every entity in the corpus, the citations under one step of "what cites it" are the same set that find-references gives, with none missing and none added, apart from an item's citations of itself.
 - **SC-002**: For every pair of entities in the corpus, one is listed as citing the other exactly when the other is listed as cited by it.
 - **SC-003**: One step answers within the budget 001:SC-002 sets for references, at the 95th percentile on the largest corpus repository.
 - **SC-004**: On a hand-checked sample of at least 50 corpus citations, the containing item is right for at least 98%.
