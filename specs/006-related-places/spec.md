@@ -12,6 +12,7 @@
 
 - Q: Are related places only for requirements? → A: No. Anything that can start a citation walk (005:FR-001 and 005:FR-013) can be asked about, a whole feature included.
 - Q: May one item fill several places of the list? (Raised by the plan, research R2 and R3.) → A: No. An item is listed once, at its best line, and items in the asked entity's own feature count for more. Both came from trying the list on known lines.
+- Q: Is "What could a change here affect?" offered as a code lens or a code action? → A: A code action, which shows only when the person opens the menu (research R6).
 
 **Input**: User description: "Suggest places related to a requirement that don't cite it, because SpecKit doesn't enforce citation enough to depend on it. ledger-lsp finds candidates by shared files and distinctive words, marks them as suggestions, and hands a prompt with them to the person's own agent, which judges what depends on the requirement and what could go wrong. It is invoked on demand, as a code lens, not as an every-time response to a lookup. ledger-lsp never calls an LLM itself."
 
