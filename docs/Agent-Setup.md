@@ -29,6 +29,9 @@ ledger-lsp ids      FEATURE               [--json]   every id the feature define
   the id.
 - Each answer is what the server answers for a document in that feature
   holding the reference, so it is what an editor user sees.
+- `refs` also lists citations in TypeScript comments and strings anywhere in
+  the project. There a bare `FR-003` cites every feature that defines it, so
+  it is listed for each of them; a qualified `001:FR-003` only for its own.
 
 Text output is one line per location, `path:line:col: line text`, with
 paths relative to the root, like `ledger-lsp check`:

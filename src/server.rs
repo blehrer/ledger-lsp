@@ -10,7 +10,7 @@ use tower_lsp_server::jsonrpc::{Error, ErrorCode, Result};
 use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 
 use crate::lsp::*;
-use crate::syntax::{FileRole, Kind};
+use crate::syntax::{self, FileRole, Key, Kind};
 use crate::workspace::{Loc, Workspace, classify, classify_with, is_specs_root};
 
 /// What handlers share. Cloned into the task that runs the first scan.
@@ -205,6 +205,39 @@ pub fn scan(ws: &mut Workspace, root: &Path) -> Vec<String> {
         failed.extend(scan(ws, &specs));
     }
     failed
+}
+
+/// An index of `specs`, a directory under `project`, and of the code files
+/// outside it that may cite `key`. Those define nothing and only this key is
+/// asked for, so the rest are not worth parsing. The two parts share nothing
+/// until they are joined, so each has a thread.
+pub fn scan_for(project: &Path, specs: &Path, key: &Key) -> Workspace {
+    std::thread::scope(|s| {
+        let code = s.spawn(|| scan_citing_code(project, specs, key));
+        let mut ws = Workspace::new();
+        scan(&mut ws, specs);
+        ws.add_code(code.join().expect("a file whose parse panics is left out"));
+        ws
+    })
+}
+
+fn scan_citing_code(project: &Path, specs: &Path, key: &Key) -> Workspace {
+    let mut ws = Workspace::new();
+    let mut known: HashMap<PathBuf, bool> = HashMap::new();
+    let mut is_root = |dir: &Path| *known.entry(dir.to_path_buf()).or_insert_with(|| is_specs_root(dir));
+    for p in walk(project, None).filter(|p| !p.starts_with(specs)) {
+        if let Some(loc) = classify_with(&p, &mut is_root)
+            && is_code(&loc)
+            && *loc.root == *specs
+            && let Ok(text) = std::fs::read_to_string(&p)
+            && is_stored(&loc, &text)
+            && syntax::may_cite(&text, key)
+            && let Err(panic) = guard(|| ws.update(&p, &text))
+        {
+            eprintln!("ledger-lsp skipped {}: {panic}", p.display());
+        }
+    }
+    ws
 }
 
 impl Backend {

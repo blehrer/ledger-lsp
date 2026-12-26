@@ -538,6 +538,13 @@ pub fn parse_code(masked: &str, text: &str) -> Parsed {
     out
 }
 
+/// Whether `text` holds a reference to `key`, or a range over it, anywhere:
+/// also in code outside comments and strings, so it can say yes too often.
+pub fn may_cite(text: &str, key: &Key) -> bool {
+    let found = parse_code(text, text);
+    found.refs.iter().any(|r| r.key == *key) || found.spans.iter().any(|s| s.covers(key))
+}
+
 /// Finds the references in `line`. `original` is the same line before any
 /// masking, with the same byte offsets; positions count its characters.
 fn scan_refs(out: &mut Parsed, no: u32, line: &str, original: &str, taken: &[(usize, usize)]) {

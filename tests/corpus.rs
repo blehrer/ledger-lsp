@@ -583,6 +583,46 @@ fn queries_match_the_server_on_sampled_references() {
     }
 }
 
+/// `ledger-lsp refs` parses only the code that may cite the id it is asked
+/// about. The citations it finds are those of an index of the whole project.
+#[test]
+fn refs_find_the_code_citations_a_whole_index_finds() {
+    let mut asked = 0;
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let root = root.canonicalize().unwrap();
+        let specs = root.join("specs");
+        let whole = index(&root);
+        let mut cited: Vec<_> = whole
+            .paths()
+            .filter(|p| !p.starts_with(&specs))
+            .flat_map(|p| whole.refs(p).map(|r| r.key.clone()))
+            .collect();
+        cited.sort();
+        cited.dedup();
+        for key in cited.iter().step_by((cited.len() / 8).max(1)) {
+            let mut defs: Vec<_> = whole
+                .paths_in_root(&specs)
+                .flat_map(|p| whole.defs(p).map(move |d| (p, d)))
+                .filter(|(_, d)| d.key == *key)
+                .map(|(p, d)| (p.to_path_buf(), d.range.start))
+                .collect();
+            defs.sort_by(|a, b| a.0.cmp(&b.0));
+            let Some((path, at)) = defs.first() else { continue };
+            let part = ledger_lsp::server::scan_for(&root, &specs, key);
+            assert_eq!(
+                part.references(path, *at, true),
+                whole.references(path, *at, true),
+                "{name}: {} of {}",
+                key.display(),
+                path.display()
+            );
+            asked += 1;
+        }
+    }
+    eprintln!("{asked} ids asked");
+}
+
 /// Spec 004 FR-016: every definition is found by the name symbol search gives it.
 #[test]
 fn symbol_search_finds_every_definition_by_its_name() {

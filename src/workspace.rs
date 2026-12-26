@@ -314,6 +314,13 @@ impl Workspace {
         changed
     }
 
+    /// Adds the files of `code`, an index of code files outside every feature.
+    /// They belong to no feature, so there is none to rebuild.
+    pub fn add_code(&mut self, code: Workspace) {
+        debug_assert!(code.features.is_empty() && code.files.values().all(|f| f.loc.feature.is_none()));
+        self.files.extend(code.files);
+    }
+
     /// Drops `path` from the index. Returns the same as [`Self::update`].
     pub fn remove(&mut self, path: &Path) -> bool {
         let had_defs = self.defs(path).next().is_some();
