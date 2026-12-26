@@ -52,6 +52,19 @@ impl Key {
         }
     }
 
+    /// The order of ids of one kind: a story's `P`, the numbers, the suffix.
+    /// `None` for an entity name.
+    fn order(&self) -> Option<(bool, Vec<u64>, &str)> {
+        if self.kind == Kind::Entity {
+            return None;
+        }
+        let digits = self.name.strip_prefix('P');
+        let id = digits.unwrap_or(&self.name);
+        let end = id.find(|c: char| c != '.' && !c.is_ascii_digit()).unwrap_or(id.len());
+        let numbers = id[..end].split('.').map(str::parse).collect::<Result<_, _>>().ok()?;
+        Some((digits.is_some(), numbers, &id[end..]))
+    }
+
     /// Canonical spelling, as SpecKit templates write it.
     pub fn display(&self) -> String {
         let n = &self.name;
@@ -96,6 +109,28 @@ pub struct Ref {
     pub role: Role,
 }
 
+/// Two ids written as a range, such as `SC-001 to SC-005`. The ids between
+/// them are cited too; the ends are [`Ref`]s of their own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub from: Key,
+    pub to: Key,
+    pub namespace: Option<(Box<str>, Range)>,
+    /// From the start of the first id to the end of the second.
+    pub range: Range,
+}
+
+impl Span {
+    /// Whether `key` lies between the two ends.
+    pub fn covers(&self, key: &Key) -> bool {
+        key.kind == self.from.kind
+            && matches!(
+                (self.from.order(), key.order(), self.to.order()),
+                (Some(from), Some(key), Some(to)) if from.0 == key.0 && key.0 == to.0 && from < key && key < to
+            )
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileRole {
     Spec,
@@ -111,6 +146,7 @@ pub enum FileRole {
 pub struct Parsed {
     pub defs: Vec<Def>,
     pub refs: Vec<Ref>,
+    pub spans: Vec<Span>,
     pub title: Option<Box<str>>,
     /// Lines inside mermaid fences, as half-open `(start, end)` line spans.
     pub skipped: Vec<(u32, u32)>,
@@ -201,6 +237,12 @@ static TASK_MARKER: LazyLock<Regex> =
 static DM_HEADING: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(?:[0-9]+\.[ \t]+)?(?P<prefix>Entity:[ \t]*)?(?P<tick>`)?(?P<name>[^`]+?)`?$").unwrap()
 });
+
+// grammar: range-ref
+// grammar: range-separator
+// grammar: markup
+static RANGE_SEPARATOR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[`*]*(?:[ \t]*(?:-|–|…|\.\.\.?)[ \t]*|[ \t]+(?:to|through)[ \t]+)[`*]*$").unwrap());
 
 /// Strips leading zeros from the digit run of an id, keeping a suffix.
 fn normalize_number(s: &str) -> String {
@@ -502,6 +544,8 @@ fn scan_refs(out: &mut Parsed, no: u32, line: &str, original: &str, taken: &[(us
     if !line.bytes().any(|b| b.is_ascii_uppercase()) {
         return;
     }
+    // The last id on the line, and where it is: a range may start there.
+    let mut last: Option<(Key, Option<&str>, std::ops::Range<usize>)> = None;
     for c in REF.captures_iter(line) {
         let whole = c.get(0).unwrap();
         let Some(key) = key_of(&c) else { continue };
@@ -521,15 +565,29 @@ fn scan_refs(out: &mut Parsed, no: u32, line: &str, original: &str, taken: &[(us
         {
             continue;
         }
+        let ns = c
+            .name("ns")
+            .map(|n| (n.as_str(), text::range(no, original, n.start(), n.end())));
+        if let Some((from, from_ns, at)) = last.replace((key.clone(), ns.map(|n| n.0), whole.range()))
+            && from.kind == key.kind
+            && from_ns == ns.map(|n| n.0)
+            && from.order() < key.order()
+            && RANGE_SEPARATOR.is_match(&line[at.end..whole.start()])
+        {
+            out.spans.push(Span {
+                from,
+                to: key.clone(),
+                namespace: ns.map(|(n, r)| (n.into(), r)),
+                range: text::range(no, original, at.start, whole.end()),
+            });
+        }
         // A qualified reference starts with its namespace, which no definition covers.
         if taken.iter().any(|&(s, e)| s <= whole.start() && whole.start() < e) {
             continue;
         }
         out.refs.push(Ref {
             key,
-            namespace: c
-                .name("ns")
-                .map(|n| (n.as_str().into(), text::range(no, original, n.start(), n.end()))),
+            namespace: ns.map(|(n, r)| (n.into(), r)),
             range: text::range(no, original, whole.start(), whole.end()),
             role: Role::Plain,
         });
@@ -616,6 +674,68 @@ mod tests {
             ]
         );
         assert_eq!(&*p.defs[0].text, "Create model for FR-001 and US2");
+    }
+
+    #[test]
+    fn ranges_cover_the_ids_between_their_ends() {
+        let spans = |line: &str| parse(line, FileRole::Other).spans;
+        for line in [
+            "SC-001 to SC-005",
+            "SC-001 through SC-005",
+            "SC-001-SC-005",
+            "SC-001–SC-005",
+            "SC-001 – SC-005",
+            "SC-001..SC-005",
+            "SC-001...SC-005",
+            "SC-001…SC-005",
+            "`SC-001` to `SC-005`",
+            "**SC-001**..**SC-005**",
+        ] {
+            let s = spans(line);
+            assert_eq!(s.len(), 1, "{line}");
+            let covered: Vec<_> = (0..8)
+                .filter(|n| s[0].covers(&Key::new(Kind::Sc, n.to_string())))
+                .collect();
+            assert_eq!(covered, [2, 3, 4], "{line}");
+            assert!(!s[0].covers(&Key::new(Kind::Fr, "3")), "{line}");
+        }
+        for line in [
+            "SC-001 and SC-005",
+            "SC-001, SC-005",
+            "SC-001 → SC-005",
+            "SC-001 to FR-005",
+            "SC-005 to SC-001",
+            "001:SC-001 to 002:SC-005",
+            "SC-001 to the SC-005",
+        ] {
+            assert!(spans(line).is_empty(), "{line}");
+        }
+    }
+
+    #[test]
+    fn ranges_order_suffixes_dots_and_priorities() {
+        let covers = |line: &str, id: &str| parse(line, FileRole::Other).spans[0].covers(&key_of_id(id).unwrap());
+        assert!(covers("FR-024a through FR-024h", "FR-024c"));
+        assert!(!covers("FR-024a through FR-024h", "FR-024"));
+        assert!(covers("T010-T012", "T011b"));
+        assert!(!covers("T010-T012", "T012a"));
+        assert!(covers("FR-1.2 to FR-1.10", "FR-1.9"));
+        assert!(!covers("FR-1.2 to FR-1.10", "FR-1"));
+        assert!(!covers("US1 to US5", "USP3"));
+    }
+
+    #[test]
+    fn ranges_keep_their_namespace_place_and_definition_line() {
+        let p = parse(
+            "- [x] ⚠ see 001:FR-001 to 001:FR-003\n- [ ] T001-T004 x\n",
+            FileRole::Tasks,
+        );
+        let at = |s: &Span| (s.range.start.character, s.range.end.character);
+        assert_eq!(p.spans[0].namespace.as_ref().unwrap().0.as_ref(), "001");
+        assert_eq!(at(&p.spans[0]), (12, 36));
+        // A range counts where its first id is a definition.
+        assert_eq!(keys(&p), ["T001"]);
+        assert_eq!(at(&p.spans[1]), (6, 15));
     }
 
     #[test]

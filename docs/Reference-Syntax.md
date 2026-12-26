@@ -27,6 +27,11 @@ and unnumbered (`OGC-68-storage`) directories both work.
 | `002-sharing:FR-001` | the feature directory named exactly that |
 | `002:Album` | entity `Album` of feature 002 |
 
+A range (`SC-001 to SC-005`, `SC-001 through SC-005`, `T001-T004`, `US1–US3`,
+`FR-001..FR-004`) also cites the ids between its ends, so find-references on
+`SC-003` lists it. Both ends must be written in full. A gap in a range is not
+reported; an undefined end is.
+
 In TypeScript files (`.ts`, `.mts`, `.cts`, `.tsx`), references count inside
 comments and string literals and nowhere else: not in the `${}` of a template
 string, and not in identifiers or regular expressions. Such a file uses the
