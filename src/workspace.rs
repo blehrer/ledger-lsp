@@ -115,6 +115,17 @@ pub struct Symbol {
     pub range: Range,
 }
 
+/// An entity: the directory of the feature that defines it, and its key.
+pub type EntityId = (Arc<Path>, Key);
+
+/// A place that cites an entity.
+pub struct Citation {
+    pub path: PathBuf,
+    pub range: Range,
+    /// It matches more definitions than one, as a bare id in code can.
+    pub ambiguous: bool,
+}
+
 pub enum Resolution<'a> {
     Resolved(Vec<&'a DefLoc>),
     /// The feature (if any) resolved, the entity did not.
@@ -228,6 +239,11 @@ impl Workspace {
 
     pub fn paths(&self) -> impl Iterator<Item = &Path> {
         self.files.keys().map(PathBuf::as_path)
+    }
+
+    /// `path` as the index holds it, if it does.
+    pub fn indexed(&self, path: &Path) -> Option<&Path> {
+        self.files.get_key_value(path).map(|(p, _)| p.as_path())
     }
 
     pub fn text(&self, path: &Path) -> Option<&str> {
@@ -579,7 +595,7 @@ impl Workspace {
     }
 
     /// The entities (feature, key) a resolution points at.
-    fn symbols(res: &Resolution, key: &Key) -> BTreeSet<(Arc<Path>, Key)> {
+    pub fn symbols(res: &Resolution, key: &Key) -> BTreeSet<EntityId> {
         match res {
             Resolution::Resolved(d) | Resolution::AmbiguousDefinition(d) => {
                 d.iter().map(|d| (d.feature.clone(), key.clone())).collect()
@@ -637,17 +653,38 @@ impl Workspace {
         let mut out = Vec::new();
         if include_declaration {
             for (dir, key) in &targets {
-                if let Some(defs) = self.features.get(dir).and_then(|f| f.defs.get(key)) {
-                    out.extend(defs.iter().map(|d| (d.path.clone(), d.def.range)));
-                }
+                out.extend(self.defs_of(dir, key).iter().map(|d| (d.path.clone(), d.def.range)));
             }
         }
+        let cited = self.citations(&loc.root, &targets).into_iter();
+        out.extend(cited.map(|c| (c.path, c.range)));
+        out.sort_by(|a, b| {
+            (&a.0, a.1.start.line, a.1.start.character).cmp(&(&b.0, b.1.start.line, b.1.start.character))
+        });
+        out.dedup();
+        out
+    }
+
+    /// Where feature `dir` defines `key`, by path and line.
+    pub fn defs_of(&self, dir: &Path, key: &Key) -> &[DefLoc] {
+        let defs = self.features.get(dir).and_then(|f| f.defs.get(key));
+        defs.map_or(&[], Vec::as_slice)
+    }
+
+    /// Every place under `root` that cites one of `targets`.
+    pub fn citations(&self, root: &Path, targets: &BTreeSet<EntityId>) -> Vec<Citation> {
+        let mut out = Vec::new();
         let kinds: BTreeSet<&Key> = targets.iter().map(|(_, k)| k).collect();
-        let cites = |p, r: &Ref| !Self::symbols(&self.resolve(p, r), &r.key).is_disjoint(&targets);
+        // Whether a reference cites a target, and if so whether ambiguously.
+        let cites = |p, r: &Ref| {
+            let res = self.resolve(p, r);
+            let ambiguous = matches!(res, Resolution::AmbiguousDefinition(_));
+            (!Self::symbols(&res, &r.key).is_disjoint(targets)).then_some(ambiguous)
+        };
         // A bare id outside every feature is looked up in all of them, with
         // the same answer wherever it is; code is full of them.
-        let mut bare: HashMap<&Key, bool> = HashMap::new();
-        for p in self.paths_in_root(&loc.root) {
+        let mut bare: HashMap<&Key, Option<bool>> = HashMap::new();
+        for p in self.paths_in_root(root) {
             let home = self.files[p].loc.feature.as_ref();
             let homeless = home.is_none_or(|d| !self.features.contains_key(d));
             let between = self.files[p].parsed.spans.iter().flat_map(|s| {
@@ -666,16 +703,62 @@ impl Workspace {
                 } else {
                     cites(p, r)
                 };
-                if found {
-                    out.push((p.to_path_buf(), r.range));
+                if let Some(ambiguous) = found {
+                    out.push(Citation {
+                        path: p.to_path_buf(),
+                        range: r.range,
+                        ambiguous,
+                    });
                 }
             }
         }
-        out.sort_by(|a, b| {
-            (&a.0, a.1.start.line, a.1.start.character).cmp(&(&b.0, b.1.start.line, b.1.start.character))
-        });
-        out.dedup();
         out
+    }
+
+    /// What `path` cites, in its references and between the ends of its id
+    /// ranges: the place, the definitions, and whether they are ambiguous.
+    pub fn cited_in<'a>(&'a self, path: &Path) -> Vec<(Range, Vec<&'a DefLoc>, bool)> {
+        let Some(file) = self.files.get(path) else {
+            return vec![];
+        };
+        let between = file.parsed.spans.iter().flat_map(|s| {
+            let named = s.namespace.as_ref();
+            let features = match named {
+                Some((ns, _)) => self.features_named(&file.loc.root, ns),
+                None => file.loc.feature.iter().filter_map(|d| self.features.get(d)).collect(),
+            };
+            let keys: BTreeSet<&Key> = features.into_iter().flat_map(Feature::keys).collect();
+            keys.into_iter().filter(|k| s.covers(k)).map(|k| Ref {
+                key: k.clone(),
+                namespace: s.namespace.clone(),
+                range: s.range,
+                role: Role::Plain,
+            })
+        });
+        let between: Vec<Ref> = between.collect();
+        let cited = self.refs(path).chain(&between);
+        cited
+            .filter_map(|r| match self.resolve(path, r) {
+                Resolution::Resolved(d) => Some((r.range, d, false)),
+                Resolution::AmbiguousDefinition(d) => Some((r.range, d, true)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// A definition's id as a reference from another feature writes it.
+    pub fn qualified_id(&self, d: &DefLoc) -> String {
+        let f = &self.features[&d.feature];
+        let id = spell(&d.def.key, f.spelling(d.def.key.kind));
+        self.namespace_for(f).map_or(id.clone(), |ns| format!("{ns}:{id}"))
+    }
+
+    /// The feature whose directory was written as `dir` in a client's `data`.
+    /// A lossy path names a directory that is not UTF-8 (`data` is JSON).
+    pub fn feature_at(&self, dir: &str) -> Option<&Feature> {
+        self.features
+            .get(Path::new(dir))
+            .or_else(|| self.features.values().find(|f| f.dir.to_string_lossy() == dir))
     }
 
     fn describe(&self, d: &DefLoc, root: &Path) -> String {
@@ -1319,15 +1402,12 @@ impl Workspace {
         found.truncate(MAX_ITEMS);
         found
             .into_iter()
-            .map(|(_, f, d)| {
-                let id = spell(&d.def.key, f.spelling(d.def.key.kind));
-                Symbol {
-                    name: self.namespace_for(f).map_or(id.clone(), |ns| format!("{ns}:{id}")),
-                    kind: d.def.key.kind,
-                    feature: f.name.to_string(),
-                    path: d.path.clone(),
-                    range: d.def.range,
-                }
+            .map(|(_, f, d)| Symbol {
+                name: self.qualified_id(d),
+                kind: d.def.key.kind,
+                feature: f.name.to_string(),
+                path: d.path.clone(),
+                range: d.def.range,
             })
             .collect()
     }
@@ -1336,12 +1416,7 @@ impl Workspace {
     /// text for the definition it inserts (research R8).
     pub fn completion_resolve(&self, mut item: CompletionItem) -> CompletionItem {
         let found = item.data.as_ref().and_then(|d| {
-            let dir = d["feature"].as_str()?;
-            // A lossy path names a directory that is not UTF-8 (`data` is JSON).
-            let f = self
-                .features
-                .get(Path::new(dir))
-                .or_else(|| self.features.values().find(|f| f.dir.to_string_lossy() == dir))?;
+            let f = self.feature_at(d["feature"].as_str()?)?;
             let id = d["id"].as_str()?;
             let key = syntax::key_of_id(id).unwrap_or_else(|| Key::new(Kind::Entity, id));
             let defs: Vec<&DefLoc> = f.defs.get(&key)?.iter().collect();

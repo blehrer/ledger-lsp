@@ -2,3 +2,4 @@
 !target/release/ledger-lsp
 !editors/nvim
 !tests/fixtures
+!tests/walk

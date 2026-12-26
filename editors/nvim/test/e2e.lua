@@ -74,6 +74,41 @@ p.context = { includeDeclaration = false }
 local refs = request('textDocument/references', p) or {}
 check('references of FR-002 span five files', #refs == 5, refs)
 
+-- The citation walk (spec 005), with Neovim's own command and quickfix list.
+-- A step leaves the cursor on the citation; `^` moves it to the item that
+-- cites, so the next step goes on from there.
+local function incoming()
+  vim.fn.setqflist({}, 'r', { title = 'none', items = {} })
+  vim.lsp.buf.incoming_calls()
+  vim.wait(5000, function() return vim.fn.getqflist({ title = 0 }).title == 'LSP call hierarchy' end, 20)
+  vim.cmd.cclose()
+  local names = {}
+  for _, item in ipairs(vim.fn.getqflist()) do names[#names + 1] = item.text end
+  return names
+end
+vim.cmd.edit(repo .. '/tests/walk/specs/001-billing/spec.md')
+vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+find('FR-001**')
+local step
+local function citing(name)
+  for i, n in ipairs(step) do
+    if vim.startswith(n, name .. ' ') then return i end
+  end
+end
+-- The first index of this second workspace may still be running.
+vim.wait(10000, function()
+  step = incoming()
+  return citing('002:FR-001') ~= nil
+end, 100)
+check('what cites 001:FR-001 includes 002:FR-001', citing('002:FR-001') ~= nil, step)
+if citing('002:FR-001') then
+  vim.cmd('silent cc ' .. citing('002:FR-001'))
+  vim.cmd.normal({ '^', bang = true })
+  vim.wait(5000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+  step = incoming()
+  check('a second step reaches 002:T001', vim.deep_equal(step, { '002:T001 Build the list for FR-001' }), step)
+end
+
 -- Completion: typed keys only run in Neovim's main loop, which this script
 -- holds, so a second Neovim with the same config does the typing over RPC.
 local child = vim.fn.jobstart({ vim.v.progpath, '--embed', '--headless', '-u', repo .. '/editors/nvim/test/init.lua' }, { rpc = true })

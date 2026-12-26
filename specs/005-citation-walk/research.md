@@ -39,9 +39,15 @@ the citing item. The same rule lets an agent use any column of a listed line.
 it, and the ranges must be in the caller's own file, as LSP says. Two cases
 need care: see R6 and R7.
 
-**To verify while building**: whether Claude Code follows only the first item
-when a start has several. The definition under the cursor is put first, so
-that would still be the right one.
+**Checked while building** (Claude Code 2.1.358, by the tool results it sends
+to the model): `prepareCallHierarchy` lists every item of a start, but
+`incomingCalls` follows only the first. For a bare id in code that three
+features define, that is the first feature's; an agent gets the others by
+asking at their definitions. A start on a definition has one item.
+
+Also seen: a request sent right after the server starts is answered from what
+is indexed so far (003:FR-015), so it can come back empty. This is the same for
+definition and references, and is not part of this feature.
 
 ## R3. Which item contains a citation
 
