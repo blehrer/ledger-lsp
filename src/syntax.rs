@@ -661,11 +661,13 @@ pub fn parse_code(masked: &str, text: &str) -> Parsed {
     out
 }
 
-/// Whether `text` holds a reference to `key`, or a range over it, anywhere:
-/// also in code outside comments and strings, so it can say yes too often.
-pub fn may_cite(text: &str, key: &Key) -> bool {
+/// Whether `text` holds a reference to one of `keys`, or a range over one,
+/// anywhere: also in code outside comments and strings, so it can say yes
+/// too often.
+pub fn may_cite(text: &str, keys: &HashSet<Key>) -> bool {
     let found = parse_code(text, text);
-    found.refs.iter().any(|r| r.key == *key) || found.spans.iter().any(|s| s.covers(key))
+    let spans = |s: &Span| keys.iter().any(|k| s.covers(k));
+    found.refs.iter().any(|r| keys.contains(&r.key)) || found.spans.iter().any(spans)
 }
 
 /// Finds the references in `line`. `original` is the same line before any

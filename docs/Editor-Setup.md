@@ -95,6 +95,10 @@ call this the call hierarchy.
 - **Start** on an id, or anywhere in the text of a requirement, story, task,
   checklist item or data-model entity. On a citation, you start at what it
   names.
+- **Start on a whole feature** from the title of its `spec.md`, or from the
+  number in `003:FR-001`. You get only what is in other features, with the ids
+  it touches: `→ FR-001`. This is empty where features seldom write each
+  other's number, which is common.
 - **Each line is an item**, not a place: the task or requirement that holds
   the citation, or the heading or code file if it is in none. Headings and
   code files end the walk.

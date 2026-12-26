@@ -19,6 +19,8 @@ ledger-lsp refs     REF    [--in FEATURE] [--json]   every place that cites it, 
 ledger-lsp hover    REF    [--in FEATURE] [--json]   the editor's hover text
 ledger-lsp complete PREFIX [--in FEATURE] [--json]   what a partly typed reference completes to
 ledger-lsp ids      FEATURE               [--json]   every id the feature defines, in id order
+ledger-lsp walk     REF|FEATURE [--cites] [--steps N] [--limit N] [--in FEATURE] [--json]
+                                                     what cites it, what cites that, and so on
 ```
 
 - `REF` is written as in a document: `001:FR-003`, `002-sharing:Album`, or a
@@ -61,6 +63,25 @@ nothing. The full shape is in the [contract](../specs/004-agent-queries/contract
 | 1 | nothing found (the note says why) |
 | 3 | ambiguous: defined more than once, or a namespace that names two features |
 | 2 | usage error, or no `specs/` above the working directory |
+
+### Before a change: `walk`
+
+`refs` lists places. `walk` lists the items that hold them, a requirement, a
+task, a heading or a code file, and goes on from each to what cites it:
+
+```console
+$ ledger-lsp walk 001:FR-001 --steps 2 | grep invoices
+1	002:FR-001 An invoice MUST list the payments of 001:FR-001	001:FR-001	specs/002-invoices/spec.md:5:52
+2	002:T001 Build the list for FR-001	002:FR-001	specs/002-invoices/tasks.md:3:31
+```
+
+Each line has the step, the item, what it was reached from, and where the
+citation is. `--cites` goes the other way, to what the item cites. A feature's
+number or name starts from all of it and lists only what is outside it; expect
+nothing where features do not cite each other with a namespace. The command
+says when it leaves something out. An empty walk means that nothing *cites*
+the item, not that nothing depends on it. The shapes are in the
+[contract](../specs/005-citation-walk/contracts/walk.md).
 
 Each command indexes the repository and exits: about 110 ms on a
 760-file `specs/`, measured in [Benchmark Method](Benchmark-Method.md).

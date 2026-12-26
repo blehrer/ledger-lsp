@@ -1205,3 +1205,127 @@ fn walk_answers_while_the_first_index_runs() {
     assert!(found.contains(&("001:US1".to_string(), vec![7])), "{found:?}");
     c.shutdown();
 }
+
+/// Story 3: from a feature, by the title of its spec or a namespace.
+#[test]
+fn walk_from_a_feature() {
+    let mut c = Client::start(&walk_file(""));
+    let spec = "specs/003-reports/spec.md";
+    // Each citing item with what it cites, and none from the feature itself.
+    let want = calls(&[
+        ("001:FR-002 The system MUST refund a payment, whatever → FR-001", &[23]),
+        ("002:T002 Print it as 003:FR-002 lays it out → FR-002", &[4]),
+    ]);
+    let full = |c: &mut Client, method: &str, item: &Value| -> Vec<(String, Vec<u64>)> {
+        let end = if method == "incoming" { "from" } else { "to" };
+        let lines = |call: &Value| {
+            let ranges = call["fromRanges"].as_array().unwrap().iter();
+            ranges.map(|r| r["start"]["line"].as_u64().unwrap() + 1).collect()
+        };
+        let calls = walk_step(c, method, item);
+        let name = |call: &Value| call[end]["name"].as_str().unwrap().to_string();
+        calls.iter().map(|call| (name(call), lines(call))).collect()
+    };
+    for (file, needle) in [
+        (spec, "Feature Specification"),
+        ("specs/001-billing/spec.md", "003:"),
+        ("specs/002-invoices/tasks.md", "003:"),
+    ] {
+        let items = prepare(&mut c, &walk_file(file), needle);
+        assert_eq!(items.len(), 1, "{file}");
+        assert_eq!(items[0]["name"], "003-reports Reports");
+        assert_eq!(items[0]["uri"], uri(&walk_file(spec)));
+        assert_eq!(items[0]["selectionRange"]["start"]["line"], 0);
+        assert_eq!(full(&mut c, "incoming", &items[0]), want, "{file}");
+        assert_eq!(full(&mut c, "outgoing", &items[0]), []);
+    }
+
+    // What it cites. FR-002 is cited in spec.md, at its own line.
+    let billing = prepare(&mut c, &walk_file("specs/001-billing/spec.md"), "Feature Spec").remove(0);
+    assert_eq!(
+        full(&mut c, "outgoing", &billing),
+        calls(&[("003:FR-001 A report MUST count what is paid ← FR-002", &[23])])
+    );
+    // T002 is cited in tasks.md, so the place given is the title's.
+    let invoices = prepare(&mut c, &walk_file("specs/002-invoices/spec.md"), "Feature Spec").remove(0);
+    assert_eq!(
+        full(&mut c, "outgoing", &invoices),
+        calls(&[
+            ("001:FR-001 The system MUST store every Payment ← FR-001", &[5]),
+            ("003:FR-002 A report MUST follow the layout of FR-001 ← T002", &[1]),
+        ])
+    );
+    // The code's bare FR-002 is in two features, so it is no one's.
+    assert_eq!(
+        full(&mut c, "incoming", &billing),
+        calls(&[
+            (
+                "002:FR-001 An invoice MUST list the payments of 001:FR-001 → FR-001",
+                &[5]
+            ),
+            ("src/sample.ts → FR-001", &[1]),
+        ])
+    );
+    // Any item goes on as usual, and other headings start nothing.
+    let next = walk_step(&mut c, "incoming", &billing)[0]["from"].clone();
+    assert_eq!(walked(&mut c, "incoming", &next), calls(&[("002:T001", &[3])]));
+    let plan = walk_file("specs/001-billing/plan.md");
+    assert_eq!(prepare(&mut c, &plan, "Implementation Plan"), Vec::<Value>::new());
+    c.shutdown();
+}
+
+/// A bare range in code is no feature's when another defines its ends, even
+/// if only one has an id between them.
+#[test]
+fn walk_from_a_feature_leaves_out_a_range_others_share() {
+    let root = workspace(
+        "walk-range",
+        &[
+            (
+                "specs/001-a/spec.md",
+                "# Spec\n\n- **SC-001**: One\n- **SC-002**: Two\n- **SC-003**: Three\n",
+            ),
+            (
+                "specs/002-b/spec.md",
+                "# Spec\n\n- **SC-001**: One\n- **SC-003**: Three\n",
+            ),
+            ("src/a.ts", "// Checks SC-001 to SC-003\n"),
+            ("src/b.ts", "// Checks 001:SC-001 to 001:SC-003\n"),
+        ],
+    );
+    let mut c = Client::start(&root);
+    let start = prepare(&mut c, &root.join("specs/001-a/spec.md"), "# Spec");
+    let found = walk_step(&mut c, "incoming", &start[0]);
+    let names: Vec<_> = found.iter().map(|f| f["from"]["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["src/b.ts → SC-001, SC-003, SC-002"]);
+    c.shutdown();
+}
+
+#[test]
+fn walk_from_a_namespace_two_features_share() {
+    let root = workspace(
+        "walk-shared",
+        &[
+            (
+                "specs/001-a/spec.md",
+                "# Feature Specification: A\n\n- **FR-001**: One\n",
+            ),
+            ("specs/001-b/spec.md", "Intro\n\n- **FR-001**: Two\n"),
+            (
+                "specs/002-c/plan.md",
+                "# Plan\n\n## Order\n\nAfter 001:FR-001 and 001-b:FR-001.\n",
+            ),
+        ],
+    );
+    let mut c = Client::start(&root);
+    let plan = root.join("specs/002-c/plan.md");
+    let both = prepare(&mut c, &plan, "001:FR-001");
+    let names: Vec<_> = both.iter().map(|i| i["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["001-a A", "001-b"]);
+    // The shared number could mean either: only the full name counts.
+    assert_eq!(walked(&mut c, "incoming", &both[0]), []);
+    let found = walk_step(&mut c, "incoming", &both[1]);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["from"]["name"], "002 plan.md, Order → FR-001");
+    c.shutdown();
+}

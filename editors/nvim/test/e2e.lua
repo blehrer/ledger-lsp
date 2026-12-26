@@ -108,6 +108,14 @@ if citing('002:FR-001') then
   step = incoming()
   check('a second step reaches 002:T001', vim.deep_equal(step, { '002:T001 Build the list for FR-001' }), step)
 end
+-- From a whole feature: the title of its spec.
+vim.cmd.edit(repo .. '/tests/walk/specs/003-reports/spec.md')
+vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+step = incoming()
+check('what cites feature 003 is in the other two', #step == 2
+  and vim.startswith(step[1], '001:FR-002 ') and vim.endswith(step[1], '→ FR-001')
+  and vim.startswith(step[2], '002:T002 ') and vim.endswith(step[2], '→ FR-002'), step)
 
 -- Completion: typed keys only run in Neovim's main loop, which this script
 -- holds, so a second Neovim with the same config does the typing over RPC.

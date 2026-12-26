@@ -219,6 +219,38 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                 lat.entry("symbol").or_default().push(ms);
             }
         }
+        // The same step from the whole feature of each reference.
+        for (_, _, _, _, _, query) in &picks {
+            let Some((_, Some(feature))) = query else { continue };
+            let f = ws.features().find(|f| *f.dir == **feature).unwrap();
+            let Some(path) = ws.spec_md(f) else { continue };
+            if ws.loc(&path).unwrap().role != FileRole::Spec {
+                continue;
+            }
+            let title = std::fs::read_to_string(&path).unwrap();
+            let Some(line) = title.lines().position(|l| l.starts_with("# ")) else {
+                continue;
+            };
+            let start = c.request("textDocument/prepareCallHierarchy", Client::at(&path, line as u32, 0));
+            for (method, op, want) in [
+                (
+                    "incomingCalls",
+                    "walk feature incoming",
+                    walk::citing_feature(&ws, &f.dir).0,
+                ),
+                (
+                    "outgoingCalls",
+                    "walk feature outgoing",
+                    walk::cited_by_feature(&ws, &f.dir).0,
+                ),
+            ] {
+                let params = json!({ "item": start[0] });
+                let (ms, v) = timed(&mut c, |c| c.request(&format!("callHierarchy/{method}"), params));
+                ops.entry(op).or_default().errors += usize::from(v.as_array().is_none_or(|a| a.len() != want.len()));
+                lat.entry(op).or_default().push(ms);
+            }
+        }
+
         // Diagnostics: edit a document so its diagnostics change, and time
         // until the server publishes them.
         // Only files inside a feature report an undefined local id.
@@ -254,16 +286,23 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
         // Queries as processes: fewer samples, each one indexes the repository.
         for (_, _, _, _, _, query) in picks.iter().take(o.samples.min(30)) {
             let Some((written, feature)) = query else { continue };
-            for (cmd, op) in [("def", "query def"), ("refs", "query refs")] {
+            for (cmd, op, more) in [
+                ("def", "query def", &[][..]),
+                ("refs", "query refs", &[]),
+                ("walk", "query walk", &[]),
+                ("walk", "query walk 3 steps", &["--steps", "3"]),
+            ] {
                 let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"));
-                command.current_dir(root).arg(cmd).arg(written);
+                command.current_dir(root).arg(cmd).arg(written).args(more);
                 if let Some(f) = feature {
                     command.arg("--in").arg(f);
                 }
                 let t = Instant::now();
                 let out = command.output().expect("run ledger-lsp");
                 lat.entry(op).or_default().push(t.elapsed().as_secs_f64() * 1e3);
-                ops.entry(op).or_default().errors += usize::from(!out.status.success());
+                // A walk from what nothing cites from outside itself finds nothing.
+                let ok = out.status.success() || (cmd == "walk" && out.status.code() == Some(1));
+                ops.entry(op).or_default().errors += usize::from(!ok);
             }
         }
         // The edit hook as a process, on the files of the same references.

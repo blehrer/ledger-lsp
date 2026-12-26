@@ -7,6 +7,7 @@ from a script, its tape:
 | --- | --- | --- |
 | `nvim-demo.gif` | [`editors/nvim/test/demo.tape`](../editors/nvim/test/demo.tape) | yes, as the `nvim-demo` artifact |
 | `walk-demo.gif` | [`docs/media/walk-demo.tape`](media/walk-demo.tape) | no |
+| `walk-cli-demo.gif` | [`docs/media/walk-cli-demo.tape`](media/walk-cli-demo.tape) | no |
 | `cli-demo.gif` | [`docs/media/cli-demo.tape`](media/cli-demo.tape) | no |
 
 On an x86_64 Linux host with Docker, `mise run test:nvim --container` records

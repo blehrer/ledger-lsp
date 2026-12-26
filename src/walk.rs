@@ -1,5 +1,5 @@
-//! The citation walk (spec 005): the items that cite an entity, and the
-//! entities an item cites, one step at a time.
+//! The citation walk (spec 005): the items that cite an entity or a feature,
+//! and the entities it cites, one step at a time or several.
 //!
 //! The citations are the ones find-references gives. This module only says
 //! which item each one belongs to, from an outline of the file that is
@@ -8,11 +8,12 @@
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::lsp::{Position, Range};
 use crate::syntax::{self, FileRole, Outline};
 use crate::text;
-use crate::workspace::{DefLoc, EntityId, Hit, Workspace};
+use crate::workspace::{Citation, DefLoc, EntityId, Feature, Hit, Workspace};
 
 /// How much of an entity's text its name holds, in characters.
 const NAME_TEXT: usize = 80;
@@ -21,6 +22,8 @@ const NAME_TEXT: usize = 80;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Node {
     Entity(EntityId),
+    /// A whole feature, by its directory. Only a start.
+    Feature(Arc<Path>),
     /// A heading of a document, or a document's text above its first one.
     Section,
     Code,
@@ -43,8 +46,8 @@ pub struct Item {
 /// An item one step away, and the citations between it and the last one.
 pub struct Step {
     pub item: Item,
-    /// In the file of whichever of the two cites the other; never empty.
-    pub citations: Vec<Range>,
+    /// The places where one of the two cites the other; never empty.
+    pub citations: Vec<(PathBuf, Range)>,
     /// Every citation matches more definitions than one.
     pub ambiguous: bool,
 }
@@ -108,6 +111,11 @@ impl<'a> Page<'a> {
         )
     }
 
+    /// The line of the document's title.
+    fn title(&self) -> Option<u32> {
+        self.outline.headings.iter().find(|h| h.level == 1).map(|h| h.line)
+    }
+
     fn extent(&self, d: &DefLoc) -> Range {
         let at = self.defs.iter().position(|x| x.def.range == d.def.range);
         let start = d.def.range.start.line;
@@ -159,14 +167,29 @@ impl<'a> Items<'a> {
         })
     }
 
+    /// A whole feature, at the title of its spec (research R6).
+    fn feature(&mut self, f: &Feature) -> Option<Item> {
+        let path = self.ws.spec_md(f)?;
+        let page = self.page(&path)?;
+        let line = page.title().unwrap_or(0);
+        let mut name = f.name.to_string();
+        if let Some(title) = &f.title {
+            name.push(' ');
+            name.push_str(title);
+        }
+        Some(Item {
+            node: Node::Feature(f.dir.clone()),
+            name,
+            detail: "Feature".into(),
+            range: page.lines_range(0, page.lines.len() as u32),
+            selection: page.lines_range(line, line + 1),
+            path,
+        })
+    }
+
     /// The item that contains the citation at `at` (FR-004, FR-005).
     fn containing(&mut self, path: &Path, at: Range) -> Option<Item> {
         let loc = self.ws.loc(path)?;
-        let below = |dir: &Path| {
-            let rel = path.strip_prefix(dir).unwrap_or(path);
-            let parts: Vec<_> = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect();
-            parts.join("/")
-        };
         let project = loc.root.parent().unwrap_or(&loc.root);
         let page = self.page(path)?;
         let line = at.start.line;
@@ -174,7 +197,7 @@ impl<'a> Items<'a> {
         if matches!(loc.role, FileRole::Code(_)) {
             return Some(Item {
                 node: Node::Code,
-                name: below(project),
+                name: below(path, project),
                 detail: "Code".into(),
                 path: page.path.to_path_buf(),
                 range: whole,
@@ -191,9 +214,9 @@ impl<'a> Items<'a> {
         {
             Some(f) => {
                 let feature = self.ws.namespace_for(f).unwrap_or_else(|| f.name.to_string());
-                format!("{feature} {}", below(&f.dir))
+                format!("{feature} {}", below(path, &f.dir))
             }
-            None => below(project),
+            None => below(path, project),
         };
         let page = self.page(path)?;
         let headings = &page.outline.headings;
@@ -218,16 +241,30 @@ impl<'a> Items<'a> {
     }
 }
 
-/// The items a walk can start at from `pos` (FR-001): one per definition of
-/// the entity, the one at the cursor first.
+/// The items a walk can start at from `pos` (FR-001, FR-013): one per
+/// definition of the entity, the one at the cursor first, or the feature that
+/// a namespace or the title of a spec names.
 pub fn start(ws: &Workspace, path: &Path, pos: Position) -> Vec<Item> {
     let mut items = Items::new(ws);
     let ids = match ws.hit(path, pos) {
         Some(Hit::Ref(r)) => Workspace::symbols(&ws.resolve(path, r), &r.key),
-        Some(Hit::Namespace(_)) => return vec![],
+        Some(Hit::Namespace(r)) => {
+            let (Some(loc), Some((ns, _))) = (ws.loc(path), &r.namespace) else {
+                return vec![];
+            };
+            let named = ws.features_named(&loc.root, ns).into_iter();
+            return named.filter_map(|f| items.feature(f)).collect();
+        }
         // A definition, or plain text in an entity's.
         _ => {
-            let entity = items.page(path).and_then(|p| p.entity_at(pos.line));
+            let page = items.page(path);
+            let entity = page.and_then(|p| p.entity_at(pos.line));
+            if entity.is_none() && page.is_some_and(|p| p.title() == Some(pos.line)) {
+                let loc = ws.loc(path).filter(|l| l.role == FileRole::Spec);
+                let dir = loc.and_then(|l| l.feature.as_ref());
+                let feature = dir.and_then(|d| ws.feature_at(&d.to_string_lossy()));
+                return feature.and_then(|f| items.feature(f)).into_iter().collect();
+            }
             let id = entity.map(|d| (d.feature.clone(), d.def.key.clone()));
             id.into_iter().collect()
         }
@@ -253,77 +290,263 @@ pub fn definition<'a>(ws: &'a Workspace, id: &EntityId, path: &Path, line: u32) 
 
 /// What cites `id`: certain citations before ambiguous ones, then by place.
 pub fn citing(ws: &Workspace, id: &EntityId) -> Vec<Step> {
-    let Some(d) = ws.defs_of(&id.0, &id.1).first() else {
+    citing_in(&mut Items::new(ws), id)
+}
+
+fn citing_in(items: &mut Items, id: &EntityId) -> Vec<Step> {
+    let Some(d) = items.ws.defs_of(&id.0, &id.1).first() else {
         return vec![];
     };
-    let Some(loc) = ws.loc(&d.path) else { return vec![] };
-    let mut items = Items::new(ws);
-    let mut steps: BTreeMap<(PathBuf, u32), Step> = BTreeMap::new();
-    for c in ws.citations(&loc.root, &[id.clone()].into()) {
+    let Some(loc) = items.ws.loc(&d.path) else {
+        return vec![];
+    };
+    let cited = items.ws.citations(&loc.root, &[id.clone()].into());
+    let mut steps = by_item(items, cited.into_iter().map(|c| (c, None)));
+    steps.retain(|s| s.item.node != Node::Entity(id.clone()));
+    steps
+}
+
+/// What cites the feature in `dir` from outside it, each item with the
+/// entities it cites, and how many ambiguous citations are left out (FR-013).
+pub fn citing_feature(ws: &Workspace, dir: &Path) -> (Vec<Step>, usize) {
+    let Some(f) = ws.feature_at(&dir.to_string_lossy()) else {
+        return (vec![], 0);
+    };
+    let (cited, left_out) = ws.citations_into(f);
+    let named = cited.into_iter().map(|(c, key)| {
+        let d = ws.defs_of(&f.dir, key).first();
+        (c, d.map(|d| ws.local_id(d)))
+    });
+    (by_item(&mut Items::new(ws), named), left_out)
+}
+
+/// One step per item that holds a citation, by place. Each citation can carry
+/// the id of what it cites, which then follows the item's name.
+fn by_item(items: &mut Items, cited: impl Iterator<Item = (Citation, Option<String>)>) -> Vec<Step> {
+    let mut steps: BTreeMap<(PathBuf, u32), Found> = BTreeMap::new();
+    for (c, joined) in cited {
         let Some(line) = items.page(&c.path).map(|p| p.item_line(c.range.start.line)) else {
             continue;
         };
         // An item can hold many citations; it is described once.
-        let step = match steps.entry((c.path.clone(), line)) {
+        let found = match steps.entry((c.path.clone(), line)) {
             Entry::Occupied(e) => e.into_mut(),
             Entry::Vacant(e) => match items.containing(&c.path, c.range) {
-                Some(item) => e.insert(Step {
-                    item,
-                    citations: vec![],
-                    ambiguous: true,
-                }),
+                Some(item) => e.insert(Found::new(item)),
                 None => continue,
             },
         };
-        step.citations.push(c.range);
-        step.ambiguous &= c.ambiguous;
+        found.add(&c.path, c.range, c.ambiguous, joined);
     }
-    steps.retain(|_, s| s.item.node != Node::Entity(id.clone()));
-    let mut steps: Vec<Step> = steps.into_values().collect();
-    steps.sort_by_key(|s| s.ambiguous);
-    steps.into_iter().map(finish).collect()
+    finish(steps.into_values(), "→")
 }
 
 /// What the definition `d` cites in its own text, in the order it does, with
-/// certain citations before ambiguous ones. Text that belongs to a definition inside it is that one's.
+/// certain citations before ambiguous ones. Text that belongs to a definition
+/// inside it is that one's.
 pub fn cited(ws: &Workspace, d: &DefLoc) -> Vec<Step> {
-    let mut items = Items::new(ws);
+    cited_by(&mut Items::new(ws), d)
+}
+
+fn cited_by(items: &mut Items, d: &DefLoc) -> Vec<Step> {
+    let ws = items.ws;
     let Some(page) = items.page(&d.path) else {
         return vec![];
     };
     let own = |r: &Range| page.entity_at(r.start.line).is_some_and(|x| x.def.range == d.def.range);
     let mut cited: Vec<_> = ws.cited_in(&d.path).into_iter().filter(|(r, ..)| own(r)).collect();
     cited.sort_by_key(|(r, ..)| (r.start.line, r.start.character));
-    let mut steps: Vec<Step> = Vec::new();
+    let mut steps: Vec<Found> = Vec::new();
     let mut at: HashMap<(&Path, Position), usize> = HashMap::new();
     for (range, defs, ambiguous) in cited {
         for to in defs {
             if to.feature == d.feature && to.def.key == d.def.key {
                 continue;
             }
-            let key = (to.path.as_path(), to.def.range.start);
-            if let Some(&i) = at.get(&key) {
-                steps[i].citations.push(range);
-                steps[i].ambiguous &= ambiguous;
-            } else if let Some(item) = items.entity(to) {
-                at.insert(key, steps.len());
-                steps.push(Step {
-                    item,
-                    citations: vec![range],
-                    ambiguous,
-                });
+            let i = match at.entry((to.path.as_path(), to.def.range.start)) {
+                std::collections::hash_map::Entry::Occupied(e) => *e.get(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    let Some(item) = items.entity(to) else { continue };
+                    steps.push(Found::new(item));
+                    *e.insert(steps.len() - 1)
+                }
+            };
+            steps[i].add(&d.path, range, ambiguous, None);
+        }
+    }
+    finish(steps.into_iter(), "←")
+}
+
+/// What the feature in `dir` cites outside itself, each entity with what in
+/// the feature cites it, and how many ambiguous citations are left out
+/// (FR-013). By place, so that the entities of one feature are together.
+pub fn cited_by_feature(ws: &Workspace, dir: &Path) -> (Vec<Step>, usize) {
+    let Some(f) = ws.feature_at(&dir.to_string_lossy()) else {
+        return (vec![], 0);
+    };
+    let mut items = Items::new(ws);
+    let mut left_out = 0;
+    let mut steps: BTreeMap<(&Path, Position), Found> = BTreeMap::new();
+    for path in ws.files_of(f) {
+        left_out += ws.shared_namespaces(path);
+        let mut cited = ws.cited_in(path);
+        cited.retain(|(_, defs, _)| defs.iter().all(|d| d.feature != f.dir));
+        cited.sort_by_key(|(r, ..)| (r.start.line, r.start.character));
+        for (range, defs, ambiguous) in cited {
+            let holder = items.page(path).and_then(|p| p.entity_at(range.start.line));
+            let holder = holder.map_or_else(|| below(path, &f.dir), |d| ws.local_id(d));
+            for to in defs {
+                let found = match steps.entry((to.path.as_path(), to.def.range.start)) {
+                    Entry::Occupied(e) => e.into_mut(),
+                    Entry::Vacant(e) => match items.entity(to) {
+                        Some(item) => e.insert(Found::new(item)),
+                        None => continue,
+                    },
+                };
+                found.add(path, range, ambiguous, Some(holder.clone()));
             }
         }
     }
-    steps.sort_by_key(|s| s.ambiguous);
-    steps.into_iter().map(finish).collect()
+    (finish(steps.into_values(), "←"), left_out)
 }
 
-fn finish(mut s: Step) -> Step {
-    s.citations.sort_by_key(|r| (r.start.line, r.start.character));
-    s.citations.dedup();
-    if s.ambiguous {
-        s.item.name.push_str(" (ambiguous)");
+/// `path` from `dir`, with `/` between its parts.
+fn below(path: &Path, dir: &Path) -> String {
+    let rel = path.strip_prefix(dir).unwrap_or(path);
+    let parts: Vec<_> = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect();
+    parts.join("/")
+}
+
+/// A step while its citations are gathered.
+struct Found {
+    step: Step,
+    /// What the citations join the item to inside a feature.
+    joined: Vec<String>,
+}
+
+impl Found {
+    fn new(item: Item) -> Self {
+        let step = Step {
+            item,
+            citations: vec![],
+            ambiguous: true,
+        };
+        Found { step, joined: vec![] }
     }
-    s
+
+    fn add(&mut self, path: &Path, range: Range, ambiguous: bool, joined: Option<String>) {
+        self.step.citations.push((path.to_path_buf(), range));
+        self.step.ambiguous &= ambiguous;
+        self.joined.extend(joined.filter(|j| !self.joined.contains(j)));
+    }
+}
+
+/// The steps with their full names, certain ones before ambiguous ones.
+fn finish(found: impl Iterator<Item = Found>, arrow: &str) -> Vec<Step> {
+    let finish = |Found { mut step, joined }: Found| {
+        step.citations
+            .sort_by(|(p, a), (q, b)| (p, a.start, a.end).cmp(&(q, b.start, b.end)));
+        step.citations.dedup();
+        if !joined.is_empty() {
+            step.item.name.push_str(&format!(" {arrow} {}", joined.join(", ")));
+        }
+        if step.ambiguous {
+            step.item.name.push_str(" (ambiguous)");
+        }
+        step
+    };
+    let mut steps: Vec<Step> = found.map(finish).collect();
+    steps.sort_by_key(|s| s.ambiguous);
+    steps
+}
+
+/// An item of a walk of several steps (data-model.md, Walk).
+pub struct Reached {
+    /// How many steps from the start, from 1.
+    pub step: usize,
+    /// The entity it was reached from; `None` for the start itself.
+    pub from: Option<EntityId>,
+    pub found: Step,
+}
+
+/// Every item within `steps` steps of `start`, breadth first, each once at
+/// its fewest steps (FR-010), and how many ambiguous citations a feature's
+/// walk leaves out. With `cites`, what it cites; else what cites it.
+///
+/// The definitions of one entity are one item here. The start is never an
+/// item, and neither is anything inside it when it is a feature.
+pub fn walk(ws: &Workspace, start: &Node, cites: bool, steps: usize) -> (Vec<Reached>, usize) {
+    let mut items = Items::new(ws);
+    let mut out: Vec<Reached> = Vec::new();
+    let mut at: HashMap<(PathBuf, String), usize> = HashMap::new();
+    let mut left_out = 0;
+    let mut from = 0;
+    for step in 1..=steps {
+        // What the last step reached, which is what this one goes on from.
+        let nodes: Vec<Node> = match step {
+            1 => vec![start.clone()],
+            _ => out[from..].iter().map(|r| r.found.item.node.clone()).collect(),
+        };
+        from = out.len();
+        for node in nodes {
+            let (next, id) = match &node {
+                Node::Entity(id) if cites => {
+                    let defs = ws.defs_of(&id.0, &id.1).iter();
+                    (defs.flat_map(|d| cited_by(&mut items, d)).collect(), Some(id))
+                }
+                Node::Entity(id) => (citing_in(&mut items, id), Some(id)),
+                Node::Feature(dir) => {
+                    let (next, left) = match cites {
+                        true => cited_by_feature(ws, dir),
+                        false => citing_feature(ws, dir),
+                    };
+                    left_out += left;
+                    (next, None)
+                }
+                Node::Section | Node::Code => continue,
+            };
+            for found in next {
+                let inside = match start {
+                    Node::Feature(dir) => found.item.path.starts_with(dir),
+                    _ => found.item.node == *start,
+                };
+                if inside {
+                    continue;
+                }
+                let key = match &found.item.node {
+                    Node::Entity((dir, key)) => (dir.to_path_buf(), key.display()),
+                    _ => (found.item.path.clone(), found.item.range.start.line.to_string()),
+                };
+                let reached = Reached {
+                    step,
+                    from: id.filter(|_| step > 1).cloned(),
+                    found,
+                };
+                match at.get(&key) {
+                    None => {
+                        at.insert(key, out.len());
+                        out.push(reached);
+                    }
+                    Some(&i) if i >= from => join(&mut out[i], reached),
+                    Some(_) => {}
+                }
+            }
+        }
+    }
+    (out, left_out)
+}
+
+/// Adds a second way to an item reached at the same step: another definition
+/// of what it was reached from or of the item itself, or a certain citation
+/// where the first one was ambiguous.
+fn join(old: &mut Reached, new: Reached) {
+    if old.found.ambiguous && !new.found.ambiguous {
+        *old = new;
+    } else if old.from == new.from && old.found.ambiguous == new.found.ambiguous {
+        old.found.citations.extend(new.found.citations);
+        old.found
+            .citations
+            .sort_by(|(p, a), (q, b)| (p, a.start, a.end).cmp(&(q, b.start, b.end)));
+        old.found.citations.dedup();
+    }
 }

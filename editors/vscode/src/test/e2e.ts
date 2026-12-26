@@ -77,6 +77,16 @@ export async function run(): Promise<void> {
   await citing(task, 'code/sample.ts');
   console.log('ok   citation walk of two steps');
 
+  // From a whole feature: the title of its spec.
+  const [feature] = await vscode.commands.executeCommand<vscode.CallHierarchyItem[]>(
+    'vscode.prepareCallHierarchy', spec.uri, new vscode.Position(0, 0));
+  assert.ok(feature.name.startsWith('001-photo-albums'), feature.name);
+  const outside = await vscode.commands.executeCommand<vscode.CallHierarchyIncomingCall[]>(
+    'vscode.provideIncomingCalls', feature);
+  const names = outside.map((c) => c.from.name);
+  assert.ok(names.length > 0 && names.every((n) => n.includes('→') && !n.startsWith('001')), JSON.stringify(names));
+  console.log('ok   citation walk from a feature');
+
   // Completion through the editor's own suggest widget: type a prefix,
   // open the widget, accept the first item. The edit is never saved.
   const sharing = await vscode.workspace.openTextDocument(path.join(repo, 'tests/fixtures/specs/002-sharing/spec.md'));
