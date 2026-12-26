@@ -23,6 +23,7 @@ A Rust (tower-lsp-server) language server for SpecKit entity references.
 
 - `src/syntax.rs`: the grammar, one `// grammar: <rule>` marker per production.
 - `src/workspace.rs`: features, resolution, definition/references/hover/diagnostics/completion.
+- `src/walk.rs`: the citation walk (spec 005), tested on `tests/walk`.
 - `src/server.rs`: tower-lsp-server wiring. `src/check.rs`: `ledger-lsp check`.
 - `tests/lsp.rs`: stdio e2e. `tests/corpus.rs`: corpus eval. `benches/lsp.rs`: p50/p95.
 - `bench/agents/`: the agent benchmark (spec 004 story 3): frozen tasks, arms, runner. `tests/agents/`: its e2e test.

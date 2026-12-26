@@ -26,7 +26,9 @@ use std::process::Stdio;
 use std::time::Instant;
 
 use client::{Client, uri};
+use ledger_lsp::lsp::Position;
 use ledger_lsp::syntax::{FileRole, Role};
+use ledger_lsp::walk::{self, Node};
 use ledger_lsp::workspace::{Resolution, Workspace, completion_context};
 use serde_json::{Value, json};
 
@@ -177,6 +179,30 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             // With declarations, at least the definition and this reference.
             ops.entry("references").or_default().errors += usize::from(v.as_array().is_none_or(|a| a.len() < 2));
             lat.entry("references").or_default().push(ms);
+
+            // One step of the walk in each direction from what is cited, and
+            // the start that a person's first step also waits for.
+            let at = Position::new(*line, *ch);
+            let starts = walk::start(&ws, p, at);
+            let (ms, v) = timed(&mut c, |c| {
+                c.request("textDocument/prepareCallHierarchy", Client::at(p, *line, *ch))
+            });
+            ops.entry("walk start").or_default().errors +=
+                usize::from(v.as_array().is_none_or(|a| a.len() != starts.len()));
+            lat.entry("walk start").or_default().push(ms);
+            let Node::Entity(id) = &starts[0].node else {
+                unreachable!()
+            };
+            let from = walk::definition(&ws, id, &starts[0].path, starts[0].selection.start.line).unwrap();
+            for (method, op, want) in [
+                ("incomingCalls", "walk incoming", walk::citing(&ws, id).len()),
+                ("outgoingCalls", "walk outgoing", walk::cited(&ws, from).len()),
+            ] {
+                let params = json!({ "item": v[0] });
+                let (ms, v) = timed(&mut c, |c| c.request(&format!("callHierarchy/{method}"), params));
+                ops.entry(op).or_default().errors += usize::from(v.as_array().is_none_or(|a| a.len() != want));
+                lat.entry(op).or_default().push(ms);
+            }
 
             if let Some(at) = complete {
                 let (ms, v) = timed(&mut c, |c| {

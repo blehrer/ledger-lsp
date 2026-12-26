@@ -6,6 +6,7 @@ pub mod query;
 pub mod server;
 pub mod syntax;
 pub mod text;
+pub mod walk;
 pub mod workspace;
 
 /// The LSP types, named once so a change of framework touches one line.

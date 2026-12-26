@@ -25,6 +25,7 @@ before relying on a detail.
 | `definitionProvider` | Yes |
 | `referencesProvider` | Yes |
 | `hoverProvider` | Yes, Markdown |
+| `callHierarchyProvider` | Yes: what cites the item at the cursor (incoming calls) and what it cites (outgoing calls), step by step ([spec 005](../specs/005-citation-walk/spec.md)) |
 | `workspaceSymbolProvider` | Yes: definitions in every feature, by id (`FR-003`, `001:FR-003`), by any part of an entity's name, or by feature (`001`); at most 200 ([spec 004](../specs/004-agent-queries/spec.md), FR-016) |
 | Diagnostics | Pushed with `textDocument/publishDiagnostics`, which needs no capability |
 | `workspace/didChangeWatchedFiles` | Registered after `initialized`, when the client supports it |
@@ -40,7 +41,6 @@ before relying on a detail.
 | `documentHighlightProvider` | Highlights the other uses of the symbol under the cursor in the same file | Cheap, since references already finds them |
 | `documentLinkProvider` | Makes ranges clickable | A namespace could link to its feature's `spec.md` |
 | `typeHierarchyProvider` | Parent and child types | Could show a story and its tasks |
-| `callHierarchyProvider` | Callers and callees | No obvious fit |
 | `declarationProvider`, `typeDefinitionProvider`, `implementationProvider` | Variants of go-to-definition for programming languages | No fit |
 
 ### Inline information

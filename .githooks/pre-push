@@ -46,7 +46,7 @@ if touches "$changed" "$server|^tests/corpus|^scripts/corpus\.sh$|^mise\.toml$|^
   run fetch:corpus
   run test:corpus
 fi
-if touches "$changed" "$server|^tests/fixtures/|^editors/nvim/|^mise\.toml$|^mise-tasks/(test/nvim|build/server)$" && have nvim; then
+if touches "$changed" "$server|^tests/fixtures/|^tests/walk/|^editors/nvim/|^mise\.toml$|^mise-tasks/(test/nvim|build/server)$" && have nvim; then
   run build:server
   run test:nvim
 fi
