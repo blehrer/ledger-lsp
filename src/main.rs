@@ -30,11 +30,13 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         _ => {
-            tokio::runtime::Builder::new_multi_thread()
+            let runtime = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()
-                .expect("tokio runtime")
-                .block_on(ledger_lsp::server::run_stdio());
+                .expect("tokio runtime");
+            runtime.block_on(ledger_lsp::server::run_stdio());
+            // An editor that quits during the first scan doesn't wait for it.
+            runtime.shutdown_background();
             ExitCode::SUCCESS
         }
     }

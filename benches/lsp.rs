@@ -26,7 +26,7 @@ use std::process::Stdio;
 use std::time::Instant;
 
 use client::{Client, uri};
-use ledger_lsp::syntax::Role;
+use ledger_lsp::syntax::{FileRole, Role};
 use ledger_lsp::workspace::{Resolution, Workspace, completion_context};
 use serde_json::{Value, json};
 
@@ -106,6 +106,10 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
     let mut targets = Vec::new();
     for p in ws.paths() {
         let role = ws.loc(p).unwrap().role;
+        // The operations from code get rows of their own (spec 003, T058).
+        if matches!(role, FileRole::Code(_)) {
+            continue;
+        }
         let lines: Vec<&str> = ledger_lsp::text::lines(ws.text(p).unwrap()).collect();
         for r in ws.refs(p) {
             if let Resolution::Resolved(d) = ws.resolve(p, r) {

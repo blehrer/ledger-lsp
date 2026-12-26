@@ -50,7 +50,7 @@ requirement and definition lands on its line in the spec.
 
 1. **Given** a qualified reference in a comment, **When** hover is requested on it, **Then** the hover text is the same as for that reference in Markdown.
 2. **Given** a bare id in a code file that exactly one feature defines, **When** definition is requested, **Then** it lands on that feature's definition.
-3. **Given** a bare id in a code file that several features define, **When** definition is requested, **Then** every definition is offered and the reference is reported as ambiguous.
+3. **Given** a bare id in a code file that several features define, **When** definition is requested, **Then** every definition is offered and the reference is reported as ambiguous, as a hint.
 
 ---
 
@@ -120,7 +120,7 @@ file, hovers over a citation in a comment, and asserts the hover text.
 - **FR-004**: A file of a listed type MUST use the `specs/` root of the nearest ancestor directory that contains one. Inside a feature directory it MUST resolve bare ids in that feature; elsewhere it MUST resolve bare ids as a document at the top of `specs/` does.
 - **FR-005**: Definition and hover MUST work on references in these files, with the same results as for the same reference in Markdown at the same place in the `specs/` hierarchy.
 - **FR-006**: Find-references on an entity MUST include its citations in these files.
-- **FR-007**: The server MUST publish feature 001's diagnostics (`undefined`, `undefined-parent`, `ambiguous`) for references in these files, with the same codes and severities.
+- **FR-007**: The server MUST publish feature 001's diagnostics (`undefined`, `undefined-parent`, `ambiguous`) for references in these files, with the same codes and severities, except that a bare id with more than one definition MUST be a hint on each such reference, not a warning.
 - **FR-008**: `ledger-lsp check` MUST report references in these files under the directories it is given.
 - **FR-009**: Files of these types MUST NOT define entities. Definitions stay in feature 001's Markdown.
 - **FR-010**: Indexing MUST skip files excluded by the repository's ignore files, as it does for Markdown.

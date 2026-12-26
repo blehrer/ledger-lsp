@@ -4,12 +4,13 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aho_corasick::{AhoCorasick, MatchKind};
-use tower_lsp::lsp_types::{
+use crate::lsp::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionTextEdit, Diagnostic, DiagnosticSeverity,
     Documentation, MarkupContent, MarkupKind, NumberOrString, Position, Range, TextEdit,
 };
+use aho_corasick::{AhoCorasick, MatchKind};
 
+use crate::code::{self, Language};
 use crate::syntax::{self, Def, FileRole, Key, Kind, Parsed, Ref, Role};
 use crate::text;
 
@@ -23,10 +24,19 @@ pub struct Loc {
 
 struct File {
     text: Arc<str>,
+    /// For a code file, `text` with only its comments and strings left.
+    masked: Option<Box<str>>,
     loc: Loc,
     parsed: Parsed,
     /// Bare key-entity names found in prose, against the feature's entities.
     entity_refs: Vec<Ref>,
+}
+
+impl File {
+    /// The text references can be in, with the byte offsets of `text`.
+    fn citable(&self) -> &str {
+        self.masked.as_deref().unwrap_or(&self.text)
+    }
 }
 
 pub struct Feature {
@@ -36,7 +46,10 @@ pub struct Feature {
     /// Leading feature number, if the directory name has one.
     pub number: Option<u64>,
     pub title: Option<Box<str>>,
+    /// Its Markdown files. A directory without any is not a feature.
     files: BTreeSet<PathBuf>,
+    /// Its code files, which use its entity names and define nothing.
+    code: BTreeSet<PathBuf>,
     defs: HashMap<Key, Vec<DefLoc>>,
     entities: Option<(Vec<Box<str>>, AhoCorasick)>,
     /// How this feature writes each kind of id (research R4).
@@ -132,29 +145,47 @@ pub fn feature_number(name: &str) -> Option<u64> {
     (digits >= 3 && (rest.is_empty() || rest.starts_with('-'))).then(|| name[..digits].parse().ok())?
 }
 
+/// Where `path` sits, if it is a file the index reads.
 pub fn classify(path: &Path) -> Option<Loc> {
-    if path.extension().is_none_or(|e| e != "md") {
+    classify_with(path, &mut is_specs_root)
+}
+
+/// Whether `dir` is a `specs/` root that code can cite: one of its
+/// directories holds Markdown. Source trees have directories named `specs`
+/// too, and a file in one of those cites the project's (spec 003, research R7).
+pub fn is_specs_root(dir: &Path) -> bool {
+    let entries = |d: &Path| std::fs::read_dir(d).into_iter().flatten().flatten();
+    dir.file_name().is_some_and(|n| n == "specs")
+        && entries(dir)
+            .any(|e| entries(&e.path()).any(|f| Path::new(&f.file_name()).extension() == Some("md".as_ref())))
+}
+
+/// [`classify`], with the caller's own (memoized) [`is_specs_root`]. Only
+/// code files ask it; a Markdown file's place is in its path alone.
+pub fn classify_with(path: &Path, is_root: &mut impl FnMut(&Path) -> bool) -> Option<Loc> {
+    let language = Language::of(path);
+    if language.is_none() && path.extension().is_none_or(|e| e != "md") {
         return None;
     }
-    let ancestors = path.ancestors().skip(1);
     let mut below: Option<&Path> = None;
-    for dir in ancestors {
-        if dir.file_name().is_some_and(|n| n == "specs") {
+    for dir in path.ancestors().skip(1) {
+        if dir.file_name().is_some_and(|n| n == "specs") && (language.is_none() || is_root(dir)) {
             let root: Arc<Path> = dir.into();
             let Some(child) = below else {
                 return Some(Loc {
                     root,
                     feature: None,
-                    role: FileRole::Other,
+                    role: language.map_or(FileRole::Other, FileRole::Code),
                 });
             };
             // Any directory directly under specs/ is a feature; most are
             // numbered, some use other names (`OGC-68-...`, `amr`).
             let rel = path.strip_prefix(child).ok()?;
             let parts: Vec<_> = rel.components().collect();
-            let role = match parts.as_slice() {
-                [f] => syntax::file_role(f.as_os_str().to_str()?),
-                [d, _] if d.as_os_str() == "checklists" => FileRole::Checklist,
+            let role = match (language, parts.as_slice()) {
+                (Some(l), _) => FileRole::Code(l),
+                (None, [f]) => syntax::file_role(f.as_os_str().to_str()?),
+                (None, [d, _]) if d.as_os_str() == "checklists" => FileRole::Checklist,
                 _ => FileRole::Other,
             };
             return Some(Loc {
@@ -162,6 +193,16 @@ pub fn classify(path: &Path) -> Option<Loc> {
                 feature: Some(child.into()),
                 role,
             });
+        }
+        if language.is_some() {
+            let specs = dir.join("specs");
+            if is_root(&specs) {
+                return Some(Loc {
+                    root: specs.into(),
+                    feature: None,
+                    role: FileRole::Code(language?),
+                });
+            }
         }
         below = Some(dir);
     }
@@ -205,60 +246,98 @@ impl Workspace {
             .map(|(p, _)| p.as_path())
     }
 
-    /// Indexes `text` as the contents of `path`. Returns false if the path is
-    /// not a SpecKit document.
+    /// Indexes `text` as the contents of `path`, if it is a file the index
+    /// reads. Returns whether that can change what references in other files
+    /// resolve to: a definition changed, or a feature appeared (research R9).
+    ///
+    /// Parsing comes first, so a parser that panics leaves the old entry whole.
     pub fn update(&mut self, path: &Path, text: &str) -> bool {
         let Some(loc) = classify(path) else { return false };
-        let parsed = syntax::parse(text, loc.role);
+        let (parsed, masked) = match loc.role {
+            FileRole::Code(language) => {
+                let masked = code::mask(language, text);
+                (syntax::parse_code(&masked, text), Some(masked.into()))
+            }
+            role => (syntax::parse(text, role), None),
+        };
+        let is_code = masked.is_some();
+        let old = self.files.get(path).map_or(&[][..], |f| &f.parsed.defs);
+        let mut changed = old != parsed.defs.as_slice();
         self.detach(path);
-        let feature = loc.feature.clone();
+        let (root, feature) = (loc.root.clone(), loc.feature.clone());
         self.files.insert(
             path.to_path_buf(),
             File {
                 text: text.into(),
-                loc: loc.clone(),
+                masked,
+                loc,
                 parsed,
                 entity_refs: Vec::new(),
             },
         );
-        if let Some(dir) = feature {
-            let f = self.features.entry(dir.clone()).or_insert_with(|| {
-                let name: Box<str> = dir.file_name().and_then(|n| n.to_str()).unwrap_or_default().into();
+        let Some(dir) = feature else { return changed };
+        if is_code {
+            if let Some(f) = self.features.get_mut(&dir) {
+                f.code.insert(path.to_path_buf());
+                let refs = self.scan_entities(path);
+                self.files.get_mut(path).unwrap().entity_refs = refs;
+            }
+            return changed;
+        }
+        if !self.features.contains_key(&dir) {
+            changed = true;
+            let name: Box<str> = dir.file_name().and_then(|n| n.to_str()).unwrap_or_default().into();
+            let code = self
+                .files
+                .iter()
+                .filter(|(_, f)| f.masked.is_some() && f.loc.feature.as_ref() == Some(&dir))
+                .map(|(p, _)| p.clone())
+                .collect();
+            self.features.insert(
+                dir.clone(),
                 Feature {
                     number: feature_number(&name),
                     name,
                     dir: dir.clone(),
-                    root: loc.root.clone(),
+                    root,
                     title: None,
                     files: BTreeSet::new(),
+                    code,
                     defs: HashMap::new(),
                     entities: None,
                     spellings: Default::default(),
-                }
-            });
-            f.files.insert(path.to_path_buf());
-            self.rebuild_feature(&dir, Some(path));
+                },
+            );
         }
-        true
+        self.features.get_mut(&dir).unwrap().files.insert(path.to_path_buf());
+        self.rebuild_feature(&dir, Some(path));
+        changed
     }
 
-    pub fn remove(&mut self, path: &Path) {
-        if let Some(dir) = self.detach(path) {
-            if self.features.get(&dir).is_some_and(|f| f.files.is_empty()) {
-                self.features.remove(&dir);
-            } else {
-                self.rebuild_feature(&dir, None);
+    /// Drops `path` from the index. Returns the same as [`Self::update`].
+    pub fn remove(&mut self, path: &Path) -> bool {
+        let had_defs = self.defs(path).next().is_some();
+        let Some(old) = self.detach(path) else { return false };
+        let (Some(dir), None) = (old.loc.feature, old.masked) else {
+            return false;
+        };
+        if self.features.get(&dir).is_some_and(|f| f.files.is_empty()) {
+            for p in self.features.remove(&dir).unwrap().code {
+                self.files.get_mut(&p).unwrap().entity_refs.clear();
             }
+            return true;
         }
+        self.rebuild_feature(&dir, None);
+        had_defs
     }
 
-    fn detach(&mut self, path: &Path) -> Option<Arc<Path>> {
+    fn detach(&mut self, path: &Path) -> Option<File> {
         let old = self.files.remove(path)?;
-        let dir = old.loc.feature?;
-        if let Some(f) = self.features.get_mut(&dir) {
+        if let Some(f) = old.loc.feature.as_ref().and_then(|d| self.features.get_mut(d)) {
             f.files.remove(path);
+            f.code.remove(path);
         }
-        Some(dir)
+        Some(old)
     }
 
     /// Recomputes a feature's definitions after `changed` (or a removal).
@@ -354,7 +433,7 @@ impl Workspace {
         let rescan: Vec<PathBuf> = match (entities_changed, changed) {
             (false, Some(p)) => vec![p.to_path_buf()],
             (false, None) => vec![],
-            (true, _) => feature.files.iter().cloned().collect(),
+            (true, _) => feature.files.iter().chain(&feature.code).cloned().collect(),
         };
         for p in rescan {
             let refs = self.scan_entities(&p);
@@ -368,7 +447,7 @@ impl Workspace {
             .loc
             .feature
             .as_ref()
-            .and_then(|d| self.features[d].entities.as_ref())
+            .and_then(|d| self.features.get(d)?.entities.as_ref())
         else {
             return Vec::new();
         };
@@ -380,7 +459,7 @@ impl Workspace {
             .chain(file.parsed.defs.iter().map(|d| &d.range))
             .collect();
         let mut out = Vec::new();
-        for (no, line) in text::lines(&file.text).enumerate() {
+        for (no, (line, original)) in text::lines(file.citable()).zip(text::lines(&file.text)).enumerate() {
             let no = no as u32;
             if file.parsed.is_skipped(no) {
                 continue;
@@ -391,7 +470,7 @@ impl Workspace {
                 if (s > 0 && is_word_byte(bytes[s - 1])) || (e < bytes.len() && is_word_byte(bytes[e])) {
                     continue;
                 }
-                let range = text::range(no, line, s, e);
+                let range = text::range(no, original, s, e);
                 if taken.iter().any(|t| {
                     t.start.line == no
                         && t.start.character < range.end.character
@@ -557,9 +636,20 @@ impl Workspace {
             }
         }
         let kinds: BTreeSet<&Key> = targets.iter().map(|(_, k)| k).collect();
+        let cites = |p, r: &Ref| !Self::symbols(&self.resolve(p, r), &r.key).is_disjoint(&targets);
+        // A bare id outside every feature is looked up in all of them, with
+        // the same answer wherever it is; code is full of them.
+        let mut bare: HashMap<&Key, bool> = HashMap::new();
         for p in self.paths_in_root(&loc.root) {
-            for r in self.refs(p) {
-                if kinds.contains(&r.key) && !Self::symbols(&self.resolve(p, r), &r.key).is_disjoint(&targets) {
+            let home = self.files[p].loc.feature.as_ref();
+            let homeless = home.is_none_or(|d| !self.features.contains_key(d));
+            for r in self.refs(p).filter(|r| kinds.contains(&r.key)) {
+                let found = if homeless && r.namespace.is_none() {
+                    *bare.entry(&r.key).or_insert_with(|| cites(p, r))
+                } else {
+                    cites(p, r)
+                };
+                if found {
                     out.push((p.to_path_buf(), r.range));
                 }
             }
@@ -659,6 +749,7 @@ impl Workspace {
             message,
             ..Default::default()
         };
+        let in_code = self.loc(path).is_some_and(|l| matches!(l.role, FileRole::Code(_)));
         for r in self.refs(path) {
             let id = r.key.display();
             let d = match self.resolve(path, r) {
@@ -701,7 +792,13 @@ impl Workspace {
                 }
                 Resolution::AmbiguousDefinition(d) => diag(
                     r.range,
-                    DiagnosticSeverity::WARNING,
+                    // Code cites bare ids all the time, and most are defined
+                    // by many features (spec 003, FR-007).
+                    if in_code && r.namespace.is_none() {
+                        DiagnosticSeverity::HINT
+                    } else {
+                        DiagnosticSeverity::WARNING
+                    },
                     "ambiguous",
                     format!(
                         "{id} has {} definitions: {}",
@@ -792,9 +889,15 @@ static TASK_LEAD: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|
 static MARKER_PREFIX: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| regex::Regex::new(r"^(?:US-?(?:P?(?:[0-9]+[A-Za-z]?)?))?$").unwrap());
 
-/// Parses the completion context at `pos` in `line` (contracts/completion.md).
+/// Parses the completion context at `col` in `line` (contracts/completion.md).
 pub fn completion_context(line_no: u32, line: &str, col: u32, role: FileRole) -> Option<CompletionContext> {
-    let cursor = text::byte_of_col(line, col);
+    masked_context(line_no, line, line, col, role)
+}
+
+/// [`completion_context`] in a code file's line, of which `line` has only the
+/// comments and strings left. Columns count the characters of `original`.
+fn masked_context(line_no: u32, line: &str, original: &str, col: u32, role: FileRole) -> Option<CompletionContext> {
+    let cursor = text::byte_of_col(original, col);
     let before = &line[..cursor];
     let start = before
         .char_indices()
@@ -810,7 +913,7 @@ pub fn completion_context(line_no: u32, line: &str, col: u32, role: FileRole) ->
         end -= 1;
     }
     let token = &line[start..cursor];
-    let replace = text::range(line_no, line, start, end);
+    let replace = text::range(line_no, original, start, end);
     let prev = line[..start].chars().next_back();
 
     if role == FileRole::Tasks
@@ -827,7 +930,7 @@ pub fn completion_context(line_no: u32, line: &str, col: u32, role: FileRole) ->
         };
         return Some(CompletionContext {
             token: token.to_string(),
-            replace: text::range(line_no, line, start, end),
+            replace: text::range(line_no, original, start, end),
             namespace: None,
             prefix: token.to_string(),
             marker: true,
@@ -1037,10 +1140,11 @@ impl Workspace {
         if file.parsed.is_skipped(pos.line) {
             return vec![];
         }
-        let Some(line) = text::lines(&file.text).nth(pos.line as usize) else {
+        let line_of = |t| text::lines(t).nth(pos.line as usize);
+        let (Some(line), Some(original)) = (line_of(file.citable()), line_of(&file.text)) else {
             return vec![];
         };
-        let Some(cx) = completion_context(pos.line, line, pos.character, file.loc.role) else {
+        let Some(cx) = masked_context(pos.line, line, original, pos.character, file.loc.role) else {
             return vec![];
         };
         let loc = &file.loc;
@@ -1294,7 +1398,8 @@ mod tests {
     fn ws(files: &[(&str, &str)]) -> Workspace {
         let mut ws = Workspace::new();
         for (p, t) in files {
-            assert!(ws.update(Path::new(p), t), "{p} not indexed");
+            ws.update(Path::new(p), t);
+            assert!(ws.loc(Path::new(p)).is_some(), "{p} not indexed");
         }
         ws
     }
@@ -1657,8 +1762,8 @@ mod tests {
         let spec = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b"/r\xe9/specs/001-a/spec.md"));
         let doc = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b"/r\xe9/specs/002-b/spec.md"));
         let mut ws = Workspace::new();
-        assert!(ws.update(&spec, "- **FR-001**: One thing\n"));
-        assert!(ws.update(&doc, "see FR-0\n"));
+        ws.update(&spec, "- **FR-001**: One thing\n");
+        ws.update(&doc, "see FR-0\n");
         let items = ws.completion(&doc, at(0, 8), true);
         assert_eq!(items.len(), 1);
         let item = ws.completion_resolve(items.into_iter().next().unwrap());

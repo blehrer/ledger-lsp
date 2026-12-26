@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 
 use ledger_lsp::check;
-use ledger_lsp::syntax::{Key, Kind, Role};
+use ledger_lsp::syntax::{FileRole, Key, Kind, Role};
 use ledger_lsp::workspace::{Feature, Resolution, Workspace};
 
 fn corpus(name: &str) -> Option<PathBuf> {
@@ -44,35 +44,145 @@ fn index(root: &Path) -> Workspace {
     ws
 }
 
+/// Compares `got` with the committed snapshot `file`, or accepts it. Returns
+/// a line for the failure message if they differ.
+fn compare(file: &str, got: &str) -> Option<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/corpus/snapshots")
+        .join(file);
+    if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, got).unwrap();
+        return None;
+    }
+    let want = std::fs::read_to_string(&path).unwrap_or_default();
+    if want == got {
+        return None;
+    }
+    let want: Vec<_> = want.lines().collect();
+    let gotl: Vec<_> = got.lines().collect();
+    let removed: Vec<_> = want.iter().filter(|l| !gotl.contains(l)).take(10).collect();
+    let added: Vec<_> = gotl.iter().filter(|l| !want.contains(l)).take(10).collect();
+    Some(format!("{file}:\n  - {removed:?}\n  + {added:?}"))
+}
+
+/// The repository's Markdown under its top `specs/`, as before spec 003
+/// (its SC-005): indexing the code around it changes none of this.
 #[test]
 fn snapshots() {
     let mut failed = Vec::new();
     for name in repos() {
         let Some(root) = corpus(&name) else { continue };
-        let (lines, summary) = check::report(std::slice::from_ref(&root));
+        let specs = root.join("specs");
+        let markdown = |p: &Path| p.starts_with(&specs) && p.extension().is_some_and(|e| e == "md");
+        let (lines, summary) = check::report_files(&index(&root), std::slice::from_ref(&root), markdown);
         let got = format!("{summary}\n{}\n", lines.join("\n"));
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/corpus/snapshots")
-            .join(format!("{name}.txt"));
-        if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(&path, &got).unwrap();
-            continue;
-        }
-        let want = std::fs::read_to_string(&path).unwrap_or_default();
-        if want != got {
-            let want: Vec<_> = want.lines().collect();
-            let gotl: Vec<_> = got.lines().collect();
-            let removed: Vec<_> = want.iter().filter(|l| !gotl.contains(l)).take(10).collect();
-            let added: Vec<_> = gotl.iter().filter(|l| !want.contains(l)).take(10).collect();
-            failed.push(format!("{name}:\n  - {removed:?}\n  + {added:?}"));
-        }
+        failed.extend(compare(&format!("{name}.txt"), &got));
     }
     assert!(
         failed.is_empty(),
         "corpus changed (UPDATE_SNAPSHOTS=1 to accept):\n{}",
         failed.join("\n")
     );
+}
+
+/// Every reference in a code file as (path from `root`, line and column from
+/// 1, text as written, what it resolves to), in order.
+fn code_refs(ws: &Workspace, root: &Path) -> Vec<(String, u32, u32, String, String)> {
+    let mut out = Vec::new();
+    for p in ws.paths() {
+        if !matches!(ws.loc(p).unwrap().role, FileRole::Code(_)) {
+            continue;
+        }
+        let rel = p.strip_prefix(root).unwrap().display().to_string().replace('\\', "/");
+        let lines: Vec<&str> = ledger_lsp::text::lines(ws.text(p).unwrap()).collect();
+        for r in ws.refs(p) {
+            let line = lines[r.range.start.line as usize];
+            let col = |c| ledger_lsp::text::byte_of_col(line, c);
+            let written = &line[col(r.range.start.character)..col(r.range.end.character)];
+            let to = match ws.resolve(p, r) {
+                Resolution::Resolved(d) => d[0].feature.file_name().unwrap().to_string_lossy().into_owned(),
+                Resolution::Undefined(Some(f)) => format!("undefined in {}", f.name),
+                Resolution::Undefined(None) => "undefined".into(),
+                Resolution::UndefinedNamespace => "no such feature".into(),
+                Resolution::UndefinedParentStory(_) => unreachable!("code has no story markers"),
+                Resolution::AmbiguousNamespace(f) => format!("{} features", f.len()),
+                Resolution::AmbiguousDefinition(d) => format!("{} definitions", d.len()),
+            };
+            let (l, c) = (r.range.start.line + 1, r.range.start.character + 1);
+            out.push((rel.clone(), l, c, written.to_string(), to));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Every reference in the repositories' code (spec 003).
+#[test]
+fn code_snapshots() {
+    let mut failed = Vec::new();
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let refs = code_refs(&index(&root), &root);
+        let got: String = refs
+            .iter()
+            .map(|(path, line, col, written, to)| format!("{path}:{line}:{col}: {written} -> {to}\n"))
+            .collect();
+        failed.extend(compare(&format!("{name}.code.txt"), &got));
+    }
+    assert!(
+        failed.is_empty(),
+        "code references changed (UPDATE_SNAPSHOTS=1 to accept):\n{}",
+        failed.join("\n")
+    );
+}
+
+/// Spec 003 SC-002: at least 99% of the hand-checked citations are found, and
+/// no id-shaped text outside a comment or string is.
+#[test]
+fn gold_code_citations() {
+    let (mut wanted, mut missed, mut wrong) = (0usize, Vec::new(), Vec::new());
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let found: std::collections::HashSet<_> = code_refs(&index(&root), &root)
+            .into_iter()
+            .map(|(path, line, col, written, _)| (path, line, col, written))
+            .collect();
+        for entry in include_str!("corpus/code-gold.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let [sign, repo, path, line, col, id] = entry.split('\t').collect::<Vec<_>>()[..] else {
+                panic!("not six columns: {entry}");
+            };
+            if repo != name {
+                continue;
+            }
+            let (line, col) = (line.parse().unwrap(), col.parse().unwrap());
+            match sign {
+                "+" => {
+                    wanted += 1;
+                    if !found.contains(&(path.to_string(), line, col, id.to_string())) {
+                        missed.push(entry);
+                    }
+                }
+                // Whatever text is found there, it is wrong.
+                "-" => wrong.extend(
+                    found
+                        .iter()
+                        .any(|(p, l, c, _)| (p.as_str(), *l, *c) == (path, line, col))
+                        .then_some(entry),
+                ),
+                _ => panic!("no sign: {entry}"),
+            }
+        }
+    }
+    assert!(
+        missed.len() * 100 <= wanted,
+        "missed {} of {wanted}: {missed:#?}",
+        missed.len()
+    );
+    assert!(wrong.is_empty(), "found outside comments and strings: {wrong:#?}");
 }
 
 /// SC-001: every task's parent story resolves or is reported.
@@ -233,13 +343,19 @@ type Expected = (std::sync::Arc<Path>, Key, String);
 /// offered, and the inserted item resolves to it.
 #[test]
 fn completion_round_trip_resolves_every_entity() {
-    use tower_lsp::lsp_types::{CompletionTextEdit, Position};
+    use tower_lsp_server::ls_types::{CompletionTextEdit, Position};
     for name in repos() {
         let Some(root) = corpus(&name) else { continue };
         let mut ws = index(&root);
         let specs = root.join("specs");
         let mut docs: Vec<PathBuf> = Vec::new();
-        let mut paths: Vec<PathBuf> = ws.paths_in_root(&specs).map(Path::to_path_buf).collect();
+        // Prose typed into a code file is code, where nothing is offered.
+        let markdown = |p: &&Path| p.extension().is_some_and(|e| e == "md");
+        let mut paths: Vec<PathBuf> = ws
+            .paths_in_root(&specs)
+            .filter(markdown)
+            .map(Path::to_path_buf)
+            .collect();
         paths.sort();
         let mut seen = std::collections::BTreeSet::new();
         for p in paths {
@@ -338,7 +454,7 @@ fn text_lines(text: &str) -> usize {
 /// of a word answers at most 1% of the time.
 #[test]
 fn completion_stays_quiet_on_prose() {
-    use tower_lsp::lsp_types::Position;
+    use tower_lsp_server::ls_types::Position;
     for name in repos() {
         let Some(root) = corpus(&name) else { continue };
         let ws = index(&root);
@@ -398,7 +514,7 @@ fn completion_stays_quiet_on_prose() {
 #[test]
 fn queries_match_the_server_on_sampled_references() {
     use ledger_lsp::query;
-    use tower_lsp::lsp_types::Position;
+    use tower_lsp_server::ls_types::Position;
     for name in repos() {
         let Some(root) = corpus(&name) else { continue };
         let root = root.canonicalize().unwrap();

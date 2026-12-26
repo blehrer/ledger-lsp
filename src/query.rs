@@ -9,8 +9,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate::lsp::{Position, Range};
 use serde_json::{Value, json};
-use tower_lsp::lsp_types::{Position, Range};
 
 use crate::text;
 use crate::workspace::{Feature, Resolution, Workspace};

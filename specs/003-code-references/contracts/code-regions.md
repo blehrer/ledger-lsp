@@ -10,7 +10,8 @@ Under constitution principle I, the EBNF below is added to
 `specs/001-ledger-lsp/contracts/grammar/code.bnf`, with a row in that
 directory's README, in the same commit as the code that implements it. Its
 `// grammar:` markers go in `src/code.rs`, and the `grammar_rules` test reads
-that file as well as `src/syntax.rs`. The tables stay here: they are data for
+that file as well as `src/syntax.rs`. The Helm productions are added with the
+Helm code. The tables stay here: they are data for
 each language, and the fixtures check them (SC-001).
 
 ## Grammar

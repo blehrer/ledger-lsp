@@ -27,7 +27,7 @@ An indexed file whose `Loc.role` is `Code(Language)`.
 
 | Field | Meaning |
 | --- | --- |
-| `loc.root` | The `specs/` root (R7): an ancestor named `specs`, else `specs/` in the nearest ancestor that has one |
+| `loc.root` | The `specs/` root (R7): an ancestor named `specs`, else `specs/` in the nearest ancestor that has one. It must hold a feature |
 | `loc.feature` | The feature directory if the file is under one, else none |
 | `text` | The text as read or as sent by the editor |
 | `masked` | `text` with every byte outside citation regions replaced by a space (R6) |
@@ -55,7 +55,7 @@ file is parsed, and what remains of it is `masked`.
 | `Backend.state` | `RwLock<State>` becomes `Arc<RwLock<State>>`, shared with the scan task |
 | `State.scanned` | Exists. Also gates publishing: no diagnostics before the swap (R2) |
 | `State.dirty` | Exists. Also gets the paths that watched-file events and `didClose` touch during the scan |
-| `State.published` | Exists. Updated under the write lock after diagnostics are computed under the read lock (R9) |
+| `State.published` | Moves to `Backend.published`, behind its own async mutex. The mutex is held while diagnostics are computed (under the read lock) and sent, so the later of two edits always has the last word (R9) |
 
 **Lifecycle of the initial index**
 

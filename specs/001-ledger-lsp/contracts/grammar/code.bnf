@@ -1,0 +1,26 @@
+/* Where references count outside Markdown (spec 003). The forms are those   */
+/* of references.bnf. File types and node kinds, per language, are tables in */
+/* specs/003-code-references/contracts/code-regions.md.                      */
+
+/* A code file is a file of a listed type under a specs/ root. Only its      */
+/* citation regions are read; every other byte is masked to a space before   */
+/* the reference scanner runs, so positions are those of the original text.  */
+code-file        ::= (citation-region | code-text)*
+
+citation-region  ::= comment-region | string-region
+
+/* A node of one of the language's comment kinds, whole: line, block and    */
+/* doc comments alike.                                                       */
+comment-region   ::= comment-node
+
+/* A node of one of the language's string kinds, minus its interpolations.   */
+/* Delimiters are part of the region; they are never word characters, so    */
+/* they don't change what the scanner finds.                                 */
+string-region    ::= string-node-text (interpolation string-node-text)*
+
+/* A node of one of the language's interpolation kinds inside a string       */
+/* region. It is masked, with everything inside it (FR-003).                 */
+interpolation    ::= interpolation-node
+
+/* Terminals: comment-node, string-node-text and interpolation-node are      */
+/* tree-sitter nodes of the listed kinds; code-text is everything else.      */

@@ -27,8 +27,8 @@ The migration is mechanical:
   because R3 depends on it.
 
 The constitution's Delivery Constraints name `tower-lsp`. The same commit
-amends that line to `tower-lsp-server` and bumps the constitution from 1.6.0
-to 1.7.0. This is a changed constraint, not a violation.
+amends that line to `tower-lsp-server` and bumps the constitution from 1.8.0
+to 1.9.0. This is a changed constraint, not a violation.
 
 **Rationale**: `tower-lsp` has had no release since 2023-08-11 and pins
 `lsp-types` 0.94. `tower-lsp-server` is its maintained community fork, with
@@ -61,6 +61,8 @@ are needed with either one.
 - When the scan finishes, the task takes the write lock once, calls the
   existing `State::adopt`, logs `ledger-lsp indexed N files`, and publishes
   diagnostics for the paths `adopt` returns.
+- `main` shuts the runtime down without waiting for a scan that is still
+  running, so an editor that quits early isn't held up.
 
 While the scan runs:
 - `did_open` and `did_change` index into the current `Workspace`, which holds
@@ -262,7 +264,14 @@ is inside a region (FR-001, FR-003), and the per-line scanner and its
 - **Root**: if an ancestor directory is named `specs`, the file belongs to
   that root, and to a feature if it is below one, as Markdown does today.
   Otherwise the root is `specs/` in the nearest ancestor directory that
-  contains one. The scan memoizes the root of each directory, so 10k files
+  contains one. For code, a `specs` directory counts only if one of its
+  directories holds a Markdown file. speckit-companion has source directories
+  named `specs` (`apps/vscode/src/features/specs/`), and the files in them
+  cite the project's specs (found while implementing, 2026-12-23).
+- If the workspace is a part of a project (`packages/web`), the scan also
+  indexes the `specs/` root above it that its code cites. Otherwise every
+  citation would be reported as `undefined-parent`.
+- The scan memoizes the root of each directory, so 10k files
   cost one `stat` per directory, not per file.
 - Markdown rules don't change: a `.md` file outside `specs/` is still not
   indexed (SC-005).
@@ -319,8 +328,9 @@ changed (its keys, positions and texts). After an edit:
 - if they didn't, recompute only the edited file.
 
 Code files define nothing, so typing in a code file always recomputes one
-file. The computation runs under the read lock, and only the
-`published` bookkeeping takes the write lock.
+file. The computation runs under the read lock. What was last published has
+a mutex of its own, held until the diagnostics are sent, so an older set
+never arrives after a newer one now that the scan task publishes too.
 
 **Rationale**: A whole-root refresh costs about 4 ms today on Markdown alone.
 With up to 10x the referencing files, it would run on every keystroke in any
@@ -333,6 +343,16 @@ measured again with code included.
 - A 150 ms debounce: it delays correct results and still recomputes
   everything.
 - Reverse-index targeting (planning idea 1): see R10.
+
+**Severity of ambiguous bare ids in code**: a hint, not 001's warning (the
+maintainer chose this on 2026-12-23). In the corpus's TypeScript, 1,148 of
+1,240 references are bare ids that several features define, so as warnings
+they would bury the rest. `ledger-lsp check` prints hints, and they never
+fail it, `--strict` included. Grouping them into one message per file was
+considered, on the condition that every reference still gets its own
+diagnostic when a user makes hints visible. The server can't tell: editors
+apply their severity settings on their side and don't send them, so a group
+would either replace the individual hints or repeat them.
 
 ## R10. Set aside until a benchmark asks
 

@@ -87,7 +87,7 @@ to 20 grammar crates plus a vendored Go-template grammar for Helm (R5).
 | III. Test behavior | Every story is tested over stdio and in both editors. The only unit tests are for the panic guard, which the LSP surface can't reach without a real bug (R3). |
 | IV. Measured latency | `bench` adds index time with code, operations from code citations, and hover while indexing, published as before with machine and corpus revision. |
 | V. Simplicity | One masking step reuses 001's scanner. Helm uses the standard tree-sitter injection (included ranges) instead of a second masking mechanism (R5). No reverse index, debounce, `arc-swap`, `DashMap` or parallel walk until a measurement asks (R10). |
-| Delivery Constraints | **Amendment**: "`tower-lsp`" becomes "`tower-lsp-server`" in the migration commit, and the constitution goes from 1.6.0 to 1.7.0, with the reason in the commit (R1). It is still a single static binary. |
+| Delivery Constraints | **Amendment**: "`tower-lsp`" becomes "`tower-lsp-server`" in the migration commit, and the constitution goes from 1.8.0 to 1.9.0, with the reason in the commit (R1). It is still a single static binary. |
 | Task Conventions | No new task. `fetch:corpus`, `test:corpus` and `bench` change behavior, not names. |
 | Secrets and CI Permissions | No new secret or permission. The corpus job caches a larger `.corpus/`. |
 | Documentation Conventions | Neovim docs and tests keep `${NVIM_APPNAME:-nvim}` and `NVIM_APPNAME=nvim.ledger-lsp`. |
@@ -139,7 +139,7 @@ src/
 specs/001-ledger-lsp/contracts/grammar/
 ├── code.bnf                 # new (from contracts/code-regions.md)
 └── README.md                # row for code.bnf
-.specify/memory/constitution.md  # Delivery Constraints amendment (1.7.0)
+.specify/memory/constitution.md  # Delivery Constraints amendment (1.9.0)
 tests/
 ├── fixtures/code/           # new: one file per language, plus malformed/
 ├── lsp.rs                   # stories 1–3, indexing, failure

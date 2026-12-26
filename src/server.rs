@@ -1,19 +1,27 @@
-//! tower-lsp front end over [`Workspace`].
+//! tower-lsp-server front end over [`Workspace`].
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
-use tower_lsp::jsonrpc::Result;
-use tower_lsp::lsp_types::*;
-use tower_lsp::{Client, LanguageServer, LspService, Server};
+use tokio::sync::Mutex;
+use tower_lsp_server::jsonrpc::{Error, ErrorCode, Result};
+use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 
-use crate::syntax::Kind;
-use crate::workspace::Workspace;
+use crate::lsp::*;
+use crate::syntax::{FileRole, Kind};
+use crate::workspace::{Loc, Workspace, classify, classify_with, is_specs_root};
 
+/// What handlers share. Cloned into the task that runs the first scan.
+#[derive(Clone)]
 pub struct Backend {
     client: Client,
-    state: RwLock<State>,
+    state: Arc<RwLock<State>>,
+    /// What was last published per file, so unchanged sets are not resent.
+    /// Held while diagnostics are computed and sent, so that of two edits the
+    /// later one's diagnostics always arrive last.
+    published: Arc<Mutex<HashMap<PathBuf, Vec<Diagnostic>>>>,
 }
 
 #[derive(Default)]
@@ -21,16 +29,24 @@ struct State {
     ws: Workspace,
     roots: Vec<PathBuf>,
     open: HashSet<PathBuf>,
-    /// What was last published per file, so unchanged sets are not resent.
-    published: HashMap<PathBuf, Vec<Diagnostic>>,
     watch_dynamic: bool,
     /// The client shows `CompletionItem.labelDetails`.
     label_details: bool,
-    /// Set once the first scan has been swapped in.
+    /// Set once the first scan has been swapped in. Until then no diagnostics
+    /// are published: a partial index would report unread definitions as missing.
     scanned: bool,
     /// Files changed on disk or closed while the first scan ran. The scan
     /// builds a fresh index off-lock, so these are re-read after the swap.
     dirty: HashSet<PathBuf>,
+}
+
+/// Which files an index change can have given new diagnostics (research R9).
+#[derive(Default)]
+struct Changed {
+    paths: Vec<PathBuf>,
+    /// A definition or a feature changed, so every file under the same
+    /// `specs/` root is re-checked, not only `paths`.
+    defs: bool,
 }
 
 impl State {
@@ -51,16 +67,8 @@ impl State {
             }
         }
         let dirty = std::mem::take(&mut self.dirty);
-        for p in &dirty {
-            if self.open.contains(p) {
-                continue;
-            }
-            match std::fs::read_to_string(p) {
-                Ok(t) => {
-                    ws.update(p, &t);
-                }
-                Err(_) => ws.remove(p),
-            }
+        for p in dirty.iter().filter(|p| !self.open.contains(*p)) {
+            reload(&mut ws, &self.roots, p);
         }
         self.ws = ws;
         self.scanned = true;
@@ -70,102 +78,291 @@ impl State {
     }
 }
 
-fn path_of(uri: &Url) -> Option<PathBuf> {
-    uri.to_file_path().ok()
+/// Indexes `p` from disk as the scan of `roots` would, or drops it if the scan
+/// would not read it. Returns whether that changed any definition.
+fn reload(ws: &mut Workspace, roots: &[PathBuf], p: &Path) -> bool {
+    // Markdown under a `specs/` directory is indexed wherever it is.
+    let wanted = |text: &str| match classify(p) {
+        Some(loc) if is_code(&loc) => is_stored(&loc, text) && walks_to(roots, p),
+        loc => loc.is_some(),
+    };
+    match std::fs::read_to_string(p) {
+        Ok(t) if wanted(&t) => ws.update(p, &t),
+        _ => ws.remove(p),
+    }
+}
+
+fn is_code(loc: &Loc) -> bool {
+    matches!(loc.role, FileRole::Code(_))
+}
+
+/// Whether a file on disk belongs in the index. A code file that can't cite
+/// anything doesn't (research R8), except in a feature directory, where bare
+/// entity names count and any word can be one.
+fn is_stored(loc: &Loc, text: &str) -> bool {
+    !is_code(loc) || loc.feature.is_some() || crate::code::may_cite(text)
+}
+
+/// Reads the state, also after a handler panicked while holding the lock:
+/// `Workspace::update` parses before it changes anything, so what a parser
+/// panic leaves behind is the previous index (research R3).
+fn read(state: &RwLock<State>) -> RwLockReadGuard<'_, State> {
+    state.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Like [`read`], for changes.
+fn write(state: &RwLock<State>) -> RwLockWriteGuard<'_, State> {
+    state.write().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Runs `f`, turning a panic into its message.
+fn guard<T>(f: impl FnOnce() -> T) -> std::result::Result<T, String> {
+    catch_unwind(AssertUnwindSafe(f)).map_err(|panic| {
+        let text = panic.downcast_ref::<&str>().map(|s| s.to_string());
+        text.or_else(|| panic.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "unknown panic".into())
+    })
+}
+
+/// The answer to a request whose handler panicked (contracts/server.md, Failure).
+fn internal_error(method: &str) -> Error {
+    Error {
+        code: ErrorCode::InternalError,
+        message: format!("ledger-lsp internal error in {method}").into(),
+        data: None,
+    }
+}
+
+fn path_of(uri: &Uri) -> Option<PathBuf> {
+    uri.to_file_path().map(|p| p.into_owned())
 }
 
 fn location(p: &Path, range: Range) -> Option<Location> {
-    Some(Location::new(Url::from_file_path(p).ok()?, range))
+    Some(Location::new(Uri::from_file_path(p)?, range))
 }
 
-/// Walks `root` for markdown files, honoring `.gitignore`.
-pub fn scan(ws: &mut Workspace, root: &Path) {
-    let walker = ignore::WalkBuilder::new(root)
+fn locations(found: Vec<(PathBuf, Range)>) -> Vec<Location> {
+    found.into_iter().filter_map(|(p, r)| location(&p, r)).collect()
+}
+
+/// The files under `root` that the index may read, honoring `.gitignore`. With
+/// `target`, only the way to that file.
+fn walk(root: &Path, target: Option<&Path>) -> impl Iterator<Item = PathBuf> {
+    let target = target.map(Path::to_path_buf);
+    ignore::WalkBuilder::new(root)
         .hidden(false)
-        .filter_entry(|e| !matches!(e.file_name().to_str(), Some(".git" | "node_modules" | "target")))
-        .build();
-    for entry in walker.flatten() {
-        let p = entry.path();
-        if entry.file_type().is_some_and(|t| t.is_file())
-            && crate::workspace::classify(p).is_some()
-            && let Ok(text) = std::fs::read_to_string(p)
+        .filter_entry(move |e| {
+            !matches!(e.file_name().to_str(), Some(".git" | "node_modules" | "target"))
+                && target.as_ref().is_none_or(|t| t.starts_with(e.path()))
+        })
+        .build()
+        .flatten()
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .map(ignore::DirEntry::into_path)
+}
+
+/// Whether the scan of `roots` reaches `p`, which ignore files can prevent.
+fn walks_to(roots: &[PathBuf], p: &Path) -> bool {
+    roots
+        .iter()
+        .filter(|r| p.starts_with(r))
+        .any(|r| walk(r, Some(p)).next().is_some())
+}
+
+/// Indexes the SpecKit documents under `root` and the code files that cite
+/// them, honoring `.gitignore`. A file whose parse panics is left out; the
+/// returned messages name each one.
+///
+/// If `root` is a part of a project (`packages/web`), the `specs/` directory
+/// its code cites is above it, and is indexed too.
+pub fn scan(ws: &mut Workspace, root: &Path) -> Vec<String> {
+    let mut failed = Vec::new();
+    let mut outside: BTreeSet<Arc<Path>> = BTreeSet::new();
+    // Each directory is asked once, however many files are under it.
+    let mut known: HashMap<PathBuf, bool> = HashMap::new();
+    let mut is_root = |dir: &Path| {
+        if let Some(&known) = known.get(dir) {
+            return known;
+        }
+        let found = is_specs_root(dir);
+        known.insert(dir.to_path_buf(), found);
+        found
+    };
+    for p in walk(root, None) {
+        if let Some(loc) = classify_with(&p, &mut is_root)
+            && let Ok(text) = std::fs::read_to_string(&p)
+            && is_stored(&loc, &text)
         {
-            ws.update(p, &text);
+            if let Err(panic) = guard(|| ws.update(&p, &text)) {
+                failed.push(format!("ledger-lsp skipped {}: {panic}", p.display()));
+            }
+            if is_code(&loc) && !loc.root.starts_with(root) && !root.starts_with(&loc.root) {
+                outside.insert(loc.root);
+            }
         }
     }
+    for specs in outside {
+        failed.extend(scan(ws, &specs));
+    }
+    failed
 }
 
 impl Backend {
-    /// Recomputes diagnostics for every file in the roots touched by `changed`
-    /// and returns the sets that differ from what was last published.
-    fn refresh(&self, changed: &[PathBuf]) -> Vec<(PathBuf, Vec<Diagnostic>)> {
-        let mut st = self.state.write().unwrap();
-        let roots: HashSet<PathBuf> = changed
-            .iter()
-            .filter_map(|p| crate::workspace::classify(p).map(|l| l.root.to_path_buf()))
-            .collect();
-        let st = &mut *st;
-        let mut out = Vec::new();
-        let paths: Vec<PathBuf> = st
-            .ws
-            .paths()
-            .filter(|p| st.ws.loc(p).is_some_and(|l| roots.contains(&*l.root)))
-            .map(Path::to_path_buf)
-            .collect();
-        for p in paths {
-            let d = st.ws.diagnostics(&p);
-            if st.published.get(&p).map_or(!d.is_empty(), |old| *old != d) {
-                st.published.insert(p.clone(), d.clone());
-                out.push((p, d));
+    /// Runs the synchronous body of `method`'s handler. A panic is logged to
+    /// the client and gives `None`, and the server carries on.
+    async fn attempt<T: Send>(&self, method: &str, f: impl FnOnce() -> T + Send) -> Option<T> {
+        match guard(f) {
+            Ok(v) => Some(v),
+            Err(panic) => {
+                let text = format!("ledger-lsp internal error in {method}: {panic}");
+                self.client.log_message(MessageType::ERROR, text).await;
+                None
             }
         }
-        // Files that left the index keep no diagnostics.
-        for p in changed {
-            if st.ws.loc(p).is_none() && st.published.remove(p).is_some() {
-                out.push((p.clone(), vec![]));
-            }
-        }
-        out
     }
 
-    async fn publish(&self, changed: &[PathBuf]) {
-        for (p, d) in self.refresh(changed) {
-            if let Ok(uri) = Url::from_file_path(&p) {
-                self.client.publish_diagnostics(uri, d, None).await;
+    /// Answers a request from the state, or with an internal error if `f` panics.
+    async fn answer<T: Send>(&self, method: &str, f: impl FnOnce(&State) -> T + Send) -> Result<T> {
+        self.attempt(method, || f(&read(&self.state)))
+            .await
+            .ok_or_else(|| internal_error(method))
+    }
+
+    /// Applies a notification to the state, then publishes what it changed.
+    ///
+    /// The state changes before the first `.await`. The message loop runs
+    /// handlers concurrently but first polls them in the order the messages
+    /// arrived, so this is what makes notifications take effect in order.
+    /// Keep it so in every notification handler.
+    async fn apply(&self, method: &str, f: impl FnOnce(&mut State) -> Changed + Send) {
+        if let Some(changed) = self.attempt(method, || f(&mut write(&self.state))).await {
+            self.publish(changed).await;
+        }
+    }
+
+    /// The diagnostics of every file `changed` can have affected.
+    fn diagnose(&self, changed: &Changed) -> Vec<(PathBuf, Vec<Diagnostic>)> {
+        let st = read(&self.state);
+        if !st.scanned {
+            return vec![];
+        }
+        let mut paths: BTreeSet<&Path> = changed.paths.iter().map(PathBuf::as_path).collect();
+        let roots: HashSet<_> = changed
+            .paths
+            .iter()
+            .filter_map(|p| classify(p).map(|l| l.root))
+            .collect();
+        if changed.defs {
+            paths.extend(roots.iter().flat_map(|r| st.ws.paths_in_root(r)));
+        }
+        // A file that left the index has no diagnostics.
+        paths
+            .into_iter()
+            .map(|p| (p.to_path_buf(), st.ws.diagnostics(p)))
+            .collect()
+    }
+
+    /// Publishes the diagnostics that differ from what was last published.
+    async fn publish(&self, changed: Changed) {
+        let mut published = self.published.lock().await;
+        let Some(sets) = self
+            .attempt("textDocument/publishDiagnostics", || self.diagnose(&changed))
+            .await
+        else {
+            return;
+        };
+        for (p, d) in sets {
+            if published.get(&p).map_or(d.is_empty(), |old| *old == d) {
+                continue;
+            }
+            if let Some(uri) = Uri::from_file_path(&p) {
+                self.client.publish_diagnostics(uri, d.clone(), None).await;
+            }
+            if d.is_empty() {
+                published.remove(&p);
+            } else {
+                published.insert(p, d);
             }
         }
+    }
+
+    /// Asks the client to report changes on disk to the files the server indexes.
+    async fn watch_files(&self) {
+        let opts = DidChangeWatchedFilesRegistrationOptions {
+            watchers: vec![FileSystemWatcher {
+                glob_pattern: GlobPattern::String("**/*.md".into()),
+                kind: None,
+            }],
+        };
+        let reg = Registration {
+            id: "ledger-md".into(),
+            method: "workspace/didChangeWatchedFiles".into(),
+            register_options: serde_json::to_value(opts).ok(),
+        };
+        let _ = self.client.register_capability(vec![reg]).await;
+    }
+
+    /// Builds the first index on a blocking thread, so requests are answered
+    /// meanwhile (FR-015), then swaps it in and publishes every diagnostic.
+    async fn index(&self, roots: Vec<PathBuf>) {
+        let scanned = tokio::task::spawn_blocking(move || {
+            let mut ws = Workspace::new();
+            let failed: Vec<String> = roots.iter().flat_map(|r| scan(&mut ws, r)).collect();
+            (ws, failed)
+        })
+        .await;
+        let (ws, failed) = scanned.unwrap_or_else(|e| (Workspace::new(), vec![format!("ledger-lsp scan failed: {e}")]));
+        for text in failed {
+            self.client.log_message(MessageType::ERROR, text).await;
+        }
+        let adopt = || {
+            let mut st = write(&self.state);
+            let files = st.adopt(ws);
+            (files, st.ws.file_count())
+        };
+        let Some((paths, indexed)) = self.attempt("initialized", adopt).await else {
+            return;
+        };
+        self.client
+            .log_message(MessageType::INFO, format!("ledger-lsp indexed {indexed} files"))
+            .await;
+        self.publish(Changed { paths, defs: false }).await;
     }
 }
 
-#[tower_lsp::async_trait]
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
-        let mut roots: Vec<PathBuf> = params
-            .workspace_folders
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|f| path_of(&f.uri))
-            .collect();
-        #[allow(deprecated)]
-        if roots.is_empty() {
-            roots.extend(params.root_uri.as_ref().and_then(path_of));
-        }
-        let mut st = self.state.write().unwrap();
-        st.roots = roots;
-        st.watch_dynamic = params
-            .capabilities
-            .workspace
-            .and_then(|w| w.did_change_watched_files)
-            .and_then(|d| d.dynamic_registration)
-            .unwrap_or(false);
-        st.label_details = params
-            .capabilities
-            .text_document
-            .as_ref()
-            .and_then(|t| t.completion.as_ref())
-            .and_then(|c| c.completion_item.as_ref())
-            .and_then(|i| i.label_details_support)
-            .unwrap_or(false);
+        let configure = || {
+            let mut roots: Vec<PathBuf> = params
+                .workspace_folders
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|f| path_of(&f.uri))
+                .collect();
+            #[allow(deprecated)]
+            if roots.is_empty() {
+                roots.extend(params.root_uri.as_ref().and_then(path_of));
+            }
+            let mut st = write(&self.state);
+            st.roots = roots;
+            st.watch_dynamic = params
+                .capabilities
+                .workspace
+                .and_then(|w| w.did_change_watched_files)
+                .and_then(|d| d.dynamic_registration)
+                .unwrap_or(false);
+            st.label_details = params
+                .capabilities
+                .text_document
+                .as_ref()
+                .and_then(|t| t.completion.as_ref())
+                .and_then(|c| c.completion_item.as_ref())
+                .and_then(|i| i.label_details_support)
+                .unwrap_or(false);
+        };
+        self.attempt("initialize", configure)
+            .await
+            .ok_or_else(|| internal_error("initialize"))?;
         Ok(InitializeResult {
             capabilities: ServerCapabilities {
                 text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
@@ -188,38 +385,26 @@ impl LanguageServer for Backend {
                 name: "ledger-lsp".into(),
                 version: Some(env!("CARGO_PKG_VERSION").into()),
             }),
+            ..Default::default()
         })
     }
 
     async fn initialized(&self, _: InitializedParams) {
         let (roots, dynamic) = {
-            let st = self.state.read().unwrap();
+            let st = read(&self.state);
             (st.roots.clone(), st.watch_dynamic)
         };
-        let mut ws = Workspace::new();
-        for r in &roots {
-            scan(&mut ws, r);
-        }
-        let files = self.state.write().unwrap().adopt(ws);
-        let indexed = self.state.read().unwrap().ws.paths().count();
-        self.client
-            .log_message(MessageType::INFO, format!("ledger-lsp indexed {indexed} files"))
-            .await;
-        if dynamic {
-            let opts = DidChangeWatchedFilesRegistrationOptions {
-                watchers: vec![FileSystemWatcher {
-                    glob_pattern: GlobPattern::String("**/*.md".into()),
-                    kind: None,
-                }],
+        let this = self.clone();
+        tokio::spawn(async move {
+            // The registration is sent first, so the client reports changes
+            // made during the scan. The scan doesn't wait for its answer.
+            let watch = async {
+                if dynamic {
+                    this.watch_files().await;
+                }
             };
-            let reg = Registration {
-                id: "ledger-md".into(),
-                method: "workspace/didChangeWatchedFiles".into(),
-                register_options: serde_json::to_value(opts).ok(),
-            };
-            let _ = self.client.register_capability(vec![reg]).await;
-        }
-        self.publish(&files).await;
+            tokio::join!(watch, this.index(roots));
+        });
     }
 
     async fn shutdown(&self) -> Result<()> {
@@ -230,12 +415,12 @@ impl LanguageServer for Backend {
         let Some(p) = path_of(&params.text_document.uri) else {
             return;
         };
-        {
-            let mut st = self.state.write().unwrap();
+        self.apply("textDocument/didOpen", |st| {
             st.open.insert(p.clone());
-            st.ws.update(&p, &params.text_document.text);
-        }
-        self.publish(&[p]).await;
+            let defs = st.ws.update(&p, &params.text_document.text);
+            Changed { paths: vec![p], defs }
+        })
+        .await;
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
@@ -245,48 +430,42 @@ impl LanguageServer for Backend {
         let Some(change) = params.content_changes.into_iter().last() else {
             return;
         };
-        self.state.write().unwrap().ws.update(&p, &change.text);
-        self.publish(&[p]).await;
+        self.apply("textDocument/didChange", |st| {
+            let defs = st.ws.update(&p, &change.text);
+            Changed { paths: vec![p], defs }
+        })
+        .await;
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
         let Some(p) = path_of(&params.text_document.uri) else {
             return;
         };
-        {
-            let mut st = self.state.write().unwrap();
+        self.apply("textDocument/didClose", |st| {
             st.open.remove(&p);
             st.touch(&p);
             // Fall back to what is on disk.
-            match std::fs::read_to_string(&p) {
-                Ok(t) => {
-                    st.ws.update(&p, &t);
-                }
-                Err(_) => st.ws.remove(&p),
-            }
-        }
-        self.publish(&[p]).await;
+            let defs = reload(&mut st.ws, &st.roots, &p);
+            Changed { paths: vec![p], defs }
+        })
+        .await;
     }
 
     async fn did_change_watched_files(&self, params: DidChangeWatchedFilesParams) {
-        let mut changed = Vec::new();
-        {
-            let mut st = self.state.write().unwrap();
-            for ev in params.changes {
-                let Some(p) = path_of(&ev.uri) else { continue };
+        self.apply("workspace/didChangeWatchedFiles", |st| {
+            let mut changed = Changed::default();
+            for p in params.changes.iter().filter_map(|ev| path_of(&ev.uri)) {
+                // The editor's text wins over the disk (FR-016).
                 if st.open.contains(&p) {
                     continue;
                 }
                 st.touch(&p);
-                if ev.typ == FileChangeType::DELETED {
-                    st.ws.remove(&p);
-                } else if let Ok(t) = std::fs::read_to_string(&p) {
-                    st.ws.update(&p, &t);
-                }
-                changed.push(p);
+                changed.defs |= reload(&mut st.ws, &st.roots, &p);
+                changed.paths.push(p);
             }
-        }
-        self.publish(&changed).await;
+            changed
+        })
+        .await;
     }
 
     async fn goto_definition(&self, params: GotoDefinitionParams) -> Result<Option<GotoDefinitionResponse>> {
@@ -294,14 +473,11 @@ impl LanguageServer for Backend {
         let Some(p) = path_of(&pp.text_document.uri) else {
             return Ok(None);
         };
-        let st = self.state.read().unwrap();
-        let locs: Vec<Location> = st
-            .ws
-            .definition(&p, pp.position)
-            .into_iter()
-            .filter_map(|(p, r)| location(&p, r))
-            .collect();
-        Ok((!locs.is_empty()).then_some(GotoDefinitionResponse::Array(locs)))
+        self.answer("textDocument/definition", |st| {
+            let locs = locations(st.ws.definition(&p, pp.position));
+            (!locs.is_empty()).then_some(GotoDefinitionResponse::Array(locs))
+        })
+        .await
     }
 
     async fn references(&self, params: ReferenceParams) -> Result<Option<Vec<Location>>> {
@@ -309,14 +485,12 @@ impl LanguageServer for Backend {
         let Some(p) = path_of(&pp.text_document.uri) else {
             return Ok(None);
         };
-        let st = self.state.read().unwrap();
-        let locs: Vec<Location> = st
-            .ws
-            .references(&p, pp.position, params.context.include_declaration)
-            .into_iter()
-            .filter_map(|(p, r)| location(&p, r))
-            .collect();
-        Ok((!locs.is_empty()).then_some(locs))
+        self.answer("textDocument/references", |st| {
+            let declaration = params.context.include_declaration;
+            let locs = locations(st.ws.references(&p, pp.position, declaration));
+            (!locs.is_empty()).then_some(locs)
+        })
+        .await
     }
 
     async fn hover(&self, params: HoverParams) -> Result<Option<Hover>> {
@@ -324,33 +498,37 @@ impl LanguageServer for Backend {
         let Some(p) = path_of(&pp.text_document.uri) else {
             return Ok(None);
         };
-        let st = self.state.read().unwrap();
-        Ok(st.ws.hover(&p, pp.position).map(|(value, range)| Hover {
-            contents: HoverContents::Markup(MarkupContent {
-                kind: MarkupKind::Markdown,
-                value,
-            }),
-            range: Some(range),
-        }))
+        self.answer("textDocument/hover", |st| {
+            st.ws.hover(&p, pp.position).map(|(value, range)| Hover {
+                contents: HoverContents::Markup(MarkupContent {
+                    kind: MarkupKind::Markdown,
+                    value,
+                }),
+                range: Some(range),
+            })
+        })
+        .await
     }
 
-    async fn symbol(&self, params: WorkspaceSymbolParams) -> Result<Option<Vec<SymbolInformation>>> {
-        let st = self.state.read().unwrap();
-        let symbols = st.ws.find_symbols(&params.query).into_iter().filter_map(|s| {
-            #[allow(deprecated)] // `deprecated` has no default to fall back on
-            Some(SymbolInformation {
-                name: s.name,
-                kind: match s.kind {
-                    Kind::Entity => SymbolKind::CLASS,
-                    _ => SymbolKind::KEY,
-                },
-                tags: None,
-                deprecated: None,
-                location: location(&s.path, s.range)?,
-                container_name: Some(s.feature),
-            })
-        });
-        Ok(Some(symbols.collect()))
+    async fn symbol(&self, params: WorkspaceSymbolParams) -> Result<Option<WorkspaceSymbolResponse>> {
+        self.answer("workspace/symbol", |st| {
+            let symbols = st.ws.find_symbols(&params.query).into_iter().filter_map(|s| {
+                #[allow(deprecated)] // `deprecated` has no default to fall back on
+                Some(SymbolInformation {
+                    name: s.name,
+                    kind: match s.kind {
+                        Kind::Entity => SymbolKind::CLASS,
+                        _ => SymbolKind::KEY,
+                    },
+                    tags: None,
+                    deprecated: None,
+                    location: location(&s.path, s.range)?,
+                    container_name: Some(s.feature),
+                })
+            });
+            Some(WorkspaceSymbolResponse::Flat(symbols.collect()))
+        })
+        .await
     }
 
     async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {
@@ -358,24 +536,27 @@ impl LanguageServer for Backend {
         let Some(p) = path_of(&pp.text_document.uri) else {
             return Ok(None);
         };
-        let st = self.state.read().unwrap();
-        let items = st.ws.completion(&p, pp.position, st.label_details);
-        // The server filters; ask again on every keystroke (research R3).
-        Ok(Some(CompletionResponse::List(CompletionList {
-            is_incomplete: true,
-            items,
-        })))
+        self.answer("textDocument/completion", |st| {
+            // The server filters; ask again on every keystroke (research R3).
+            Some(CompletionResponse::List(CompletionList {
+                is_incomplete: true,
+                items: st.ws.completion(&p, pp.position, st.label_details),
+            }))
+        })
+        .await
     }
 
     async fn completion_resolve(&self, item: CompletionItem) -> Result<CompletionItem> {
-        Ok(self.state.read().unwrap().ws.completion_resolve(item))
+        self.answer("completionItem/resolve", |st| st.ws.completion_resolve(item))
+            .await
     }
 }
 
 pub async fn run_stdio() {
     let (service, socket) = LspService::new(|client| Backend {
         client,
-        state: RwLock::new(State::default()),
+        state: Arc::default(),
+        published: Arc::default(),
     });
     Server::new(tokio::io::stdin(), tokio::io::stdout(), socket)
         .serve(service)
@@ -385,6 +566,32 @@ pub async fn run_stdio() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guard_turns_a_panic_into_an_internal_error() {
+        assert_eq!(guard(|| 7), Ok(7));
+        assert_eq!(guard(|| -> () { panic!("static") }), Err("static".into()));
+        let n = 3;
+        assert_eq!(guard(|| -> () { panic!("formatted {n}") }), Err("formatted 3".into()));
+        let e = internal_error("textDocument/hover");
+        assert_eq!(e.code.code(), -32603);
+        assert_eq!(e.message, "ledger-lsp internal error in textDocument/hover");
+    }
+
+    #[test]
+    fn guard_leaves_a_poisoned_lock_usable() {
+        let state = RwLock::new(State::default());
+        let spec = Path::new("/r/specs/001-a/spec.md");
+        write(&state).ws.update(spec, "- **FR-001**: x\n");
+        let panicked = guard(|| {
+            let _held = write(&state);
+            panic!("in a handler");
+        });
+        assert!(panicked.is_err() && state.is_poisoned());
+        assert_eq!(read(&state).ws.text(spec), Some("- **FR-001**: x\n"));
+        write(&state).ws.update(spec, "- **FR-002**: y\n");
+        assert_eq!(read(&state).ws.text(spec), Some("- **FR-002**: y\n"));
+    }
 
     fn temp_root() -> PathBuf {
         let d = std::env::temp_dir().join(format!("ledger-lsp-adopt-{}", std::process::id()));

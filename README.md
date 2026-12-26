@@ -23,7 +23,8 @@ References inside ```` ```mermaid ```` fences are ignored.
 ## Install
 
 Download a binary, or a `.vsix` with the binary bundled, from
-[Releases](https://github.com/blehrer/ledger-lsp/releases), or build it:
+[Releases](https://github.com/blehrer/ledger-lsp/releases), or build it
+(needs a C compiler, for the bundled parsers):
 
 ```sh
 cargo install --git https://github.com/blehrer/ledger-lsp
@@ -40,6 +41,8 @@ copy [`lsp/ledger_lsp.lua`](editors/nvim/lsp/ledger_lsp.lua) into
 overrides the bundled binary.
 
 **CI:** `ledger-lsp check [DIR]` prints every diagnostic and exits 1 on errors; add `--strict` to fail on warnings too.
+
+![ledger-lsp on the command line](docs/media/cli-demo.gif)
 
 **Agents:** `ledger-lsp def|refs|hover|complete REF` and `ledger-lsp ids FEATURE` answer from the command line what the server answers in an editor, and `ledger-lsp hook` shows a Claude Code agent the broken references in a spec it just edited. See [Agent Setup](docs/Agent-Setup.md).
 

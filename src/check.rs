@@ -1,10 +1,10 @@
 //! `ledger-lsp check`: the server's diagnostics as stable text, for CI and the corpus eval.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use tower_lsp::lsp_types::{DiagnosticSeverity, NumberOrString};
+use crate::lsp::{DiagnosticSeverity, NumberOrString};
 
 use crate::workspace::Workspace;
 
@@ -13,12 +13,26 @@ use crate::workspace::Workspace;
 pub fn report(roots: &[PathBuf]) -> (Vec<String>, Summary) {
     let mut ws = Workspace::new();
     for r in roots {
-        crate::server::scan(&mut ws, r);
+        for skipped in crate::server::scan(&mut ws, r) {
+            eprintln!("{skipped}");
+        }
     }
+    // The scan may add the `specs/` directory above a root.
+    report_files(&ws, roots, |p| roots.iter().any(|r| p.starts_with(r)))
+}
+
+/// [`report`] on an index, for the files `include` accepts.
+pub fn report_files(ws: &Workspace, roots: &[PathBuf], include: impl Fn(&Path) -> bool) -> (Vec<String>, Summary) {
+    let paths: Vec<&Path> = ws.paths().filter(|p| include(p)).collect();
+    let features: BTreeSet<&Path> = ws
+        .features()
+        .filter(|f| paths.iter().any(|p| p.starts_with(&f.dir)))
+        .map(|f| &*f.dir)
+        .collect();
     let mut lines = Vec::new();
     let mut summary = Summary {
-        files: ws.file_count(),
-        features: ws.features().count(),
+        files: paths.len(),
+        features: features.len(),
         ..Default::default()
     };
     let rel = |p: &Path| {
@@ -29,7 +43,7 @@ pub fn report(roots: &[PathBuf]) -> (Vec<String>, Summary) {
             .display()
             .to_string()
     };
-    for p in ws.paths() {
+    for p in paths {
         for d in ws.defs(p) {
             *summary.defs.entry(format!("{:?}", d.key.kind)).or_default() += 1;
         }

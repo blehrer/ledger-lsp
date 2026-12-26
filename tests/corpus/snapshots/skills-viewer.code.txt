@@ -1,0 +1,153 @@
+specs/004-ui-ux-polish/contracts/OverviewTab.interface.ts:24:17: FR-002 -> 004-ui-ux-polish
+specs/004-ui-ux-polish/contracts/OverviewTab.interface.ts:91:17: FR-001 -> 004-ui-ux-polish
+specs/004-ui-ux-polish/contracts/ScriptsTab.interface.ts:24:17: FR-006 -> 004-ui-ux-polish
+specs/004-ui-ux-polish/contracts/ScriptsTab.interface.ts:93:17: FR-001 -> 004-ui-ux-polish
+specs/004-ui-ux-polish/contracts/ScriptsTab.interface.ts:223:17: SC-004 -> 004-ui-ux-polish
+specs/004-ui-ux-polish/contracts/SkillList.interface.ts:44:17: FR-004 -> 004-ui-ux-polish
+specs/004-ui-ux-polish/contracts/SkillList.interface.ts:45:17: FR-005 -> 004-ui-ux-polish
+specs/004-ui-ux-polish/contracts/SkillList.interface.ts:78:17: FR-001 -> 004-ui-ux-polish
+specs/013-visual-regression-testing/contracts/visual-testing.ts:74:28: VisualTestResult -> 013-visual-regression-testing
+specs/013-visual-regression-testing/contracts/visual-testing.ts:107:23: VisualExpectation -> 013-visual-regression-testing
+specs/013-visual-regression-testing/contracts/visual-testing.ts:150:43: VisualTestResult -> 013-visual-regression-testing
+specs/013-visual-regression-testing/contracts/visual-testing.ts:155:25: VisualTestResult -> 013-visual-regression-testing
+specs/013-visual-regression-testing/contracts/visual-testing.ts:167:13: VisualExpectation -> 013-visual-regression-testing
+specs/013-visual-regression-testing/contracts/visual-testing.ts:179:23: VisualExpectation -> 013-visual-regression-testing
+specs/013-visual-regression-testing/contracts/visual-testing.ts:187:19: VisualExpectation -> 013-visual-regression-testing
+src/components/OverviewTab.tsx:12:24: US2 -> 12 definitions
+src/components/SkillHeader.tsx:7:24: US2 -> 12 definitions
+src/components/SkillHeader.tsx:7:53: US4 -> 10 definitions
+src/components/TabAnnouncer.tsx:4:58: T055 -> 10 definitions
+src/components/analysis/AnalysisLED.tsx:2:40: FR-011 -> 11 definitions
+src/components/analysis/ReportsTab.tsx:2:39: FR-009 -> 12 definitions
+src/components/analysis/ReportsTab.tsx:2:47: FR-010 -> 11 definitions
+src/components/diagram/DiagramToolbar.tsx:89:77: T095 -> 5 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:47:13: User Story 1 -> 12 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:47:45: T011 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:47:50: T013 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:48:9: T011 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:62:9: T012 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:77:9: T013 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:88:9: T021 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:99:13: User Story 2 -> 12 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:99:43: T023 -> 13 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:99:48: T030 -> 12 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:100:9: T023 -> 13 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:113:9: T024 -> 13 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:123:9: T025 -> 12 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:133:9: T026 -> 12 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:144:9: T027 -> 12 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:156:9: T028 -> 12 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:168:9: T029 -> 12 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:189:9: T041 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:201:9: T042 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:212:13: User Story 3 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:212:48: T044 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:212:53: T047 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:213:9: T044 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:227:9: T045 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:237:9: T046 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:246:9: T055 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:257:13: User Story 4 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:257:50: T057 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:257:55: T063 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:258:9: T057 -> 11 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:273:9: T058 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:288:9: T059 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:298:9: T060 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:308:9: T061 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:323:9: T062 -> 10 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:333:27: T070 -> 7 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:344:9: T072 -> 7 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:355:13: User Story 5 -> 4 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:355:54: T074 -> 7 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:355:59: T079 -> 7 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:356:9: T074 -> 7 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:371:9: T075 -> 7 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:381:9: T076 -> 7 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:389:9: T077 -> 7 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:401:9: T078 -> 7 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:419:9: T088 -> 6 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:430:32: T090 -> 5 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:430:37: T092 -> 5 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:431:9: T090 -> 5 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:453:9: T091 -> 5 definitions
+src/components/diagram/__tests__/DiagramToolbar.test.tsx:469:9: T100 -> 5 definitions
+src/hooks/useKeyboardShortcuts.ts:6:6: US1 -> 12 definitions
+src/hooks/useKeyboardShortcuts.ts:7:6: US2 -> 12 definitions
+src/hooks/useKeyboardShortcuts.ts:8:6: US3 -> 11 definitions
+src/hooks/useKeyboardShortcuts.ts:9:6: US4 -> 10 definitions
+src/hooks/useKeyboardShortcuts.ts:50:10: US1 -> 12 definitions
+src/hooks/useKeyboardShortcuts.ts:61:10: US4 -> 10 definitions
+src/hooks/useKeyboardShortcuts.ts:68:10: US2 -> 12 definitions
+src/hooks/useKeyboardShortcuts.ts:75:12: FR-003 -> 13 definitions
+src/hooks/useKeyboardShortcuts.ts:83:10: US3 -> 11 definitions
+src/stores/analysisStore.ts:6:14: FR-009 -> 12 definitions
+src/stores/analysisStore.ts:6:22: FR-010 -> 11 definitions
+src/stores/analysisStore.ts:6:30: FR-011 -> 11 definitions
+src/stores/analysisStore.ts:83:6: FR-009 -> 12 definitions
+src/stores/analysisStore.ts:83:14: FR-010 -> 11 definitions
+src/stores/analysisStore.ts:83:22: FR-011 -> 11 definitions
+src/stores/analysisStore.ts:139:10: FR-009 -> 12 definitions
+src/stores/analysisStore.ts:139:18: FR-010 -> 11 definitions
+src/stores/analysisStore.ts:139:26: FR-011 -> 11 definitions
+src/stores/keyboardStore.ts:5:29: US1 -> 12 definitions
+src/stores/keyboardStore.ts:6:33: US3 -> 11 definitions
+src/stores/keyboardStore.ts:7:35: US2 -> 12 definitions
+src/stores/keyboardStore.ts:8:29: US4 -> 10 definitions
+src/stores/keyboardStore.ts:21:19: US1 -> 12 definitions
+src/stores/keyboardStore.ts:25:29: US3 -> 11 definitions
+src/stores/keyboardStore.ts:31:28: US2 -> 12 definitions
+src/stores/keyboardStore.ts:35:24: US4 -> 10 definitions
+src/types/analysis.ts:31:32: FR-001 -> 13 definitions
+src/types/analysis.ts:34:29: FR-002 -> 13 definitions
+src/types/analysis.ts:34:37: FR-003 -> 13 definitions
+src/types/analysis.ts:37:32: FR-004 -> 13 definitions
+src/types/analysis.ts:40:36: FR-005 -> 13 definitions
+src/types/analysis.ts:43:32: FR-006 -> 13 definitions
+tests/e2e/diagram-toolbar.spec.ts:24:18: User Story 1 -> 12 definitions
+tests/e2e/diagram-toolbar.spec.ts:25:11: T014 -> 12 definitions
+tests/e2e/diagram-toolbar.spec.ts:54:18: User Story 2 -> 12 definitions
+tests/e2e/diagram-toolbar.spec.ts:55:11: T030 -> 12 definitions
+tests/e2e/diagram-toolbar.spec.ts:93:18: User Story 3 -> 11 definitions
+tests/e2e/diagram-toolbar.spec.ts:94:11: T047 -> 10 definitions
+tests/e2e/diagram-toolbar.spec.ts:122:18: User Story 4 -> 10 definitions
+tests/e2e/diagram-toolbar.spec.ts:123:11: T063 -> 10 definitions
+tests/e2e/diagram-toolbar.spec.ts:159:18: User Story 5 -> 4 definitions
+tests/e2e/diagram-toolbar.spec.ts:160:11: T079 -> 7 definitions
+tests/e2e/diagram-toolbar.spec.ts:200:11: T092 -> 5 definitions
+tests/e2e/helpers/claude-vision-analyzer.ts:130:50: US3 -> 11 definitions
+tests/e2e/helpers/claude-vision-analyzer.ts:130:54: T044 -> 11 definitions
+tests/e2e/helpers/claude-vision-analyzer.ts:130:59: T055 -> 10 definitions
+tests/e2e/tab-visual-feedback.spec.ts:2:36: T047 -> 10 definitions
+tests/e2e/tab-visual-feedback.spec.ts:10:16: User Story 5 -> 4 definitions
+tests/fixtures/mockSkills.ts:12:36: US3 -> 11 definitions
+tests/fixtures/mockSkills.ts:31:49: US2 -> 12 definitions
+tests/fixtures/mockSkills.ts:47:35: US2 -> 12 definitions
+tests/fixtures/mockSkills.ts:93:38: US2 -> 12 definitions
+tests/fixtures/mockSkills.ts:115:54: US4 -> 10 definitions
+tests/fixtures/mockSkills.ts:147:58: US4 -> 10 definitions
+tests/fixtures/mockSkills.ts:176:34: US1 -> 12 definitions
+tests/fixtures/mockSkills.ts:207:37: US4 -> 10 definitions
+tests/integration/ContentConsolidation.test.tsx:10:22: US2 -> 12 definitions
+tests/integration/KeyboardShortcuts.test.tsx:2:43: T048 -> 10 definitions
+tests/integration/KeyboardShortcuts.test.tsx:9:16: User Story 5 -> 4 definitions
+tests/unit/components/SearchBar.test.tsx:50:38: US1 -> 12 definitions
+tests/unit/components/SearchBar.test.tsx:118:34: US1 -> 12 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:28:35: US1 -> 12 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:154:30: US4 -> 10 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:248:29: US2 -> 12 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:273:10: FR-003 -> 13 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:303:10: FR-003 -> 13 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:333:10: FR-003 -> 13 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:363:10: FR-003 -> 13 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:393:10: FR-003 -> 13 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:456:13: FR-003 -> 13 definitions
+tests/unit/hooks/useKeyboardShortcuts.test.ts:593:30: US3 -> 11 definitions
+tests/unit/stores/useSkillStore.test.ts:60:13: T017 -> 12 definitions
+tests/unit/stores/useSkillStore.test.ts:73:13: T018 -> 11 definitions
+tests/unit/stores/useSkillStore.test.ts:109:13: T019 -> 12 definitions
+tests/unit/stores/useSkillStore.test.ts:144:13: T020 -> 11 definitions
+tests/unit/stores/useSkillStore.test.ts:221:13: T021 -> 11 definitions
+tests/unit/stores/useSkillStore.test.ts:301:13: T022 -> 12 definitions
+tests/unit/stores/useSkillStore.test.ts:348:13: T023 -> 13 definitions
+tests/unit/stores/useSkillStore.test.ts:370:13: T024 -> 13 definitions

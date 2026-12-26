@@ -1,0 +1,84 @@
+# Citations in real code, read by hand (spec 003, SC-002).
+# "+" is inside a comment or a string and must be found; "-" looks like an id
+# but is an object key, part of a regular expression, inside `${}`, or part
+# of a longer id, and must not be.
+#   sign  repository  path  line  column (UTF-16, from 1)  id as written
++	openelis	frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts	13	4	User Story 1
++	openelis	frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts	131	92	FR-001
++	openelis	frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts	74	28	US1
++	openelis	frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts	67	10	User Story 2
++	openelis	frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts	130	10	User Story 3
++	openelis	frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts	137	22	US1
++	openelis	frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts	187	13	US3
++	openelis	frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts	130	31	US1
++	openelis	frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts	311	6	User Story 3
++	openelis	frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts	24	9	US7
++	openelis	frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts	10	19	US9
++	openelis	frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts	85	28	US10
++	openelis	frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts	65	22	US8
++	openelis	frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts	20	9	US3
++	openelis	frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts	83	28	US6
++	openelis	frontend/playwright/tests/foundational/core/ogc-781-programs-admin.spec.ts	98	8	FR-18
++	openelis	frontend/playwright/tests/foundational/core/pathology-label-verification.spec.ts	37	31	FR-7.3
++	openelis	frontend/src/components/admin/ProviderMenu/ProviderMenu.tsx	195	46	FR-9
++	openelis	frontend/src/components/admin/generalConfig/siteBranding/__tests__/ColorPickerSection.test.tsx	58	22	T049
++	openelis	frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx	193	22	T037
++	speckit-companion	apps/claude-mod/tests/band.test.ts	76	102	T001
++	speckit-companion	apps/claude-mod/tests/stock.test.ts	82	14	User Story 1
++	speckit-companion	apps/claude-mod/tests/tracker.test.ts	78	47	T001
++	speckit-companion	apps/vscode/src/core/utils/__tests__/taskCheckboxes.test.ts	52	73	T001
++	speckit-companion	apps/vscode/src/features/spec-viewer/__tests__/convergeResult.test.ts	65	87	T099
++	speckit-companion	apps/vscode/src/features/spec-viewer/__tests__/phaseCalculation.test.ts	80	61	T002
++	speckit-companion	apps/vscode/src/features/spec-viewer/__tests__/stateDerivation.test.ts	543	22	FR-002
++	speckit-companion	apps/vscode/src/features/specs/__tests__/profileDispatch.test.ts	10	67	FR-006
++	speckit-companion	apps/vscode/src/features/specs/implementCloseGuard.ts	39	9	FR-001
++	speckit-companion	apps/vscode/src/features/workflows/types.ts	190	45	T001
++	speckit-companion	apps/vscode/tests/unit/specs/specContext.spec.ts	153	35	FR-011
++	speckit-companion	apps/vscode/webview/src/pipeline-builder/__tests__/StockBoard.test.tsx	125	57	FR-006
++	speckit-companion	apps/vscode/webview/src/spec-viewer/__stories__/VideoCapture.stories.tsx	221	72	FR-004
++	speckit-companion	apps/vscode/webview/src/spec-viewer/components/ActivityPanel.stories.tsx	398	25	FR-003
++	speckit-companion	apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx	5	43	US1
++	speckit-companion	apps/vscode/webview/src/spec-viewer/components/__tests__/OverviewDossier.test.tsx	310	21	FR-2
++	speckit-companion	apps/vscode/webview/src/spec-viewer/components/__tests__/OverviewDossier.test.tsx	415	45	T001
++	speckit-companion	apps/vscode/webview/src/spec-viewer/components/cards/__tests__/TasksCard.test.ts	66	14	T001
++	speckit-companion	apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx	60	26	US2
++	speckit-companion	apps/vscode/webview/src/spec-viewer/markdown/__tests__/sourceLines.test.ts	95	38	T001
++	speckit-companion	apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts	66	34	T003
++	speckit-companion	apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts	104	50	T009
++	speckit-companion	apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts	314	39	US2
++	speckit-companion	packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts	134	66	T002
++	speckit-companion	packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts	196	104	T001
++	speckit-companion	packages/viewer/src/core/markdown/__tests__/renderer.test.ts	236	86	T001
++	skills-viewer	specs/004-ui-ux-polish/contracts/OverviewTab.interface.ts	24	17	FR-002
++	skills-viewer	src/components/SkillHeader.tsx	7	53	US4
++	skills-viewer	src/components/diagram/__tests__/DiagramToolbar.test.tsx	62	9	T012
++	skills-viewer	src/components/diagram/__tests__/DiagramToolbar.test.tsx	156	9	T028
++	skills-viewer	src/components/diagram/__tests__/DiagramToolbar.test.tsx	246	9	T055
++	skills-viewer	src/components/diagram/__tests__/DiagramToolbar.test.tsx	344	9	T072
++	skills-viewer	src/components/diagram/__tests__/DiagramToolbar.test.tsx	430	32	T090
++	skills-viewer	src/hooks/useKeyboardShortcuts.ts	68	10	US2
++	skills-viewer	src/stores/analysisStore.ts	139	18	FR-010
++	skills-viewer	src/types/analysis.ts	31	32	FR-001
++	skills-viewer	tests/e2e/diagram-toolbar.spec.ts	94	11	T047
++	skills-viewer	tests/e2e/tab-visual-feedback.spec.ts	10	16	User Story 5
++	skills-viewer	tests/integration/KeyboardShortcuts.test.tsx	9	16	User Story 5
++	skills-viewer	tests/unit/hooks/useKeyboardShortcuts.test.ts	393	10	FR-003
+-	openelis	frontend/playwright/tests/foundational/core/ogc-557-informed-consent.spec.ts	273	9	FR-4
+-	openelis	frontend/playwright/tests/foundational/core/ogc-557-informed-consent.spec.ts	280	34	FR-4
+-	openelis	frontend/playwright/tests/foundational/core/ogc-557-informed-consent.spec.ts	287	9	FR-5
+-	openelis	frontend/playwright/tests/foundational/core/ogc-557-informed-consent.spec.ts	293	34	FR-5
+-	speckit-companion	apps/claude-mod/tests/documents.test.ts	67	26	T002
+-	speckit-companion	apps/vscode/src/features/specs/__tests__/specContextReader.test.ts	21	17	T001
+-	speckit-companion	apps/vscode/src/features/specs/__tests__/specContextReader.test.ts	48	17	T002
+-	speckit-companion	apps/vscode/src/features/specs/__tests__/specContextReader.test.ts	65	17	T001
+-	speckit-companion	apps/vscode/src/features/specs/__tests__/specContextReader.test.ts	85	40	T002
+-	speckit-companion	apps/vscode/src/features/specs/__tests__/specContextReader.test.ts	110	17	T003
+-	speckit-companion	apps/vscode/src/features/specs/__tests__/specContextReader.test.ts	136	26	T001
+-	speckit-companion	apps/vscode/webview/src/spec-viewer/__tests__/ledgerRefs.test.ts	16	25	T003
+-	speckit-companion	apps/vscode/webview/src/spec-viewer/components/ActivityPanel.stories.tsx	154	13	T002
+-	speckit-companion	apps/vscode/webview/src/spec-viewer/components/ActivityPanel.stories.tsx	292	9	T002
+-	speckit-companion	apps/vscode/webview/src/spec-viewer/components/PageChrome.stories.tsx	154	17	T003
+-	speckit-companion	apps/vscode/webview/src/spec-viewer/markdown/__tests__/sourceLines.test.ts	95	134	T002
+-	speckit-companion	apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts	53	43	FR-001
+-	speckit-companion	packages/viewer/src/core/__tests__/activityModels.test.ts	32	56	T002
+-	speckit-companion	packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts	214	28	T001

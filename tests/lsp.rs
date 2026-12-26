@@ -581,3 +581,338 @@ fn symbols_search_partial_names_and_whole_features() {
     }
     c.shutdown();
 }
+
+// ---- Indexing in the background (spec 003, FR-015 and FR-016) ----
+
+/// A workspace whose first scan takes far longer than one request: many
+/// long files, each ending in a citation of an id its feature doesn't define.
+fn slow_workspace(name: &str) -> PathBuf {
+    let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&root);
+    let tasks = "Covers 001:FR-001 and says no more about it\n".repeat(150) + "FR-404\n";
+    for n in 1..=150 {
+        let dir = root.join(format!("specs/{n:03}-f"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("tasks.md"), &tasks).unwrap();
+    }
+    std::fs::write(root.join("specs/001-f/spec.md"), "- **FR-001**: On disk\n").unwrap();
+    root
+}
+
+fn hover_text(c: &mut Client, path: &std::path::Path, line: u32, ch: u32) -> String {
+    let h = c.hover(path, line, ch);
+    h["contents"]["value"].as_str().unwrap_or_default().to_string()
+}
+
+#[test]
+fn requests_are_answered_while_the_first_index_runs() {
+    let root = slow_workspace("indexing");
+    let spec = root.join("specs/001-f/spec.md");
+    let mut c = Client::start_indexing(&root);
+    c.open_text(&spec, "- **FR-001**: In the editor\n\nSee FR-001 and 002:SC-009\n");
+    let hover = hover_text(&mut c, &spec, 2, 5);
+    assert!(
+        !c.is_indexed(),
+        "the index was done before the hover; make the workspace larger"
+    );
+    assert!(hover.contains("In the editor"), "{hover}");
+    // A partial index would call 002 missing.
+    assert!(c.diagnostics.is_empty(), "published early: {:?}", c.diagnostics);
+
+    c.wait_indexed();
+    let open = c.wait_diagnostics(&uri(&spec));
+    assert_eq!(codes(&open), [(2, "undefined".to_string())]);
+    // Files only the scan read are complete too.
+    let last = uri(&root.join("specs/150-f/tasks.md"));
+    if !c.diagnostics.contains_key(&last) {
+        c.wait_diagnostics(&last);
+    }
+    assert!(hover_text(&mut c, &spec, 2, 5).contains("In the editor"));
+    c.shutdown();
+}
+
+#[test]
+fn the_editor_text_wins_over_the_disk_during_and_after_the_first_index() {
+    let root = slow_workspace("precedence");
+    let spec = root.join("specs/001-f/spec.md");
+    let mut c = Client::start_indexing(&root);
+    c.open_text(&spec, "- **FR-001**: In the editor\n");
+    std::fs::write(&spec, "- **FR-001**: Changed on disk\n").unwrap();
+    let changed = serde_json::json!({ "changes": [{ "uri": uri(&spec), "type": 2 }] });
+    c.notify("workspace/didChangeWatchedFiles", changed.clone());
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("In the editor"));
+    // Closed during the scan: the disk text, now and after the swap.
+    c.notify(
+        "textDocument/didClose",
+        serde_json::json!({ "textDocument": { "uri": uri(&spec) } }),
+    );
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("Changed on disk"));
+    assert!(
+        !c.is_indexed(),
+        "the index was done too early; make the workspace larger"
+    );
+    c.wait_indexed();
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("Changed on disk"));
+
+    // The same after the index is complete.
+    c.open_text(&spec, "- **FR-001**: Edited again\n");
+    std::fs::write(&spec, "- **FR-001**: On disk again\n").unwrap();
+    c.notify("workspace/didChangeWatchedFiles", changed);
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("Edited again"));
+    c.notify(
+        "textDocument/didClose",
+        serde_json::json!({ "textDocument": { "uri": uri(&spec) } }),
+    );
+    assert!(hover_text(&mut c, &spec, 0, 5).contains("On disk again"));
+    c.shutdown();
+}
+
+#[test]
+fn an_edit_that_changes_no_definition_rechecks_only_its_file() {
+    let mut c = start();
+    let s = spec("002-sharing/spec.md");
+    c.open(&s);
+    c.settle(Duration::from_millis(200));
+    c.diagnostics.clear();
+    let text = std::fs::read_to_string(&s).unwrap() + "\nProse citing FR-998\n";
+    c.change(&s, 2, &text);
+    let own = c.wait_diagnostics(&uri(&s));
+    assert!(own.iter().any(|d| d["message"].as_str().unwrap().contains("FR-998")));
+    c.settle(Duration::from_millis(200));
+    assert_eq!(c.diagnostics.keys().collect::<Vec<_>>(), [&uri(&s)]);
+    c.shutdown();
+}
+
+// ---- Code files (spec 003) ----
+
+fn code(rel: &str) -> PathBuf {
+    fixture_root().join("code").join(rel)
+}
+
+/// (line, start column, end column) of each location in `path`.
+fn spans(v: &Value, path: &std::path::Path) -> Vec<(u64, u64, u64)> {
+    let file = uri(path);
+    let mut out: Vec<_> = v
+        .as_array()
+        .unwrap_or(&vec![])
+        .iter()
+        .filter(|l| l["uri"] == file.as_str())
+        .map(|l| {
+            let at = |end: &str, unit: &str| l["range"][end][unit].as_u64().unwrap();
+            (at("start", "line"), at("start", "character"), at("end", "character"))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn references_reach_comments_and_strings_and_no_other_code() {
+    let mut c = start();
+    let tasks = spec("001-photo-albums/tasks.md");
+    let (l, ch) = find(&tasks, "T002");
+    let refs = c.references(&tasks, l, ch, false);
+    let expected = [
+        (0, 24, 32),
+        (2, 25, 33),
+        (4, 24, 28),
+        (5, 32, 40),
+        (7, 26, 34),
+        // The template string's literal text, not the string inside `${}`.
+        (8, 15, 23),
+        (8, 58, 66),
+        (9, 16, 24),
+    ];
+    let sample = code("sample.ts");
+    assert_eq!(spans(&refs, &sample), expected);
+    // The feature's own code file, by the bare id.
+    let own = spec("001-photo-albums/contracts/albums.ts");
+    assert_eq!(spans(&refs, &own), [(0, 47, 51)]);
+
+    // The same set, asked from a citation in the code.
+    let from_code = c.references(&sample, 8, 63, false);
+    assert_eq!(spans(&from_code, &sample), expected);
+    // Fixture citations all resolve.
+    assert!(!c.diagnostics.contains_key(&uri(&sample)), "{:?}", c.diagnostics);
+    assert!(!c.diagnostics.contains_key(&uri(&own)), "{:?}", c.diagnostics);
+    c.shutdown();
+}
+
+#[test]
+fn hover_and_definition_from_code_match_markdown() {
+    let mut c = start();
+    let sample = code("sample.ts");
+    let tasks = spec("001-photo-albums/tasks.md");
+    let readme = spec("README.md");
+    c.open_text(&readme, "001:T002\n");
+    let markdown = hover_text(&mut c, &readme, 0, 5);
+    assert!(markdown.contains("Implement drag to reorder"), "{markdown}");
+    let target = [("001-photo-albums/tasks.md".to_string(), find(&tasks, "T002").0 as u64)];
+
+    // Qualified, after wide characters, and bare.
+    for (line, ch) in [(0, 30), (7, 31), (4, 25)] {
+        assert_eq!(hover_text(&mut c, &sample, line, ch), markdown, "at {line}:{ch}");
+        assert_eq!(locs(&c.definition(&sample, line, ch)), target, "at {line}:{ch}");
+    }
+    // An identifier, a string inside an interpolation, a regular expression.
+    for (line, ch) in [(5, 14), (8, 47), (10, 21), (13, 10)] {
+        assert_eq!(c.hover(&sample, line, ch), Value::Null, "at {line}:{ch}");
+        assert_eq!(c.definition(&sample, line, ch), Value::Null, "at {line}:{ch}");
+    }
+    // A code file in a feature directory resolves bare ids there.
+    let own = spec("001-photo-albums/contracts/albums.ts");
+    assert_eq!(locs(&c.definition(&own, 0, 47)), target);
+
+    // A bare id that several features define offers every definition.
+    c.open_text(&sample, "// FR-001\n");
+    let all: Vec<String> = locs(&c.definition(&sample, 0, 5)).into_iter().map(|(f, _)| f).collect();
+    assert_eq!(
+        all,
+        ["001-photo-albums", "002-sharing", "003-import-a", "003-import-b"].map(|f| format!("{f}/spec.md"))
+    );
+    c.settle(Duration::from_millis(200));
+    assert_eq!(codes(&c.diagnostics[&uri(&sample)]), [(0, "ambiguous".to_string())]);
+    c.shutdown();
+}
+
+#[test]
+fn an_ambiguous_bare_id_in_code_is_a_hint_on_each_reference() {
+    let mut c = start();
+    let text = "// FR-001, then FR-001 again\n// 002:FR-003\n";
+    let severities = |c: &Client, path| -> Vec<(u64, u64, u64)> {
+        let mut v: Vec<_> = c.diagnostics[&uri(path)]
+            .iter()
+            .map(|d| {
+                assert_eq!(d["code"], "ambiguous", "{d}");
+                let start = &d["range"]["start"];
+                let at = |unit: &str| start[unit].as_u64().unwrap();
+                (at("line"), at("character"), d["severity"].as_u64().unwrap())
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    let (sample, readme) = (code("sample.ts"), spec("README.md"));
+    c.open_text(&sample, text);
+    c.open_text(&readme, text);
+    c.settle(Duration::from_millis(200));
+    // Hints (4) for bare ids; a qualified one is defined twice, a warning (2).
+    assert_eq!(severities(&c, &sample), [(0, 3, 4), (0, 16, 4), (1, 3, 2)]);
+    // In Markdown both are warnings.
+    assert_eq!(severities(&c, &readme), [(0, 3, 2), (0, 16, 2), (1, 3, 2)]);
+    c.shutdown();
+}
+
+#[test]
+fn completion_is_offered_in_comments_and_strings_only() {
+    let mut c = start();
+    let sample = code("sample.ts");
+    let cases = [
+        ("// 📷 see 001:FR-0", true),
+        ("const s = '📷 001:FR-0';", true),
+        ("const s = `${x} 001:FR-0`;", true),
+        ("const n = 001:FR-0", false),
+        ("const s = `${001:FR-0}`;", false),
+    ];
+    for (line, offered) in cases {
+        c.open_text(&sample, &format!("{line}\n"));
+        let typed = "001:FR-0";
+        let end = line.find(typed).unwrap() + typed.len();
+        let ch = line[..end].encode_utf16().count() as u32;
+        let v = complete(&mut c, &sample, 0, ch);
+        if !offered {
+            assert_eq!(labels(&v), Vec::<String>::new(), "{line}");
+            continue;
+        }
+        assert_eq!(labels(&v), ["001:FR-001", "001:FR-002", "001:FR-003"], "{line}");
+        let range = &item(&v, "001:FR-002")["textEdit"]["range"];
+        assert_eq!(range["start"]["character"], ch - typed.len() as u32, "{line}");
+        assert_eq!(range["end"]["character"], ch, "{line}");
+    }
+    c.shutdown();
+}
+
+/// A workspace of the given files (path, text), empty before.
+fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&root);
+    for (path, text) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    root
+}
+
+#[test]
+fn entity_names_count_in_a_features_code_and_not_outside_it() {
+    let spec = "### Key Entities\n\n- **Album**: A set of photos\n";
+    let root = workspace(
+        "code-entities",
+        &[
+            ("specs/001-a/spec.md", spec),
+            ("specs/001-a/contracts/api.ts", "// 📷 An Album\nclass Album {}\n"),
+            ("src/api.ts", "// An Album, that is 001:Album\n"),
+        ],
+    );
+    let mut c = Client::start(&root);
+    let refs = c.references(&root.join("specs/001-a/spec.md"), 2, 6, false);
+    assert_eq!(spans(&refs, &root.join("specs/001-a/contracts/api.ts")), [(0, 9, 14)]);
+    assert_eq!(spans(&refs, &root.join("src/api.ts")), [(0, 21, 30)]);
+    c.shutdown();
+}
+
+#[test]
+fn code_uses_the_nearest_specs_root_that_holds_features() {
+    let root = workspace(
+        "code-roots",
+        &[
+            ("specs/001-a/spec.md", "- **FR-001**: Outer\n"),
+            ("src/specs/reader.ts", "// 001:FR-001\n"),
+            ("src/specs/tests/reader.test.ts", "// 001:FR-001\n"),
+            ("packages/web/specs/001-b/spec.md", "- **FR-001**: Inner\n"),
+            ("packages/web/src/main.ts", "// 001:FR-001\n"),
+        ],
+    );
+    let mut c = Client::start(&root);
+    for (file, text) in [
+        // A source directory named `specs` holds no features.
+        ("src/specs/reader.ts", "Outer"),
+        ("src/specs/tests/reader.test.ts", "Outer"),
+        ("packages/web/src/main.ts", "Inner"),
+    ] {
+        let hover = hover_text(&mut c, &root.join(file), 0, 8);
+        assert!(hover.contains(text), "{file}: {hover}");
+    }
+    c.shutdown();
+}
+
+#[test]
+fn ignored_code_files_count_only_while_open() {
+    let root = workspace(
+        "code-ignored",
+        &[
+            (".git/HEAD", ""),
+            (".gitignore", "/dist/\n"),
+            ("specs/001-a/spec.md", "- **FR-001**: One\n"),
+            ("src/main.ts", "// 001:FR-001\n"),
+            ("dist/main.ts", "// 001:FR-001\n"),
+            ("node_modules/x/index.ts", "// 001:FR-001\n"),
+        ],
+    );
+    let mut c = Client::start(&root);
+    let spec = root.join("specs/001-a/spec.md");
+    let citing = |c: &mut Client| c.references(&spec, 0, 5, false).as_array().map_or(0, Vec::len);
+    assert_eq!(citing(&mut c), 1);
+    for (file, while_open) in [("dist/main.ts", 2), ("node_modules/x/index.ts", 2), ("src/main.ts", 1)] {
+        let file = root.join(file);
+        c.open(&file);
+        assert_eq!(citing(&mut c), while_open, "{} open", file.display());
+        c.notify(
+            "textDocument/didClose",
+            serde_json::json!({ "textDocument": { "uri": uri(&file) } }),
+        );
+        assert_eq!(citing(&mut c), 1, "{} closed", file.display());
+    }
+    c.shutdown();
+}
