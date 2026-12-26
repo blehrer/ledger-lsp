@@ -164,7 +164,7 @@ that changes the server and the CLI together.
   through Claude Code's `LSP` tool (R9; maintainer's decision, 2026-12-22:
   don't change what Claude Code ships, and leave ast-grep out for now). Pins
   are in `bench/agents/config.json`, not `mise.toml`: agents run in Linux
-  containers, and on a Mac mise would install macOS builds. The pre-003 arms run the 0.3.0
+  containers, and on a Mac mise would install macOS builds. The pre-003 arms run the 0.4.0
   binary on the v0.2.0 checkout, because 0.2.0 has no query commands.
 - It runs on GitHub Actions, in a workflow started by hand, with
   `ANTHROPIC_API_KEY` as a repository secret (maintainer's decision,
