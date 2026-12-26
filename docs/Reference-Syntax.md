@@ -8,7 +8,7 @@ is authoritative; this page is the short version.
 | Entity | Defined in | Forms |
 | --- | --- | --- |
 | `FR-001`, `NFR-001`, `SC-001` | `spec.md` or `*.spec.md` | `- **FR-001**: ...`, `### FR-001: Title`, `**FR-001: Title**`, dotted `FR-01.1` |
-| `US1` | `spec.md` | `### User Story 1 - Title (Priority: P1)` |
+| `US1` | `spec.md` | `### User Story 1 - Title (Priority: P1)`, `### US1 - Title`, `### US1 (P1) - Title` |
 | Key entity | `spec.md` | `- **Album**: ...` under `### Key Entities` |
 | Entity | `data-model.md` | `## Entity: Album`, ``### `Album` ``, `### PhotoAlbum`, or a heading repeating a key entity |
 | `T001` | `tasks.md` | `- [ ] T001 [P] [US1] ...`, any checkbox state (`[~]`), bold ids |

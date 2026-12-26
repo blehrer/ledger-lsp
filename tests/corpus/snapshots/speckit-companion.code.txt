@@ -11,9 +11,9 @@ apps/claude-mod/tests/overview.test.ts:21:71: FR-002 -> 137 definitions
 apps/claude-mod/tests/overview.test.ts:21:91: T002 -> 143 definitions
 apps/claude-mod/tests/overview.test.ts:21:102: FR-003 -> 136 definitions
 apps/claude-mod/tests/overview.test.ts:21:122: T003 -> 142 definitions
-apps/claude-mod/tests/stock.test.ts:21:5: User Story 1 -> 132 definitions
-apps/claude-mod/tests/stock.test.ts:25:5: User Story 2 -> 123 definitions
-apps/claude-mod/tests/stock.test.ts:27:5: User Story 3 -> 88 definitions
+apps/claude-mod/tests/stock.test.ts:21:5: User Story 1 -> 134 definitions
+apps/claude-mod/tests/stock.test.ts:25:5: User Story 2 -> 125 definitions
+apps/claude-mod/tests/stock.test.ts:27:5: User Story 3 -> 90 definitions
 apps/claude-mod/tests/stock.test.ts:31:5: FR-001 -> 137 definitions
 apps/claude-mod/tests/stock.test.ts:32:5: FR-002 -> 137 definitions
 apps/claude-mod/tests/stock.test.ts:33:5: FR-003 -> 136 definitions
@@ -30,18 +30,18 @@ apps/claude-mod/tests/stock.test.ts:46:5: SC-004 -> 80 definitions
 apps/claude-mod/tests/stock.test.ts:79:23: T001 -> 147 definitions
 apps/claude-mod/tests/stock.test.ts:80:30: T002 -> 143 definitions
 apps/claude-mod/tests/stock.test.ts:81:30: T003 -> 142 definitions
-apps/claude-mod/tests/stock.test.ts:82:14: User Story 1 -> 132 definitions
+apps/claude-mod/tests/stock.test.ts:82:14: User Story 1 -> 134 definitions
 apps/claude-mod/tests/stock.test.ts:82:81: T004 -> 136 definitions
-apps/claude-mod/tests/stock.test.ts:82:87: US1 -> 132 definitions
-apps/claude-mod/tests/stock.test.ts:83:14: User Story 1 -> 132 definitions
+apps/claude-mod/tests/stock.test.ts:82:87: US1 -> 134 definitions
+apps/claude-mod/tests/stock.test.ts:83:14: User Story 1 -> 134 definitions
 apps/claude-mod/tests/stock.test.ts:83:81: T005 -> 127 definitions
-apps/claude-mod/tests/stock.test.ts:83:87: US1 -> 132 definitions
-apps/claude-mod/tests/stock.test.ts:84:14: User Story 2 -> 123 definitions
+apps/claude-mod/tests/stock.test.ts:83:87: US1 -> 134 definitions
+apps/claude-mod/tests/stock.test.ts:84:14: User Story 2 -> 125 definitions
 apps/claude-mod/tests/stock.test.ts:84:71: T006 -> 114 definitions
-apps/claude-mod/tests/stock.test.ts:84:77: US2 -> 123 definitions
-apps/claude-mod/tests/stock.test.ts:85:14: User Story 2 -> 123 definitions
+apps/claude-mod/tests/stock.test.ts:84:77: US2 -> 125 definitions
+apps/claude-mod/tests/stock.test.ts:85:14: User Story 2 -> 125 definitions
 apps/claude-mod/tests/stock.test.ts:85:71: T007 -> 107 definitions
-apps/claude-mod/tests/stock.test.ts:85:81: US2 -> 123 definitions
+apps/claude-mod/tests/stock.test.ts:85:81: US2 -> 125 definitions
 apps/claude-mod/tests/stock.test.ts:86:24: T008 -> 99 definitions
 apps/claude-mod/tests/stock.test.ts:87:24: T009 -> 92 definitions
 apps/claude-mod/tests/stock.test.ts:88:24: T010 -> 86 definitions
@@ -49,8 +49,8 @@ apps/claude-mod/tests/stock.test.ts:195:20: T004 -> 136 definitions
 apps/claude-mod/tests/stock.test.ts:233:78: T004 -> 136 definitions
 apps/claude-mod/tests/stock.test.ts:286:62: T010 -> 86 definitions
 apps/claude-mod/tests/stock.test.ts:289:79: T010 -> 86 definitions
-apps/claude-mod/tests/stock.test.ts:332:87: User Story 1 -> 132 definitions
-apps/claude-mod/tests/stock.test.ts:332:123: User Story 2 -> 123 definitions
+apps/claude-mod/tests/stock.test.ts:332:87: User Story 1 -> 134 definitions
+apps/claude-mod/tests/stock.test.ts:332:123: User Story 2 -> 125 definitions
 apps/claude-mod/tests/stock.test.ts:336:43: T001 -> 147 definitions
 apps/claude-mod/tests/stock.test.ts:336:95: T002 -> 143 definitions
 apps/claude-mod/tests/stock.test.ts:360:83: FR-001 -> 137 definitions
@@ -100,13 +100,13 @@ apps/vscode/src/core/utils/__tests__/taskCheckboxes.test.ts:64:22: T001 -> 147 d
 apps/vscode/src/core/utils/__tests__/taskCheckboxes.test.ts:73:32: T042 -> 4 definitions
 apps/vscode/src/core/utils/__tests__/taskCheckboxes.test.ts:73:58: T042 -> 4 definitions
 apps/vscode/src/core/utils/__tests__/taskCheckboxes.test.ts:111:35: T013 -> 59 definitions
-apps/vscode/src/core/utils/__tests__/taskCheckboxes.test.ts:111:47: US1 -> 132 definitions
+apps/vscode/src/core/utils/__tests__/taskCheckboxes.test.ts:111:47: US1 -> 134 definitions
 apps/vscode/src/core/utils/__tests__/taskCheckboxes.test.ts:115:33: T002 -> 143 definitions
 apps/vscode/src/core/utils/__tests__/taskCheckboxes.test.ts:123:35: T020 -> 30 definitions
-apps/vscode/src/extension.ts:93:46: US1 -> 132 definitions
-apps/vscode/src/features/fileWatchers.ts:67:49: US3 -> 88 definitions
-apps/vscode/src/features/fileWatchers.ts:377:5: US3 -> 88 definitions
-apps/vscode/src/features/fileWatchers.ts:521:5: US5 -> 10 definitions
+apps/vscode/src/extension.ts:93:46: US1 -> 134 definitions
+apps/vscode/src/features/fileWatchers.ts:67:49: US3 -> 90 definitions
+apps/vscode/src/features/fileWatchers.ts:377:5: US3 -> 90 definitions
+apps/vscode/src/features/fileWatchers.ts:521:5: US5 -> 11 definitions
 apps/vscode/src/features/spec-editor/specEditorProvider.ts:71:17: FR-007 -> 94 definitions
 apps/vscode/src/features/spec-editor/specEditorProvider.ts:102:9: FR-006 -> 104 definitions
 apps/vscode/src/features/spec-editor/specEditorProvider.ts:102:16: FR-007 -> 94 definitions
@@ -114,7 +114,7 @@ apps/vscode/src/features/spec-editor/specEditorProvider.ts:339:62: FR-009 -> 57 
 apps/vscode/src/features/spec-editor/specEditorProvider.ts:471:64: FR-009 -> 57 definitions
 apps/vscode/src/features/spec-viewer/__tests__/convergeResult.test.ts:5:14: T001 -> 147 definitions
 apps/vscode/src/features/spec-viewer/__tests__/convergeResult.test.ts:6:14: T013 -> 59 definitions
-apps/vscode/src/features/spec-viewer/__tests__/convergeResult.test.ts:6:26: US1 -> 132 definitions
+apps/vscode/src/features/spec-viewer/__tests__/convergeResult.test.ts:6:26: US1 -> 134 definitions
 apps/vscode/src/features/spec-viewer/__tests__/convergeResult.test.ts:7:14: T014 -> 51 definitions
 apps/vscode/src/features/spec-viewer/__tests__/convergeResult.test.ts:8:14: T015 -> 45 definitions
 apps/vscode/src/features/spec-viewer/__tests__/convergeResult.test.ts:8:30: SC-002 -> 125 definitions
@@ -139,9 +139,9 @@ apps/vscode/src/features/spec-viewer/__tests__/convergeResult.test.ts:86:55: T01
 apps/vscode/src/features/spec-viewer/__tests__/coverageVerification.test.ts:10:17: FR-1 -> 137 definitions
 apps/vscode/src/features/spec-viewer/__tests__/coverageVerification.test.ts:10:33: T001 -> 147 definitions
 apps/vscode/src/features/spec-viewer/__tests__/documentScanner.test.ts:235:57: FR-004 -> 129 definitions
-apps/vscode/src/features/spec-viewer/__tests__/footerActions.test.ts:85:62: US3 -> 88 definitions
-apps/vscode/src/features/spec-viewer/__tests__/footerActions.test.ts:147:58: US3 -> 88 definitions
-apps/vscode/src/features/spec-viewer/__tests__/messageHandlers.test.ts:1261:57: US3 -> 88 definitions
+apps/vscode/src/features/spec-viewer/__tests__/footerActions.test.ts:85:62: US3 -> 90 definitions
+apps/vscode/src/features/spec-viewer/__tests__/footerActions.test.ts:147:58: US3 -> 90 definitions
+apps/vscode/src/features/spec-viewer/__tests__/messageHandlers.test.ts:1261:57: US3 -> 90 definitions
 apps/vscode/src/features/spec-viewer/__tests__/panelStateComputer.test.ts:236:38: T001 -> 147 definitions
 apps/vscode/src/features/spec-viewer/__tests__/panelStateComputer.test.ts:236:54: T002 -> 143 definitions
 apps/vscode/src/features/spec-viewer/__tests__/panelStateComputer.test.ts:247:64: T006 -> 114 definitions
@@ -172,9 +172,9 @@ apps/vscode/src/features/spec-viewer/__tests__/phaseCalculation.test.ts:106:68: 
 apps/vscode/src/features/spec-viewer/__tests__/phaseCalculation.test.ts:110:59: T900 -> undefined
 apps/vscode/src/features/spec-viewer/__tests__/phaseCalculation.test.ts:110:77: T001 -> 147 definitions
 apps/vscode/src/features/spec-viewer/__tests__/showSpec.test.ts:137:97: T001 -> 147 definitions
-apps/vscode/src/features/spec-viewer/__tests__/showSpec.test.ts:137:103: US1 -> 132 definitions
+apps/vscode/src/features/spec-viewer/__tests__/showSpec.test.ts:137:103: US1 -> 134 definitions
 apps/vscode/src/features/spec-viewer/__tests__/showSpec.test.ts:142:43: T001 -> 147 definitions
-apps/vscode/src/features/spec-viewer/__tests__/showSpec.test.ts:142:49: US1 -> 132 definitions
+apps/vscode/src/features/spec-viewer/__tests__/showSpec.test.ts:142:49: US1 -> 134 definitions
 apps/vscode/src/features/spec-viewer/__tests__/stateDerivation.test.ts:317:72: SC-003 -> 112 definitions
 apps/vscode/src/features/spec-viewer/__tests__/stateDerivation.test.ts:321:67: FR-010 -> 48 definitions
 apps/vscode/src/features/spec-viewer/__tests__/stateDerivation.test.ts:506:22: FR-010 -> 48 definitions
@@ -292,37 +292,37 @@ apps/vscode/src/features/workflows/pipelineResolution.ts:39:54: FR-003 -> 136 de
 apps/vscode/src/features/workflows/projectSteps.ts:11:41: FR-007 -> 94 definitions
 apps/vscode/src/features/workflows/types.ts:190:45: T001 -> 147 definitions
 apps/vscode/src/features/workflows/workflowManager.ts:262:54: FR-007 -> 94 definitions
-apps/vscode/src/speckit/__tests__/detector.test.ts:206:80: US1 -> 132 definitions
-apps/vscode/src/speckit/__tests__/detector.test.ts:214:66: US2 -> 123 definitions
-apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:8:44: US1 -> 132 definitions
-apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:32:33: US2 -> 123 definitions
-apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:36:42: US3 -> 88 definitions
-apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:41:42: US3 -> 88 definitions
-apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:59:61: US3 -> 88 definitions
-apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:74:40: US2 -> 123 definitions
+apps/vscode/src/speckit/__tests__/detector.test.ts:206:80: US1 -> 134 definitions
+apps/vscode/src/speckit/__tests__/detector.test.ts:214:66: US2 -> 125 definitions
+apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:8:44: US1 -> 134 definitions
+apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:32:33: US2 -> 125 definitions
+apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:36:42: US3 -> 90 definitions
+apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:41:42: US3 -> 90 definitions
+apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:59:61: US3 -> 90 definitions
+apps/vscode/src/speckit/__tests__/specKitAgent.test.ts:74:40: US2 -> 125 definitions
 apps/vscode/src/speckit/__tests__/taskProgressService.test.ts:7:22: T001 -> 147 definitions
 apps/vscode/src/speckit/__tests__/taskProgressService.test.ts:8:22: T002 -> 143 definitions
 apps/vscode/src/speckit/__tests__/taskProgressService.test.ts:10:22: T003 -> 142 definitions
 apps/vscode/src/speckit/__tests__/taskProgressService.test.ts:27:22: T001 -> 147 definitions
 apps/vscode/tests/integration/specContextWorkflows.spec.ts:20:46: SC-001 -> 131 definitions
-apps/vscode/tests/integration/specContextWorkflows.spec.ts:20:54: US3 -> 88 definitions
+apps/vscode/tests/integration/specContextWorkflows.spec.ts:20:54: US3 -> 90 definitions
 apps/vscode/tests/integration/specContextWorkflows.spec.ts:51:46: US7 -> 2 definitions
 apps/vscode/tests/integration/specContextWorkflows.spec.ts:51:54: T007 -> 107 definitions
 apps/vscode/tests/unit/spec-viewer/currentDoc.spec.ts:2:34: T002 -> 143 definitions
 apps/vscode/tests/unit/spec-viewer/footerActions.spec.ts:40:29: US6 -> 4 definitions
 apps/vscode/tests/unit/spec-viewer/messageHandlers.spec.ts:137:52: T005 -> 127 definitions
-apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:32:30: US1 -> 132 definitions
-apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:70:29: US2 -> 123 definitions
-apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:89:43: US5 -> 10 definitions
-apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:119:32: US4 -> 27 definitions
+apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:32:30: US1 -> 134 definitions
+apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:70:29: US2 -> 125 definitions
+apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:89:43: US5 -> 11 definitions
+apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:119:32: US4 -> 28 definitions
 apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:265:63: T001 -> 147 definitions
 apps/vscode/tests/unit/spec-viewer/stateDerivation.spec.ts:265:71: T002 -> 143 definitions
-apps/vscode/tests/unit/specs/specContext.spec.ts:31:29: US3 -> 88 definitions
+apps/vscode/tests/unit/specs/specContext.spec.ts:31:29: US3 -> 90 definitions
 apps/vscode/tests/unit/specs/specContext.spec.ts:32:65: FR-013 -> 28 definitions
 apps/vscode/tests/unit/specs/specContext.spec.ts:46:46: FR-005 -> 119 definitions
 apps/vscode/tests/unit/specs/specContext.spec.ts:54:54: FR-012 -> 35 definitions
-apps/vscode/tests/unit/specs/specContext.spec.ts:78:33: US3 -> 88 definitions
-apps/vscode/tests/unit/specs/specContext.spec.ts:131:28: US4 -> 27 definitions
+apps/vscode/tests/unit/specs/specContext.spec.ts:78:33: US3 -> 90 definitions
+apps/vscode/tests/unit/specs/specContext.spec.ts:131:28: US4 -> 28 definitions
 apps/vscode/tests/unit/specs/specContext.spec.ts:153:35: FR-011 -> 40 definitions
 apps/vscode/tests/unit/specs/specContextWriter.spec.ts:31:109: FR-001 -> 137 definitions
 apps/vscode/tests/unit/specs/specContextWriter.spec.ts:31:117: FR-003 -> 136 definitions
@@ -397,13 +397,13 @@ apps/vscode/webview/src/spec-viewer/__tests__/ledgerRefs.test.ts:68:36: T003 -> 
 apps/vscode/webview/src/spec-viewer/__tests__/ledgerRefs.test.ts:83:83: T003 -> 142 definitions
 apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:71:43: T003 -> 142 definitions
 apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:75:51: T003 -> 142 definitions
-apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:116:166: User Story 1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:116:166: User Story 1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:124:30: T001 -> 147 definitions
-apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:124:36: US1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:124:36: US1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:124:50: T002 -> 143 definitions
-apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:124:56: US1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:124:56: US1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:127:23: T001 -> 147 definitions
-apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:127:29: US1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:127:29: US1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/__tests__/messageHandlers.test.ts:128:52: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/components/ActivityPanel.stories.tsx:75:62: T002 -> 143 definitions
 apps/vscode/webview/src/spec-viewer/components/ActivityPanel.stories.tsx:284:17: FR-001 -> 137 definitions
@@ -453,34 +453,34 @@ apps/vscode/webview/src/spec-viewer/components/RunStrip.stories.tsx:58:50: T001 
 apps/vscode/webview/src/spec-viewer/components/RunStrip.stories.tsx:112:106: T013 -> 59 definitions
 apps/vscode/webview/src/spec-viewer/components/RunStrip.stories.tsx:112:114: T014 -> 51 definitions
 apps/vscode/webview/src/spec-viewer/components/RunStrip.stories.tsx:112:122: T015 -> 45 definitions
-apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:5:43: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:6:43: US2 -> 123 definitions
-apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:6:65: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:141:4: US1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:5:43: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:6:43: US2 -> 125 definitions
+apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:6:65: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:141:4: US1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:141:10: SC-001 -> 131 definitions
 apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:187:39: SC-001 -> 131 definitions
-apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:242:4: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:242:10: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:242:4: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:242:10: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:242:16: SC-001 -> 131 definitions
 apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:242:25: SC-002 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:252:4: SC-002 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:289:61: SC-001 -> 131 definitions
 apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:289:70: SC-002 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/components/TaskLine.stories.tsx:347:4: SC-002 -> 125 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:74:38: User Story 1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:76:38: User Story 2 -> 123 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:78:38: User Story 3 -> 88 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:80:38: User Story 4 -> 27 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:82:38: User Story 5 -> 10 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:127:63: User Story 1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:128:66: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:129:74: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:130:63: User Story 2 -> 123 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:131:66: US2 -> 123 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:132:74: US2 -> 123 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:133:63: User Story 3 -> 88 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:134:66: US3 -> 88 definitions
-apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:135:74: US3 -> 88 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:74:38: User Story 1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:76:38: User Story 2 -> 125 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:78:38: User Story 3 -> 90 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:80:38: User Story 4 -> 28 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:82:38: User Story 5 -> 11 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:127:63: User Story 1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:128:66: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:129:74: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:130:63: User Story 2 -> 125 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:131:66: US2 -> 125 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:132:74: US2 -> 125 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:133:63: User Story 3 -> 90 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:134:66: US3 -> 90 definitions
+apps/vscode/webview/src/spec-viewer/components/Toc.stories.tsx:135:74: US3 -> 90 definitions
 apps/vscode/webview/src/spec-viewer/components/__tests__/OverviewDossier.test.tsx:290:42: FR-4 -> 129 definitions
 apps/vscode/webview/src/spec-viewer/components/__tests__/OverviewDossier.test.tsx:296:42: FR-3 -> 136 definitions
 apps/vscode/webview/src/spec-viewer/components/__tests__/OverviewDossier.test.tsx:302:42: FR-1 -> 137 definitions
@@ -561,43 +561,43 @@ apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:19:18: F
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:20:18: NFR-001 -> undefined
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:24:18: SC-001 -> 131 definitions
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:25:18: SC-002 -> 125 definitions
-apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:33:18: User Story 1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:83:10: User Story 1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:33:18: User Story 1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:83:10: User Story 1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:89:89: FR-003 -> 136 definitions
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:93:101: FR-003 -> 136 definitions
-apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:97:10: User Story 2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:97:10: User Story 2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:110:10: FR-003 -> 136 definitions
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:111:10: FR-012 -> 35 definitions
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:121:10: SC-001 -> 131 definitions
-apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:121:78: US1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:121:78: US1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:121:83: FR-003 -> 136 definitions
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:122:10: SC-008 -> 4 definitions
 apps/vscode/webview/src/spec-viewer/markdown/SpecComponents.stories.tsx:132:74: FR-012 -> 35 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:21:22: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:22:22: T002 -> 143 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:24:26: User Story 1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:24:26: User Story 1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:26:22: T010 -> 86 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:27:22: T011 -> 74 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:46:22: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:47:22: T002 -> 143 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:59:14: T001 -> 147 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:59:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:59:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:60:14: T002 -> 143 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:60:26: US2 -> 123 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:62:18: User Story 1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:60:26: US2 -> 125 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:62:18: User Story 1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:64:14: T003 -> 142 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:64:22: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:68:18: User Story 2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:64:22: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:68:18: User Story 2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:74:14: T005 -> 127 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:74:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:74:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:75:14: T006 -> 114 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:75:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:75:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:81:14: T009 -> 92 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:81:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:81:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:82:14: T010 -> 86 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:82:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:82:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:83:14: T011 -> 74 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:83:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:83:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:83:66: T009 -> 92 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:89:14: T014 -> 51 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:98:30: T009 -> 92 definitions
@@ -605,11 +605,11 @@ apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:99:43: 
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:104:43: T009 -> 92 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:65: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:109: T002 -> 143 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:175: User Story 1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:175: User Story 1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:262: T003 -> 142 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:268: US1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:268: US1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:319: T004 -> 136 definitions
-apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:325: US1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/TasksComponents.stories.tsx:109:325: US1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/__tests__/sourceLines.test.ts:35:48: FR-001 -> 137 definitions
 apps/vscode/webview/src/spec-viewer/markdown/__tests__/sourceLines.test.ts:35:66: FR-002 -> 137 definitions
 apps/vscode/webview/src/spec-viewer/markdown/__tests__/sourceLines.test.ts:81:45: T001 -> 147 definitions
@@ -619,7 +619,7 @@ apps/vscode/webview/src/spec-viewer/markdown/__tests__/sourceLines.test.ts:95:38
 apps/vscode/webview/src/spec-viewer/markdown/__tests__/sourceLines.test.ts:95:52: T002 -> 143 definitions
 apps/vscode/webview/src/spec-viewer/markdown/__tests__/sourceLines.test.ts:99:25: T006 -> 114 definitions
 apps/vscode/webview/src/spec-viewer/markdown/__tests__/sourceLines.test.ts:100:40: T006 -> 114 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/Foundations.stories.tsx:16:21: User Story 1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/Foundations.stories.tsx:16:21: User Story 1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/Foundations.stories.tsx:18:8: FR-001 -> 137 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/Foundations.stories.tsx:18:19: SC-001 -> 131 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/Foundations.stories.tsx:18:66: T003 -> 142 definitions
@@ -629,13 +629,13 @@ apps/vscode/webview/src/spec-viewer/markdown/ledger/Foundations.stories.tsx:25:7
 apps/vscode/webview/src/spec-viewer/markdown/ledger/Foundations.stories.tsx:25:35: FR-001 -> 137 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:11:15: FR-001 -> 137 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:11:25: SC-012 -> 599-pipeline-doctor
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:11:35: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:11:42: US-2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:11:35: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:11:42: US-2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:11:50: T003 -> 142 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:17:15: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:17:23: US-1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:18:27: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:18:50: US-1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:17:15: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:17:23: US-1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:18:27: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:18:50: US-1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:29:30: FR-001 -> 137 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:30:30: FR-001 -> 137 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:31:42: FR-001 -> 137 definitions
@@ -649,56 +649,56 @@ apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:57:48
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:58:48: FR-999 -> undefined
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:59:79: FR-999 -> undefined
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:66:34: T003 -> 142 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:76:42: User Story 1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:76:42: User Story 1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:90:70: FR-001 -> 137 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/refs.test.ts:90:81: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:20:14: T001 -> 147 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:20:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:20:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:21:14: T002 -> 143 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:21:26: US2 -> 123 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:23:18: User Story 1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:21:26: US2 -> 125 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:23:18: User Story 1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:25:14: T003 -> 142 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:25:22: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:29:18: User Story 2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:25:22: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:29:18: User Story 2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:35:14: T005 -> 127 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:35:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:35:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:41:14: T009 -> 92 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:41:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:41:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:42:14: T010 -> 86 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:42:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:42:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:42:54: T009 -> 92 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:43:14: T011 -> 74 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:43:26: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:43:26: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:43:42: T009 -> 92 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:55:36: T012 -> 65 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:55:48: US3 -> 88 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:55:48: US3 -> 90 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:56:40: T012 -> 65 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:56:71: US3 -> 88 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:56:71: US3 -> 90 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:61:31: T006a -> undefined
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:76:35: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:76:35: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:86:66: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:86:82: T002 -> 143 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:92:80: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:93:71: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:104:50: T009 -> 92 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:109:47: US1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:109:47: US1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:124:62: FR-1 -> 137 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:124:77: T048a -> undefined
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:124:84: US5 -> 10 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:124:110: User Story 5 -> 10 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:124:84: US5 -> 11 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:124:110: User Story 5 -> 11 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:124:161: T049 -> 2 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:124:167: US5 -> 10 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:127:35: US5 -> 10 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:124:167: US5 -> 11 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:127:35: US5 -> 11 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:136:112: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:181:22: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:185:22: T002 -> 143 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:186:22: T003 -> 142 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:99: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:105: User Story 5 -> 10 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:99: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:105: User Story 5 -> 11 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:177: T001 -> 147 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:183: US1 -> 132 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:183: US1 -> 134 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:199: T002 -> 143 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:205: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:210:205: US2 -> 125 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:221:25: T009 -> 92 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:224:47: T009 -> 92 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:228:42: T009 -> 92 definitions
@@ -709,11 +709,11 @@ apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:237:
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:243:68: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:288:53: T001 -> 147 definitions
 apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:298:72: T001 -> 147 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:306:89: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:307:78: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:307:140: US2 -> 123 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:308:78: US1 -> 132 definitions
-apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:314:39: US2 -> 123 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:306:89: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:307:78: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:307:140: US2 -> 125 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:308:78: US1 -> 134 definitions
+apps/vscode/webview/src/spec-viewer/markdown/ledger/__tests__/tasks.test.ts:314:39: US2 -> 125 definitions
 apps/vscode/webview/src/style-guide/Foundations.stories.tsx:151:228: FR-002 -> 137 definitions
 packages/viewer/src/contract/schemas.ts:34:37: T001 -> 147 definitions
 packages/viewer/src/contract/schemas.ts:34:42: T004 -> 136 definitions
@@ -727,15 +727,15 @@ packages/viewer/src/core/markdown/__tests__/ledgerResearch.test.ts:67:75: FR-003
 packages/viewer/src/core/markdown/__tests__/ledgerResearch.test.ts:137:94: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerResearch.test.ts:320:44: FR-002 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerResearch.test.ts:331:43: FR-002 -> 137 definitions
-packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:18:10: User Story 1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:18:10: User Story 1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:24:65: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:28:101: FR-001 -> 137 definitions
-packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:34:10: User Story 2 -> 123 definitions
+packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:34:10: User Story 2 -> 125 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:47:10: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:48:10: FR-002 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:49:10: FR-009a -> undefined
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:59:10: SC-001 -> 131 definitions
-packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:59:78: US1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:59:78: US1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:59:83: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:60:10: SC-008 -> 4 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:70:74: FR-002 -> 137 definitions
@@ -743,34 +743,34 @@ packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:83:74: T001 -> 14
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:84:87: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:127:47: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:39: T001 -> 147 definitions
-packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:45: US1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:45: US1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:52: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:66: T002 -> 143 definitions
-packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:72: US1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:72: US1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:86: T003 -> 142 definitions
-packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:92: US1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:134:92: US1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:137:45: T001 -> 147 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:137:52: T003 -> 142 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:158:39: T001 -> 147 definitions
-packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:158:45: US1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:158:45: US1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:158:56: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:164:39: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:164:52: FR-031 -> 599-pipeline-doctor
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:165:87: FR-031 -> 599-pipeline-doctor
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:224:58: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:250:38: T001 -> 147 definitions
-packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:250:48: US2 -> 123 definitions
+packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:250:48: US2 -> 125 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:250:63: FR-007 -> 94 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:250:74: SC-002 -> 125 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:250:100: T001 -> 147 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:250:137: FR-007 -> 94 definitions
 packages/viewer/src/core/markdown/__tests__/ledgerSpec.test.ts:250:147: SC-002 -> 125 definitions
-packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:17:55: User Story 1 -> 132 definitions
-packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:21:32: User Story 1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:17:55: User Story 1 -> 134 definitions
+packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:21:32: User Story 1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:36:20: T001 -> 147 definitions
-packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:38:26: User Story 2 -> 123 definitions
+packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:38:26: User Story 2 -> 125 definitions
 packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:46:38: T001 -> 147 definitions
-packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:51:26: User Story 1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:51:26: User Story 1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:53:20: T010 -> 86 definitions
 packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:54:20: T011 -> 74 definitions
 packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:74:49: FR-001 -> 137 definitions
@@ -795,18 +795,18 @@ packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:216:40: T001 -
 packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:216:58: T002 -> 143 definitions
 packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:221:46: T001 -> 147 definitions
 packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:361:42: FR-001 -> 137 definitions
-packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:382:39: User Story 1 -> 132 definitions
-packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:393:39: User Story 1 -> 132 definitions
-packages/viewer/src/core/markdown/__tests__/renderer.test.ts:104:68: US1 -> 132 definitions
-packages/viewer/src/core/markdown/__tests__/renderer.test.ts:104:73: US2 -> 123 definitions
-packages/viewer/src/core/markdown/__tests__/renderer.test.ts:104:78: US3 -> 88 definitions
+packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:382:39: User Story 1 -> 134 definitions
+packages/viewer/src/core/markdown/__tests__/preprocessors.test.ts:393:39: User Story 1 -> 134 definitions
+packages/viewer/src/core/markdown/__tests__/renderer.test.ts:104:68: US1 -> 134 definitions
+packages/viewer/src/core/markdown/__tests__/renderer.test.ts:104:73: US2 -> 125 definitions
+packages/viewer/src/core/markdown/__tests__/renderer.test.ts:104:78: US3 -> 90 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:137:39: T001 -> 147 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:175:27: T008 -> 99 definitions
-packages/viewer/src/core/markdown/__tests__/renderer.test.ts:175:39: US1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/renderer.test.ts:175:39: US1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:179:105: T008 -> 99 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:181:45: T008 -> 99 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:182:44: T008 -> 99 definitions
-packages/viewer/src/core/markdown/__tests__/renderer.test.ts:189:38: US1 -> 132 definitions
+packages/viewer/src/core/markdown/__tests__/renderer.test.ts:189:38: US1 -> 134 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:194:44: T002 -> 143 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:202:46: T001 -> 147 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:209:46: T001 -> 147 definitions
@@ -814,20 +814,20 @@ packages/viewer/src/core/markdown/__tests__/renderer.test.ts:236:86: T001 -> 147
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:242:122: T001 -> 147 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:257:20: T001 -> 147 definitions
 packages/viewer/src/core/markdown/__tests__/renderer.test.ts:258:20: T002 -> 143 definitions
-packages/viewer/src/core/markdown/ledger/primitives.ts:39:6: US1 -> 132 definitions
-packages/viewer/src/core/markdown/ledger/primitives.ts:39:16: US-1 -> 132 definitions
-packages/viewer/src/core/markdown/ledger/specModel.ts:89:45: US2 -> 123 definitions
-packages/viewer/src/core/markdown/ledger/tasksModel.ts:128:18: US1 -> 132 definitions
-packages/viewer/src/core/markdown/ledger/tasksModel.ts:128:24: User Story 5 -> 10 definitions
+packages/viewer/src/core/markdown/ledger/primitives.ts:39:6: US1 -> 134 definitions
+packages/viewer/src/core/markdown/ledger/primitives.ts:39:16: US-1 -> 134 definitions
+packages/viewer/src/core/markdown/ledger/specModel.ts:89:45: US2 -> 125 definitions
+packages/viewer/src/core/markdown/ledger/tasksModel.ts:128:18: US1 -> 134 definitions
+packages/viewer/src/core/markdown/ledger/tasksModel.ts:128:24: User Story 5 -> 11 definitions
 packages/viewer/src/core/markdown/preprocessors.ts:125:53: FR-001 -> 137 definitions
 packages/viewer/src/core/markdown/preprocessors.ts:125:71: SC-001 -> 131 definitions
 packages/viewer/src/core/markdown/preprocessors.ts:126:9: NFR-002 -> undefined
 packages/viewer/src/core/markdown/preprocessors.ts:128:19: T001 -> 147 definitions
 packages/viewer/src/core/phaseCalculation.ts:18:5: FR-007 -> 94 definitions
-packages/viewer/src/core/phaseCalculation.ts:40:12: US2 -> 123 definitions
-packages/viewer/src/core/phaseCalculation.ts:69:12: US2 -> 123 definitions
-packages/viewer/src/core/phaseCalculation.ts:224:12: US1 -> 132 definitions
-packages/viewer/src/core/phaseCalculation.ts:267:8: US1 -> 132 definitions
+packages/viewer/src/core/phaseCalculation.ts:40:12: US2 -> 125 definitions
+packages/viewer/src/core/phaseCalculation.ts:69:12: US2 -> 125 definitions
+packages/viewer/src/core/phaseCalculation.ts:224:12: US1 -> 134 definitions
+packages/viewer/src/core/phaseCalculation.ts:267:8: US1 -> 134 definitions
 packages/viewer/src/core/taskCheckboxes.ts:63:39: T001 -> 147 definitions
 packages/viewer/src/core/timelineEvents.ts:64:54: T001 -> 147 definitions
 packages/viewer/tests/node-import.test.ts:15:48: T001 -> 147 definitions

@@ -5,16 +5,16 @@ defs Entity 370
 defs Fr 653
 defs Nfr 21
 defs Sc 154
-defs Story 92
+defs Story 128
 defs Task 1806
 refs Check 18
 refs Entity 2160
 refs Fr 815
 refs Sc 101
-refs Story 1700
+refs Story 1664
 refs Task 987
 diagnostics ambiguous 58
-diagnostics undefined 446
+diagnostics undefined 398
 
 specs/001-sample-storage/checklists/barcode-status-analysis.md:595:61: ambiguous T227 has 2 definitions: 001-sample-storage/tasks.md:2616, 001-sample-storage/tasks.md:3206
 specs/001-sample-storage/checklists/barcode-status-analysis.md:595:66: ambiguous T277 has 2 definitions: 001-sample-storage/tasks.md:2783, 001-sample-storage/tasks.md:2990
@@ -211,10 +211,6 @@ specs/149-box-plate-hierarchy/research.md:411:3: undefined FR-031 is not defined
 specs/149-box-plate-hierarchy/research.md:416:3: undefined FR-032 is not defined in 149-box-plate-hierarchy
 specs/149-box-plate-hierarchy/spec.md:330:35: undefined FR-033a is not defined in 149-box-plate-hierarchy
 specs/149-box-plate-hierarchy/spec.md:402:9: undefined FR-033a is not defined in 149-box-plate-hierarchy
-specs/788-ogc-788-macro-library/spec.md:27:5: undefined US1 is not defined in 788-ogc-788-macro-library
-specs/788-ogc-788-macro-library/spec.md:44:5: undefined US2 is not defined in 788-ogc-788-macro-library
-specs/788-ogc-788-macro-library/spec.md:59:5: undefined US3 is not defined in 788-ogc-788-macro-library
-specs/788-ogc-788-macro-library/spec.md:77:5: undefined US4 is not defined in 788-ogc-788-macro-library
 specs/OGC-189-lab-units-management/tasks.md:106:134: ambiguous T053 has 2 definitions: OGC-189-lab-units-management/tasks.md:80, OGC-189-lab-units-management/tasks.md:81
 specs/OGC-189-lab-units-management/tasks.md:118:82: ambiguous T053 has 2 definitions: OGC-189-lab-units-management/tasks.md:80, OGC-189-lab-units-management/tasks.md:81
 specs/OGC-189-lab-units-management/tasks.md:16:10: undefined T049 is not defined in OGC-189-lab-units-management
@@ -233,13 +229,6 @@ specs/OGC-62-referred-sample-management/spec-analysis.md:185:82: undefined FR-05
 specs/OGC-62-referred-sample-management/spec-analysis.md:186:92: undefined FR-046 is not defined in OGC-62-referred-sample-management
 specs/OGC-62-referred-sample-management/spec-analysis.md:19:35: undefined FR-042 is not defined in OGC-62-referred-sample-management
 specs/OGC-62-referred-sample-management/spec-analysis.md:19:45: undefined FR-053 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec-analysis.md:216:3: undefined US1 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec-analysis.md:217:3: undefined US2 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec-analysis.md:218:3: undefined US3 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec-analysis.md:219:3: undefined US4 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec-analysis.md:220:3: undefined US5 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec-analysis.md:221:3: undefined US6 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec-analysis.md:222:3: undefined US7 is not defined in OGC-62-referred-sample-management
 specs/OGC-62-referred-sample-management/spec-analysis.md:239:48: undefined FR-050 is not defined in OGC-62-referred-sample-management
 specs/OGC-62-referred-sample-management/spec-analysis.md:361:39: undefined FR-042 is not defined in OGC-62-referred-sample-management
 specs/OGC-62-referred-sample-management/spec-analysis.md:361:49: undefined FR-053 is not defined in OGC-62-referred-sample-management
@@ -261,43 +250,6 @@ specs/OGC-62-referred-sample-management/spec-analysis.md:83:3: undefined FR-050 
 specs/OGC-62-referred-sample-management/spec-analysis.md:83:57: undefined FR-051 is not defined in OGC-62-referred-sample-management
 specs/OGC-62-referred-sample-management/spec-analysis.md:84:28: undefined FR-052 is not defined in OGC-62-referred-sample-management
 specs/OGC-62-referred-sample-management/spec-analysis.md:85:26: undefined FR-053 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:1024:6: undefined US25 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:1052:6: undefined US26 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:1083:6: undefined US27 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:211:6: undefined US1 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:235:6: undefined US2 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:262:6: undefined US3 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:285:6: undefined US4 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:308:6: undefined US5 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:330:6: undefined US6 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:353:6: undefined US7 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:381:6: undefined US8 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:412:6: undefined US9 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:435:6: undefined US10 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:469:6: undefined US11 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:497:6: undefined US12 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:524:6: undefined US13 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:551:6: undefined US14 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:576:6: undefined US15 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:606:6: undefined US16 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:628:6: undefined US17 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:665:6: undefined US18 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:695:6: undefined US19 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:718:6: undefined US20 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:744:6: undefined US21 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:773:6: undefined US21A is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:817:6: undefined US21B is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:841:6: undefined US21C is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:868:6: undefined US21D is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:895:6: undefined US21E is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:921:6: undefined US22 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:957:6: undefined US23 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/spec.md:981:6: undefined US24 is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/unassigned-tests-feature-summary.md:22:3: undefined US21A is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/unassigned-tests-feature-summary.md:28:3: undefined US21B is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/unassigned-tests-feature-summary.md:33:3: undefined US21C is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/unassigned-tests-feature-summary.md:39:3: undefined US21D is not defined in OGC-62-referred-sample-management
-specs/OGC-62-referred-sample-management/unassigned-tests-feature-summary.md:45:3: undefined US21E is not defined in OGC-62-referred-sample-management
 specs/OGC-68-storage-location-crud/MANUAL_TESTING_GUIDE.md:230:28: undefined CHK059 is not defined in OGC-68-storage-location-crud
 specs/OGC-68-storage-location-crud/MANUAL_TESTING_GUIDE.md:230:35: undefined CHK068 is not defined in OGC-68-storage-location-crud
 specs/OGC-68-storage-location-crud/MANUAL_TESTING_GUIDE.md:234:7: undefined CHK059 is not defined in OGC-68-storage-location-crud

@@ -264,6 +264,27 @@ fn is_entity_name(s: &str) -> bool {
     s.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// Whether `rest`, a heading's text after an id like `US1`, makes the heading
+/// the story's own, as in `US1 (P1) - Browse albums`. `US1 Validation`,
+/// `US-021-001: Browse` and `US1-US3: Shared` are headings about something else.
+fn is_story_title(rest: &str) -> bool {
+    // grammar: story-note
+    let rest = rest.trim_start();
+    let rest = match rest.strip_prefix('(').and_then(|r| r.split_once(')')) {
+        Some((_, after)) => after.trim_start(),
+        None => rest,
+    };
+    let Some(title) = rest.strip_prefix(['-', '–', '—', ':']) else {
+        return rest.is_empty();
+    };
+    let glued_number = rest.starts_with('-') && title.starts_with(|c: char| c.is_ascii_digit());
+    let title = title.trim_start();
+    !glued_number
+        && REF
+            .captures(title)
+            .is_none_or(|c| c.get(0).unwrap().start() > 0 || c.name("us").is_none())
+}
+
 struct Fence {
     ch: u8,
     len: usize,
@@ -348,11 +369,14 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                     // grammar: story-heading
                     // grammar: story-title
                     if (2..=4).contains(&level)
-                        && body.as_str().starts_with("User Story")
                         && let Some(c) = REF.captures(body.as_str())
-                        && let (Some(tag), 0) = (c.name("phrase"), c.get(0).unwrap().start())
+                        && let whole = c.get(0).unwrap()
+                        && whole.start() == 0
+                        && c.name("ns").is_none()
+                        && let Some(tag) = c
+                            .name("phrase")
+                            .or(c.name("us").filter(|_| is_story_title(&body.as_str()[whole.end()..])))
                     {
-                        let whole = c.get(0).unwrap();
                         let (s, e) = (body.start(), body.start() + whole.end());
                         let title = body.as_str()[whole.end()..]
                             .trim_start()
@@ -538,6 +562,40 @@ mod tests {
         // SC-001 is cited on the FR-001 line.
         assert_eq!(p.refs.len(), 1);
         assert_eq!(p.refs[0].key, Key::new(Kind::Sc, "1"));
+    }
+
+    #[test]
+    fn story_id_headings_define_stories() {
+        // speckit-companion 407, openelis 788 and OGC-62.
+        let src = "### US1 (P1) — Completion writes back\n\
+### US2 - Insert a phrase (Priority: P1)\n\
+#### US-021A: View tests\n\
+### US4\n";
+        let p = parse(src, FileRole::Spec);
+        let got: Vec<_> = p.defs.iter().map(|d| (d.key.display(), &*d.text)).collect();
+        assert_eq!(
+            got,
+            [
+                ("US1".into(), "(P1) — Completion writes back"),
+                ("US2".into(), "Insert a phrase (Priority: P1)"),
+                ("US21A".into(), "View tests"),
+                ("US4".into(), "")
+            ]
+        );
+        assert!(p.refs.is_empty());
+        assert_eq!(
+            (p.defs[2].range.start.character, p.defs[2].range.end.character),
+            (5, 12)
+        );
+    }
+
+    #[test]
+    fn headings_that_only_mention_a_story_define_nothing() {
+        let src = "### US1 Validation\n### US-021-001: Larger id\n### US1-US3: Shared\n### US1 – US3\n\
+### About US1: notes\n### 001:US1 - Elsewhere\n# US1: Title level\n";
+        assert!(keys(&parse(src, FileRole::Spec)).is_empty());
+        // Only spec.md defines stories.
+        assert!(keys(&parse("### US1: Quickstart\n", FileRole::Other)).is_empty());
     }
 
     #[test]
