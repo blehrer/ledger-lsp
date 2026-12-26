@@ -11,7 +11,7 @@ is authoritative; this page is the short version.
 | `US1` | `spec.md` | `### User Story 1 - Title (Priority: P1)`, `### US1 - Title`, `### US1 (P1) - Title` |
 | Key entity | `spec.md` | `- **Album**: ...` under `### Key Entities` |
 | Entity | `data-model.md` | `## Entity: Album`, ``### `Album` ``, `### PhotoAlbum`, or a heading repeating a key entity |
-| `T001` | `tasks.md` | `- [ ] T001 [P] [US1] ...`, any checkbox state (`[~]`), bold ids |
+| `T001` | `tasks.md` | `- [ ] T001 [P] [US1] ...`, any checkbox state (`[~]`), bold ids. Without a checkbox, only if no line with one has that id: `- T001, T002 can run in parallel` cites them |
 | `CHK001` | `checklists/*.md` | `- [ ] CHK001 ...` |
 
 Each feature is one directory under `specs/`. Numbered (`001-photo-albums`)
