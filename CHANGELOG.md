@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.5.2...ledger-lsp-v0.6.0) (2026-12-26)
+
+
+### Features
+
+* walk from a whole feature, and `ledger-lsp walk` for several steps ([#41](https://github.com/blehrer/ledger-lsp/issues/41)) ([abd0687](https://github.com/blehrer/ledger-lsp/commit/abd06873edea0a0b0a012663363003294a833d44))
+* walk what cites an item, and what it cites, step by step ([#40](https://github.com/blehrer/ledger-lsp/issues/40)) ([c4d2725](https://github.com/blehrer/ledger-lsp/commit/c4d2725ad80f89f8d21b54cd0601b0bae3217d46))
+
 ## [0.5.2](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.5.1...ledger-lsp-v0.5.2) (2026-12-26)
 
 
