@@ -198,7 +198,7 @@ frontend/playwright/tests/foundational/core/pathology-microtomy.spec.ts:44:37: F
 frontend/playwright/tests/foundational/core/pathology-staining-qc.spec.ts:49:61: FR-8.1 -> undefined
 frontend/playwright/tests/foundational/core/pathology-staining-qc.spec.ts:49:71: FR-8.3 -> undefined
 frontend/playwright/tests/foundational/core/pathology-staining-qc.spec.ts:51:24: FR-8.4 -> undefined
-frontend/playwright/tests/foundational/core/qc-dashboard-smoke.spec.ts:4:32: T009 -> 16 definitions
+frontend/playwright/tests/foundational/core/qc-dashboard-smoke.spec.ts:4:32: T009 -> 15 definitions
 frontend/playwright/tests/foundational/core/qc-dashboard-smoke.spec.ts:9:64: T001 -> 17 definitions
 frontend/playwright/tests/foundational/core/qc-dashboard-smoke.spec.ts:9:69: T004 -> 17 definitions
 frontend/playwright/tests/foundational/core/qc-dashboard-smoke.spec.ts:10:34: T005 -> 17 definitions
@@ -206,7 +206,7 @@ frontend/playwright/tests/foundational/core/qc-dashboard-smoke.spec.ts:10:39: T0
 frontend/src/components/admin/ProviderMenu/ProviderMenu.tsx:195:46: FR-9 -> 18 definitions
 frontend/src/components/admin/generalConfig/siteBranding/ColorPickerSection.tsx:7:20: T051 -> 10 definitions
 frontend/src/components/admin/generalConfig/siteBranding/LogoUploadSection.tsx:6:20: T032 -> 13 definitions
-frontend/src/components/admin/generalConfig/siteBranding/LogoUploadSection.tsx:167:24: T064 -> 9 definitions
+frontend/src/components/admin/generalConfig/siteBranding/LogoUploadSection.tsx:167:24: T064 -> 8 definitions
 frontend/src/components/admin/generalConfig/siteBranding/SiteBrandingConfig.tsx:6:20: T021 -> 14 definitions
 frontend/src/components/admin/generalConfig/siteBranding/SiteBrandingConfig.tsx:138:22: T073 -> 7 definitions
 frontend/src/components/admin/generalConfig/siteBranding/SiteBrandingConfig.tsx:184:22: T073 -> 7 definitions
@@ -221,12 +221,12 @@ frontend/src/components/admin/generalConfig/siteBranding/__tests__/ColorPickerSe
 frontend/src/components/admin/generalConfig/siteBranding/__tests__/ColorPickerSection.test.tsx:134:22: T049 -> 10 definitions
 frontend/src/components/admin/generalConfig/siteBranding/__tests__/ColorPickerSection.test.tsx:152:22: T055 -> 8 definitions
 frontend/src/components/admin/generalConfig/siteBranding/__tests__/ColorPickerSection.test.tsx:171:22: T055 -> 8 definitions
-frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:8:20: T028 -> 15 definitions
-frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:80:22: T028 -> 15 definitions
-frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:93:22: T028 -> 15 definitions
-frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:113:22: T028 -> 15 definitions
-frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:133:22: T028 -> 15 definitions
-frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:153:22: T028 -> 15 definitions
+frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:8:20: T028 -> 14 definitions
+frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:80:22: T028 -> 14 definitions
+frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:93:22: T028 -> 14 definitions
+frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:113:22: T028 -> 14 definitions
+frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:133:22: T028 -> 14 definitions
+frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:153:22: T028 -> 14 definitions
 frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:193:22: T037 -> 13 definitions
 frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:211:22: T037 -> 13 definitions
 frontend/src/components/admin/generalConfig/siteBranding/__tests__/LogoUploadSection.test.tsx:231:22: T037 -> 13 definitions
@@ -237,6 +237,6 @@ frontend/src/components/admin/generalConfig/siteBranding/__tests__/SiteBrandingC
 frontend/src/components/admin/generalConfig/siteBranding/__tests__/SiteBrandingConfig.test.tsx:192:22: T019 -> 12 definitions
 frontend/src/components/admin/generalConfig/siteBranding/__tests__/SiteBrandingConfig.test.tsx:211:22: T070 -> 9 definitions
 frontend/src/components/admin/generalConfig/siteBranding/__tests__/SiteBrandingConfig.test.tsx:251:22: T070 -> 9 definitions
-frontend/src/components/admin/generalConfig/siteBranding/__tests__/SiteBrandingConfig.test.tsx:280:22: T075 -> 7 definitions
+frontend/src/components/admin/generalConfig/siteBranding/__tests__/SiteBrandingConfig.test.tsx:280:22: T075 -> 6 definitions
 frontend/src/components/provider/providerDisplayName.ts:5:31: FR-11 -> 18 definitions
 frontend/src/components/provider/providerDisplayName.ts:64:61: FR-7 -> 18 definitions

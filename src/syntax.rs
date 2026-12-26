@@ -3,6 +3,7 @@
 //! Each `// grammar: <rule>` marker names the production the code next to it
 //! implements. The `grammar_rules` test keeps markers and productions in step.
 
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use crate::lsp::Range;
@@ -211,7 +212,7 @@ static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ {0,3}(#{1,6})[
 // grammar: bold-close
 static ITEM_ID: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
-        r"^(?:[ \t]*(?:[-*+]|[0-9]+\.)[ \t]+(?:\[[^\]]\][ \t]+)?(?:\*\*)?",
+        r"^(?:[ \t]*(?:[-*+]|[0-9]+\.)[ \t]+(?P<box>\[[^\]]\][ \t]+)?(?:\*\*)?",
         r"| {0,3}#{2,6}[ \t]+(?:\*\*)?",
         r"|[ \t]*\*\*)",
         r"(?P<id>(?:N?FR|SC)-[0-9]+(?:\.[0-9]+)*[a-z]?|T[0-9]{3,}[a-z]?|CHK[0-9]{3,})\b(?:\*\*)?[ \t]*:?[ \t]*",
@@ -334,6 +335,53 @@ struct Fence {
     start: u32,
 }
 
+impl Fence {
+    /// The fence that `line` opens, if it opens one.
+    fn open(line: &str, no: u32) -> Option<Fence> {
+        // grammar: backtick-info
+        let c = FENCE_OPEN
+            .captures(line)
+            .filter(|c| !(c[1].starts_with('`') && line[c.get(1).unwrap().end()..].contains('`')))?;
+        let marker = &c[1];
+        Some(Fence {
+            ch: marker.as_bytes()[0],
+            len: marker.len(),
+            mermaid: c[2].eq_ignore_ascii_case("mermaid"),
+            start: no,
+        })
+    }
+
+    fn is_closed_by(&self, line: &str) -> bool {
+        // grammar: fence-close
+        let t = line.trim_start_matches(' ');
+        let indent = line.len() - t.len();
+        let run = t.bytes().take_while(|&b| b == self.ch).count();
+        indent <= 3 && run >= self.len && t[run..].trim().is_empty()
+    }
+}
+
+/// The tasks that have an item with a checkbox. Another line that starts with
+/// the id of one, such as `- T004, T005 can run in parallel`, only cites it.
+fn checkbox_tasks(text: &str) -> HashSet<Key> {
+    // grammar: task-mention
+    let mut found = HashSet::new();
+    let mut fence: Option<Fence> = None;
+    for (no, line) in (0u32..).zip(text::lines(text)) {
+        if let Some(f) = &fence {
+            if f.is_closed_by(line) {
+                fence = None;
+            }
+        } else if let Some(f) = Fence::open(line, no) {
+            fence = Some(f);
+        } else if let Some(c) = ITEM_ID.captures(line)
+            && c.name("box").is_some()
+        {
+            found.extend(key_of_id(&c["id"]));
+        }
+    }
+    found
+}
+
 // grammar: document
 // grammar: line
 // grammar: other-line
@@ -346,6 +394,10 @@ struct Fence {
 // grammar: definition-text
 pub fn parse(text: &str, role: FileRole) -> Parsed {
     let mut out = Parsed::default();
+    let checked = match role {
+        FileRole::Tasks => checkbox_tasks(text),
+        _ => HashSet::new(),
+    };
     let mut fence: Option<Fence> = None;
     // Level of the open "Key Entities" heading, if any.
     let mut entities_level: Option<usize> = None;
@@ -354,12 +406,8 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
         let no = no as u32;
 
         if let Some(f) = &fence {
-            // grammar: fence-close
             // grammar: fence-body
-            let t = line.trim_start_matches(' ');
-            let indent = line.len() - t.len();
-            let run = t.bytes().take_while(|&b| b == f.ch).count();
-            if indent <= 3 && run >= f.len && t[run..].trim().is_empty() {
+            if f.is_closed_by(line) {
                 if f.mermaid {
                     out.skipped.push((f.start, no));
                 }
@@ -370,18 +418,8 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
             continue;
         }
 
-        // grammar: backtick-info
-        if let Some(c) = FENCE_OPEN
-            .captures(line)
-            .filter(|c| !(c[1].starts_with('`') && line[c.get(1).unwrap().end()..].contains('`')))
-        {
-            let marker = &c[1];
-            fence = Some(Fence {
-                ch: marker.as_bytes()[0],
-                len: marker.len(),
-                mermaid: c[2].eq_ignore_ascii_case("mermaid"),
-                start: no,
-            });
+        if let Some(f) = Fence::open(line, no) {
+            fence = Some(f);
             continue;
         }
 
@@ -470,7 +508,9 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                 let key = key_of_id(id.as_str());
                 let wanted = match (&key, role) {
                     (Some(k), FileRole::Spec) => matches!(k.kind, Kind::Fr | Kind::Nfr | Kind::Sc),
-                    (Some(k), FileRole::Tasks) => k.kind == Kind::Task,
+                    (Some(k), FileRole::Tasks) => {
+                        k.kind == Kind::Task && (c.name("box").is_some() || !checked.contains(k))
+                    }
                     (Some(k), FileRole::Checklist) => k.kind == Kind::Check,
                     _ => false,
                 };
@@ -681,6 +721,20 @@ mod tests {
             ]
         );
         assert_eq!(&*p.defs[0].text, "Create model for FR-001 and US2");
+    }
+
+    #[test]
+    fn a_line_about_a_checkbox_task_does_not_define_it() {
+        let text = "- [ ] T001 One\n- [x] **T002** Two\n\n- T001, T002 can run in parallel\n**T001-T003** are first\n\
+                    - T003 No checkbox anywhere\n```\n- [ ] T004 In a fence\n```\n- T004 Four\n";
+        let p = parse(text, FileRole::Tasks);
+        let defs: Vec<_> = p.defs.iter().map(|d| (d.key.display(), d.range.start.line)).collect();
+        let want = [("T001", 0), ("T002", 1), ("T003", 5), ("T004", 9)];
+        assert_eq!(defs, want.map(|(k, l)| (k.to_string(), l)));
+        let refs: Vec<_> = p.refs.iter().map(|r| (r.key.display(), r.range.start.line)).collect();
+        let want = [("T001", 3), ("T002", 3), ("T001", 4), ("T003", 4), ("T004", 7)];
+        assert_eq!(refs, want.map(|(k, l)| (k.to_string(), l)));
+        assert_eq!(p.spans.len(), 1, "T001-T003 covers T002");
     }
 
     #[test]
