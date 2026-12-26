@@ -54,6 +54,13 @@ traderX 30 ms, spring-react-demo 6 ms. A tool call by an agent takes
 seconds, so a few hundred milliseconds is not what an agent notices; the
 spec's first figure, 100 ms, could not be met with indexing included.
 
+**Update, 2026-12-26 (spec 003)**: definitions are only in `specs/`, so
+`def`, `hover`, `complete` and `ids` index that directory. `refs` also needs
+the citations in code (FR-002, 003:FR-006). Indexing every code file took
+550 ms on speckit-companion, so it reads them all and parses only those whose
+raw text holds the asked id or a range over it, on a second thread beside the
+index of `specs/`.
+
 **Alternatives considered**:
 - A cache on disk, or a background server the CLI talks to: faster, but
   invalidation and lifetime are a feature of their own. Revisit if a

@@ -314,6 +314,13 @@ impl Workspace {
         changed
     }
 
+    /// Adds the files of `code`, an index of code files outside every feature.
+    /// They belong to no feature, so there is none to rebuild.
+    pub fn add_code(&mut self, code: Workspace) {
+        debug_assert!(code.features.is_empty() && code.files.values().all(|f| f.loc.feature.is_none()));
+        self.files.extend(code.files);
+    }
+
     /// Drops `path` from the index. Returns the same as [`Self::update`].
     pub fn remove(&mut self, path: &Path) -> bool {
         let had_defs = self.defs(path).next().is_some();
@@ -643,9 +650,19 @@ impl Workspace {
         for p in self.paths_in_root(&loc.root) {
             let home = self.files[p].loc.feature.as_ref();
             let homeless = home.is_none_or(|d| !self.features.contains_key(d));
-            for r in self.refs(p).filter(|r| kinds.contains(&r.key)) {
+            let between = self.files[p].parsed.spans.iter().flat_map(|s| {
+                kinds.iter().filter(|k| s.covers(k)).map(|&k| Ref {
+                    key: k.clone(),
+                    namespace: s.namespace.clone(),
+                    range: s.range,
+                    role: Role::Plain,
+                })
+            });
+            let between: Vec<Ref> = between.collect();
+            for r in self.refs(p).chain(&between).filter(|r| kinds.contains(&r.key)) {
                 let found = if homeless && r.namespace.is_none() {
-                    *bare.entry(&r.key).or_insert_with(|| cites(p, r))
+                    let key = kinds.get(&r.key).unwrap();
+                    *bare.entry(key).or_insert_with(|| cites(p, r))
                 } else {
                     cites(p, r)
                 };
@@ -1406,6 +1423,39 @@ mod tests {
 
     fn at(line: u32, ch: u32) -> Position {
         Position::new(line, ch)
+    }
+
+    #[test]
+    fn references_include_ranges_that_cover_the_id() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "- **FR-001**: a\n- **FR-002**: b\n- **FR-004**: d\n",
+            ),
+            ("/r/specs/001-a/plan.md", "Covers FR-001 to FR-004.\n"),
+            ("/r/specs/002-b/spec.md", "- **FR-002**: other\n"),
+            (
+                "/r/specs/002-b/plan.md",
+                "001:FR-001 to 001:FR-004, and FR-001 to FR-004\n",
+            ),
+        ]);
+        let spec = Path::new("/r/specs/001-a/spec.md");
+        let got: Vec<_> = ws
+            .references(spec, at(1, 5), false)
+            .into_iter()
+            .map(|(p, r)| (p.to_str().unwrap().to_string(), r.start.character, r.end.character))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("/r/specs/001-a/plan.md".to_string(), 7, 23),
+                ("/r/specs/002-b/plan.md".to_string(), 0, 24)
+            ]
+        );
+        // FR-003 is a gap, which a range may have.
+        assert!(ws.diagnostics(Path::new("/r/specs/001-a/plan.md")).is_empty());
+        // Between the ends there is no id to hover on.
+        assert!(ws.hover(Path::new("/r/specs/001-a/plan.md"), at(0, 14)).is_none());
     }
 
     #[test]

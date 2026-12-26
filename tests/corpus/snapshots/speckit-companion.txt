@@ -3,15 +3,15 @@ features 146
 defs Entity 466
 defs Fr 1254
 defs Sc 512
-defs Story 388
+defs Story 396
 defs Task 1949
 refs Entity 298
 refs Fr 897
 refs Sc 157
-refs Story 1912
+refs Story 1904
 refs Task 1333
 diagnostics ambiguous 17
-diagnostics undefined 21
+diagnostics undefined 3
 
 specs/008-spec-viewer-ux/tasks.md:162:31: ambiguous T001 has 2 definitions: 008-spec-viewer-ux/tasks.md:34, 008-spec-viewer-ux/tasks.md:247
 specs/008-spec-viewer-ux/tasks.md:177:47: ambiguous T001 has 2 definitions: 008-spec-viewer-ux/tasks.md:34, 008-spec-viewer-ux/tasks.md:247
@@ -27,24 +27,6 @@ specs/008-spec-viewer-ux/tasks.md:251:43: ambiguous T001 has 2 definitions: 008-
 specs/060-spec-context-tracking/tasks.md:144:12: undefined T034 is not defined in 060-spec-context-tracking
 specs/095-fix-tasks-card-concerns/plan.md:21:261: undefined FR-013 is not defined in 095-fix-tasks-card-concerns
 specs/095-fix-tasks-card-concerns/tasks.md:19:348: undefined FR-013 is not defined in 095-fix-tasks-card-concerns
-specs/407-fold-back-on-complete/spec.md:17:5: undefined US2 is not defined in 407-fold-back-on-complete
-specs/407-fold-back-on-complete/spec.md:26:5: undefined US3 is not defined in 407-fold-back-on-complete
-specs/407-fold-back-on-complete/spec.md:9:5: undefined US1 is not defined in 407-fold-back-on-complete
-specs/407-fold-back-on-complete/tasks.md:15:30: undefined US1 is not defined in 407-fold-back-on-complete
-specs/407-fold-back-on-complete/tasks.md:3:22: undefined US2 is not defined in 407-fold-back-on-complete
-specs/407-fold-back-on-complete/tasks.md:8:28: undefined US1 is not defined in 407-fold-back-on-complete
-specs/407-fold-back-on-complete/tasks.md:8:33: undefined US2 is not defined in 407-fold-back-on-complete
-specs/407-fold-back-on-complete/tasks.md:8:38: undefined US3 is not defined in 407-fold-back-on-complete
-specs/535-surface-install-companion/spec.md:13:5: undefined US1 is not defined in 535-surface-install-companion
-specs/535-surface-install-companion/spec.md:23:5: undefined US2 is not defined in 535-surface-install-companion
-specs/535-surface-install-companion/spec.md:31:5: undefined US3 is not defined in 535-surface-install-companion
-specs/535-surface-install-companion/spec.md:40:5: undefined US4 is not defined in 535-surface-install-companion
-specs/535-surface-install-companion/spec.md:49:5: undefined US5 is not defined in 535-surface-install-companion
-specs/535-surface-install-companion/tasks.md:11:45: undefined US1 is not defined in 535-surface-install-companion
-specs/535-surface-install-companion/tasks.md:17:45: undefined US2 is not defined in 535-surface-install-companion
-specs/535-surface-install-companion/tasks.md:21:41: undefined US3 is not defined in 535-surface-install-companion
-specs/535-surface-install-companion/tasks.md:25:46: undefined US4 is not defined in 535-surface-install-companion
-specs/535-surface-install-companion/tasks.md:29:48: undefined US5 is not defined in 535-surface-install-companion
 specs/597-activation-funnel/checklists/requirements.md:16:158: ambiguous FR-016 has 2 definitions: 597-activation-funnel/spec.md:137, 597-activation-funnel/spec.md:181
 specs/597-activation-funnel/contracts/telemetry-events.md:45:127: ambiguous FR-016 has 2 definitions: 597-activation-funnel/spec.md:137, 597-activation-funnel/spec.md:181
 specs/597-activation-funnel/plan.md:95:123: ambiguous FR-016 has 2 definitions: 597-activation-funnel/spec.md:137, 597-activation-funnel/spec.md:181

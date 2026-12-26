@@ -12,6 +12,7 @@ use std::process::ExitCode;
 use crate::lsp::{Position, Range};
 use serde_json::{Value, json};
 
+use crate::syntax::{self, FileRole, Key, Kind};
 use crate::text;
 use crate::workspace::{Feature, Resolution, Workspace};
 
@@ -213,7 +214,7 @@ fn find_root(dir: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// Indexes the `specs/` directory under `root`.
+/// Indexes a `specs/` directory, where everything a query can name is defined.
 fn index(specs: &Path) -> Workspace {
     let mut ws = Workspace::new();
     crate::server::scan(&mut ws, specs);
@@ -272,7 +273,15 @@ fn query(cmd: &str, args: &[String]) -> Result<(Answer, bool), String> {
         .map_err(|e| e.to_string())?;
     let root = find_root(&cwd).ok_or("no specs/ directory above the working directory")?;
     let specs = root.join("specs");
-    let mut ws = index(&specs);
+    let mut ws = if cmd == "refs" {
+        // A bare word is an entity name, which code cites as `001:Album`.
+        let parsed = syntax::parse(&a.arg, FileRole::Other).refs;
+        let key = parsed.first().map(|r| r.key.clone());
+        let key = key.unwrap_or_else(|| Key::new(Kind::Entity, a.arg.as_str()));
+        crate::server::scan_for(&root, &specs, &key)
+    } else {
+        index(&specs)
+    };
     let mut answer = Answer {
         cmd: cmd.to_string(),
         status: Status::Found,

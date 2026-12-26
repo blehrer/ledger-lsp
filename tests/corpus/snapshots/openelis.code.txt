@@ -1,173 +1,173 @@
-frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:13:4: User Story 1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:64:8: User Story 1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:66:7: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:74:6: User Story 1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:92:31: US1 -> 17 definitions
+frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:13:4: User Story 1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:64:8: User Story 1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:66:7: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:74:6: User Story 1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:92:31: US1 -> 19 definitions
 frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:92:37: FR-001 -> 18 definitions
 frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:92:44: FR-002 -> 19 definitions
 frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:118:130: FR-001 -> 18 definitions
 frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:118:138: FR-002 -> 19 definitions
 frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:118:146: FR-002c -> OGC-284-barcode-label-quantity-management
-frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:122:31: US1 -> 17 definitions
+frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:122:31: US1 -> 19 definitions
 frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:122:37: FR-002c -> OGC-284-barcode-label-quantity-management
 frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:131:92: FR-001 -> 18 definitions
 frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:131:100: FR-002 -> 19 definitions
 frontend/playwright/tests/demo/core/ogc-284-barcode-workflow.spec.ts:131:108: FR-003 -> 19 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:8:46: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:17:9: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:25:10: User Story 1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:30:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:35:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:39:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:50:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:54:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:68:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:74:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:78:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:86:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:90:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:95:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:99:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:111:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:114:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:121:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:30:37: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:30:41: US5 -> 9 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:61:9: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:67:10: User Story 2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:72:22: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:77:28: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:81:22: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:86:28: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:90:22: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:100:28: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:104:22: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:108:28: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:112:22: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:119:28: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:124:9: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:130:10: User Story 3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:141:22: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:161:28: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:165:9: US4 -> 13 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:171:10: User Story 4 -> 13 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:182:22: US4 -> 13 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:188:28: US4 -> 13 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:192:9: US5 -> 9 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:197:25: User Story 5 -> 9 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:206:22: US5 -> 9 definitions
-frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:210:28: US5 -> 9 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:124:9: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:137:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:142:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:146:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:149:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:153:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:163:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:167:22: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:174:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:178:22: US1 -> 17 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:8:46: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:17:9: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:25:10: User Story 1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:30:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:35:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:39:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:50:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:54:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:68:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:74:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:78:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:86:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:90:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:95:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:99:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:111:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:114:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-306-calendar-management.spec.ts:121:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:30:37: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:30:41: US5 -> 10 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:61:9: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:67:10: User Story 2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:72:22: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:77:28: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:81:22: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:86:28: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:90:22: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:100:28: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:104:22: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:108:28: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:112:22: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:119:28: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:124:9: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:130:10: User Story 3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:141:22: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:161:28: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:165:9: US4 -> 15 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:171:10: User Story 4 -> 15 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:182:22: US4 -> 15 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:188:28: US4 -> 15 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:192:9: US5 -> 10 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:197:25: User Story 5 -> 10 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:206:22: US5 -> 10 definitions
+frontend/playwright/tests/demo/core/ogc-307-tat-report.spec.ts:210:28: US5 -> 10 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:124:9: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:137:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:142:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:146:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:149:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:153:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:163:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:167:22: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:174:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:178:22: US1 -> 19 definitions
 frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:178:55: FR-013 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:182:28: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:187:9: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:187:13: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:204:22: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:206:28: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:210:22: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:214:28: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:10:6: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:11:6: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:12:6: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:94:8: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:96:7: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:104:6: User Story 1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:112:31: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:130:31: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:144:31: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:174:8: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:176:7: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:182:6: User Story 2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:190:31: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:201:31: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:229:31: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:239:31: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:259:31: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:303:8: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:305:7: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:311:6: User Story 3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:319:31: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:330:31: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:348:31: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:357:35: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:379:31: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:396:6: US1 -> 17 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:396:32: US2 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:396:50: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:401:16: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:6:10: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:23:51: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:24:9: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:48:22: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:63:28: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:68:22: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:78:28: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:82:22: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:106:28: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:110:22: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:117:28: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:5:63: US9 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:5:67: US12 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:9:6: US11 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:9:34: US10 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:10:19: US9 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:10:55: US12 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:18:62: US9 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:18:66: US12 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:19:9: US9 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:19:13: US12 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:28:60: US9 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:28:64: US12 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:43:22: US11 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:49:28: US11 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:53:22: US10 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:63:28: US10 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:85:28: US10 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:89:22: US9 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:99:28: US9 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:103:22: US12 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:109:28: US12 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:5:44: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:17:55: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:18:9: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:42:22: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:48:28: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:52:22: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:61:28: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:65:22: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:93:28: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:5:55: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:5:59: US6 -> 6 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:8:5: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:8:63: US4 -> 13 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:9:13: US5 -> 9 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:9:31: US6 -> 6 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:17:16: US7 -> 5 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:17:42: US8 -> OGC-949-unified-test-catalog
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:19:54: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:19:58: US6 -> 6 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:20:9: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:20:13: US6 -> 6 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:33:22: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:40:28: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:44:22: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:51:28: US3 -> 16 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:55:22: US4 -> 13 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:60:28: US4 -> 13 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:64:22: US5 -> 9 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:70:28: US5 -> 9 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:74:28: US5 -> 9 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:78:22: US6 -> 6 definitions
-frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:83:28: US6 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:182:28: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:187:9: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:187:13: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:204:22: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:206:28: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:210:22: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-585-vector-surveillance.spec.ts:214:28: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:10:6: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:11:6: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:12:6: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:94:8: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:96:7: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:104:6: User Story 1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:112:31: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:130:31: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:144:31: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:174:8: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:176:7: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:182:6: User Story 2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:190:31: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:201:31: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:229:31: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:239:31: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:259:31: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:303:8: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:305:7: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:311:6: User Story 3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:319:31: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:330:31: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:348:31: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:357:35: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:379:31: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:396:6: US1 -> 19 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:396:32: US2 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:396:50: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-62-shipment-workflow.spec.ts:401:16: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:6:10: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:23:51: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:24:9: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:48:22: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:63:28: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:68:22: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:78:28: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:82:22: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:106:28: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:110:22: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-activation-gate.spec.ts:117:28: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:5:63: US9 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:5:67: US12 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:9:6: US11 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:9:34: US10 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:10:19: US9 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:10:55: US12 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:18:62: US9 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:18:66: US12 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:19:9: US9 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:19:13: US12 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:28:60: US9 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:28:64: US12 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:43:22: US11 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:49:28: US11 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:53:22: US10 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:63:28: US10 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:85:28: US10 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:89:22: US9 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:99:28: US9 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:103:22: US12 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-catalog-sections.spec.ts:109:28: US12 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:5:44: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:17:55: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:18:9: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:42:22: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:48:28: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:52:22: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:61:28: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:65:22: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-sample-storage.spec.ts:93:28: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:5:55: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:5:59: US6 -> 7 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:8:5: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:8:63: US4 -> 15 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:9:13: US5 -> 10 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:9:31: US6 -> 7 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:17:16: US7 -> 6 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:17:42: US8 -> 2 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:19:54: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:19:58: US6 -> 7 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:20:9: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:20:13: US6 -> 7 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:33:22: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:40:28: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:44:22: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:51:28: US3 -> 18 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:55:22: US4 -> 15 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:60:28: US4 -> 15 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:64:22: US5 -> 10 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:70:28: US5 -> 10 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:74:28: US5 -> 10 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:78:22: US6 -> 7 definitions
+frontend/playwright/tests/demo/core/ogc-949-test-catalog-editor.spec.ts:83:28: US6 -> 7 definitions
 frontend/playwright/tests/foundational/core/ogc-1118-related-tests-ranges.spec.ts:50:18: T1118 -> undefined
 frontend/playwright/tests/foundational/core/ogc-1119-loinc-activation-warning.spec.ts:5:14: FR-16 -> 11 definitions
 frontend/playwright/tests/foundational/core/ogc-1120-sample-type-tests-guard.spec.ts:62:18: T1120 -> undefined

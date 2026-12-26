@@ -172,6 +172,9 @@ fn def_refs_and_hover_match_the_server() {
         (Some("001-photo-albums"), &["User Story 1", "--in", "001"]),
         (Some("001-photo-albums"), &["FR-999", "--in", "001"]),
         (None, &["003:FR-001"]),
+        // Cited in TypeScript, outside specs/ and in a feature's directory.
+        (None, &["001:T002"]),
+        (Some("001-photo-albums"), &["T002", "--in", "001"]),
     ];
     for (feature, args) in cases {
         let reference = args[0];
@@ -244,6 +247,51 @@ fn text_output_is_one_line_per_location() {
         "{}",
         out.stdout
     );
+}
+
+#[test]
+fn refs_lists_citations_in_code() {
+    let root = std::env::temp_dir().join(format!("ledger-refs-code-{}", std::process::id()));
+    let write = |rel: &str, text: &str| {
+        let p = root.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    write(
+        "specs/001-a/spec.md",
+        "- **FR-001**: a\n- **FR-002**: b\n- **FR-003**: c\n",
+    );
+    write(
+        "specs/002-b/spec.md",
+        "- **FR-001**: other\n\n### Key Entities\n\n- **Album**: x\n",
+    );
+    write(
+        "src/x.ts",
+        "// 001:FR-001 here\n// FR-001 bare\n// FR-001 to FR-003\nconst s = '002:Album';\n",
+    );
+    write("src/other.ts", "// 002:FR-001 only\nconst FR = '001:FR-9';\n");
+    // Its nearest specs/ is its own, so it cites that project's FR-001.
+    write("sub/specs/001-a/spec.md", "- **FR-001**: nested\n");
+    write("sub/y.ts", "// 001:FR-001\n");
+    let locs = |args: &[&str]| cli_locs(&run_in(&root, &[&["refs", "--json"], args].concat(), "").json());
+    // The bare ids match both features, so they are listed for each of them.
+    let one = locs(&["001:FR-001"]);
+    let two = locs(&["001:FR-002"]);
+    let album = locs(&["002:Album"]);
+    let bare_album = locs(&["Album", "--in", "002"]);
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        one,
+        [
+            "specs/001-a/spec.md:1:5",
+            "src/x.ts:1:4",
+            "src/x.ts:2:4",
+            "src/x.ts:3:4"
+        ]
+    );
+    assert_eq!(two, ["specs/001-a/spec.md:2:5", "src/x.ts:3:4"]);
+    assert_eq!(album, ["specs/002-b/spec.md:5:5", "src/x.ts:4:12"]);
+    assert_eq!(bare_album, album);
 }
 
 #[test]
