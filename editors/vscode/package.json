@@ -2,7 +2,7 @@
   "name": "ledger-lsp",
   "displayName": "Ledger: SpecKit references",
   "description": "Definitions, references, hover and diagnostics for SpecKit entity references (FR-001, US1, 002:SC-003).",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "publisher": "blehrer",
   "license": "MIT",
   "repository": {
