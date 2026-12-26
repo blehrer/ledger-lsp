@@ -110,11 +110,7 @@ def setup(_args):
         if cpu not in pin:
             fail(f"config.json pins no {tool} for linux/{cpu}")
         url, sha256 = pin[cpu]["url"], pin[cpu]["sha256"]
-        if url.startswith("https://api.github.com/"):
-            # This repository is private, so its release assets come through gh's sign-in.
-            archive = fetch("gh", "api", "-H", "Accept: application/octet-stream", url)
-        else:
-            archive = fetch("curl", "--fail", "--silent", "--show-error", "--location", url)
+        archive = fetch("curl", "--fail", "--silent", "--show-error", "--location", url)
         actual = hashlib.sha256(archive).hexdigest()
         if actual != sha256:
             fail(f"{url} has sha256 {actual}, config.json pins {sha256}")
@@ -252,6 +248,8 @@ def run_agent(task, arm, model, network, log):
                 match event:
                     case {"type": "system", "subtype": "init"}:
                         seen["init"] = event
+                        if why_bad_session(event, arm, model):
+                            docker_quietly("kill", f"{network}-run")  # it would only cost money
                     case {"type": "result"}:
                         seen["result"] = event
                     case {"type": "assistant"}:
@@ -264,13 +262,9 @@ def run_agent(task, arm, model, network, log):
     return seen
 
 
-def why_invalid(seen, arm, model):
-    """Why a run doesn't count (README, Fresh session per task), or None."""
-    init, result = seen["init"], seen["result"]
-    if seen["timed_out"]:
-        return f"no answer in {LIMITS['timeout_minutes']} minutes"
-    if not init:
-        return "no init event"
+def why_bad_session(init, arm, model):
+    """Why a session didn't start as the arm says, or None. On a slow start,
+    Claude Code can open it before the plugin's server is up, without the LSP tool."""
     if sorted(init["tools"]) != sorted([*CONFIG["harness_tools"], *ARMS[arm].get("plugin_tools", [])]):
         return f"tools were {init['tools']}"
     if init["mcp_servers"]:
@@ -283,6 +277,18 @@ def why_invalid(seen, arm, model):
         return f"Claude Code was {init['claude_code_version']}"
     if init["model"] != model:
         return f"the model was {init['model']}"
+    return None
+
+
+def why_invalid(seen, arm, model):
+    """Why a run doesn't count (README, Fresh session per task), or None."""
+    init, result = seen["init"], seen["result"]
+    if seen["timed_out"]:
+        return f"no answer in {LIMITS['timeout_minutes']} minutes"
+    if not init:
+        return "no init event"
+    if reason := why_bad_session(init, arm, model):
+        return reason
     if not result:
         return "no result event"
     if result["is_error"] and result["subtype"] not in OUT_OF_LIMIT:

@@ -93,10 +93,10 @@ the maintainer's machine or this repository's agent setup put there:
 | Arm | What the agent gets |
 | --- | --- |
 | `bare` | Claude Code as shipped: no added tool or instruction |
-| `commands-pre-003` | the same, with ledger-lsp 0.3.0 on `PATH` and a rule to always use its commands for entity references ([`arms/commands-pre-003.md`](arms/commands-pre-003.md)) |
-| `lsp-tool-pre-003` | the same, with ledger-lsp 0.3.0 as Claude Code's language server for Markdown ([`plugins/ledger-lsp`](plugins/ledger-lsp/.lsp.json)) and a rule to always use the `LSP` tool for entity references ([`arms/lsp-tool-pre-003.md`](arms/lsp-tool-pre-003.md)) |
+| `commands-pre-003` | the same, with ledger-lsp 0.4.0 on `PATH` and a rule to always use its commands for entity references ([`arms/commands-pre-003.md`](arms/commands-pre-003.md)) |
+| `lsp-tool-pre-003` | the same, with ledger-lsp 0.4.0 as Claude Code's language server for Markdown ([`plugins/ledger-lsp`](plugins/ledger-lsp/.lsp.json)) and a rule to always use the `LSP` tool for entity references ([`arms/lsp-tool-pre-003.md`](arms/lsp-tool-pre-003.md)) |
 
-ledger-lsp 0.3.0 is the release with the spec 004 queries and without spec
+ledger-lsp 0.4.0 is a release with the spec 004 queries and name search, and without spec
 003. Apart from the web tools, nothing that Claude Code ships is removed or
 replaced in any arm: its own `grep` and `rg` stay, so following the rule is up to the agent. The report counts
 the search commands each arm ran, which shows how often it did.
@@ -104,7 +104,7 @@ the search commands each arm ran, which shows how often it did.
 `config.json` names each arm's tools and plugin, and pins ledger-lsp and Claude Code by
 version and checksum.
 
-Every arm searches the same v0.2.0 checkout; ledger-lsp 0.3.0 is the tool, not
+Every arm searches the same v0.2.0 checkout; ledger-lsp 0.4.0 is the tool, not
 the revision under study, since 0.2.0 has no query commands. The arm with
 spec 003 (FR-013) joins `config.json` when a release has it. All arms are then
 run again together: a comparison is always within one run.
@@ -112,7 +112,7 @@ run again together: a comparison is always within one run.
 ## Running it
 
 The same script runs in GitHub Actions and on a personal machine: Linux or a
-Mac, with Docker 28 or later and a signed-in `gh`. The agents always run in Linux
+Mac, with Docker 28 or later. The agents always run in Linux
 containers, so a Mac with Apple silicon uses the `arm64` Linux pins, not macOS
 builds. The script asks Docker which processor to use.
 

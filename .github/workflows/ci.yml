@@ -199,8 +199,6 @@ jobs:
         with:
           install_args: uv
       - run: mise run test:agents
-        env:
-          GH_TOKEN: ${{ github.token }}
 
   bench:
     name: benchmarks
