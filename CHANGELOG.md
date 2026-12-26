@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.4.0...ledger-lsp-v0.5.0) (2026-12-26)
+
+
+### Features
+
+* find references in TypeScript comments and strings ([#28](https://github.com/blehrer/ledger-lsp/issues/28)) ([33fb617](https://github.com/blehrer/ledger-lsp/commit/33fb617a11aa19a1cc2bea64864ef00bd58108f0))
+
 ## [0.4.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.3.0...ledger-lsp-v0.4.0) (2026-12-23)
 
 
