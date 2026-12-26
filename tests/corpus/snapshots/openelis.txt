@@ -6,17 +6,16 @@ defs Fr 653
 defs Nfr 21
 defs Sc 154
 defs Story 128
-defs Task 1806
+defs Task 1751
 refs Check 18
 refs Entity 2160
 refs Fr 815
 refs Sc 101
 refs Story 1664
-refs Task 987
-diagnostics ambiguous 58
+refs Task 1042
+diagnostics ambiguous 17
 diagnostics undefined 398
 
-specs/001-sample-storage/checklists/barcode-status-analysis.md:595:61: ambiguous T227 has 2 definitions: 001-sample-storage/tasks.md:2616, 001-sample-storage/tasks.md:3206
 specs/001-sample-storage/checklists/barcode-status-analysis.md:595:66: ambiguous T277 has 2 definitions: 001-sample-storage/tasks.md:2783, 001-sample-storage/tasks.md:2990
 specs/001-sample-storage/checklists/optional-remediation.md:347:16: ambiguous CHK012 has 3 definitions: 001-sample-storage/checklists/m2-frontend-remediation.md:87, 001-sample-storage/checklists/optional-remediation.md:315, 001-sample-storage/checklists/optional-remediation.md:365
 specs/001-sample-storage/spec.md:583:8: ambiguous US4 has 2 definitions: 001-sample-storage/spec.md:609, 001-sample-storage/spec.md:929
@@ -24,52 +23,17 @@ specs/001-sample-storage/tasks.md:1367:41: ambiguous T204 has 2 definitions: 001
 specs/001-sample-storage/tasks.md:1387:29: ambiguous T205 has 2 definitions: 001-sample-storage/tasks.md:1475, 001-sample-storage/tasks.md:2352
 specs/001-sample-storage/tasks.md:2395:68: ambiguous CHK028 has 2 definitions: 001-sample-storage/checklists/m2-frontend-remediation.md:171, 001-sample-storage/checklists/m2-frontend-remediation.md:194
 specs/001-sample-storage/tasks.md:2416:63: ambiguous CHK028 has 2 definitions: 001-sample-storage/checklists/m2-frontend-remediation.md:171, 001-sample-storage/checklists/m2-frontend-remediation.md:194
-specs/001-sample-storage/tasks.md:249:62: ambiguous T026f has 2 definitions: 001-sample-storage/tasks.md:236, 001-sample-storage/tasks.md:3153
-specs/001-sample-storage/tasks.md:3087:101: ambiguous T152 has 2 definitions: 001-sample-storage/tasks.md:2499, 001-sample-storage/tasks.md:3215
-specs/001-sample-storage/tasks.md:3133:31: ambiguous T025 has 2 definitions: 001-sample-storage/tasks.md:166, 001-sample-storage/tasks.md:3132
+specs/001-sample-storage/tasks.md:3145:3: ambiguous T069 has 2 definitions: 001-sample-storage/tasks.md:1061, 001-sample-storage/tasks.md:1104
 specs/001-sample-storage/tasks.md:3145:8: ambiguous T070 has 2 definitions: 001-sample-storage/tasks.md:1064, 001-sample-storage/tasks.md:1109
-specs/001-sample-storage/tasks.md:3151:57: ambiguous T026f has 2 definitions: 001-sample-storage/tasks.md:236, 001-sample-storage/tasks.md:3153
-specs/001-sample-storage/tasks.md:3161:57: ambiguous T026v has 2 definitions: 001-sample-storage/tasks.md:381, 001-sample-storage/tasks.md:3162
-specs/001-sample-storage/tasks.md:3162:50: ambiguous T026w has 2 definitions: 001-sample-storage/tasks.md:390, 001-sample-storage/tasks.md:3163
 specs/001-sample-storage/tasks.md:3207:20: ambiguous T275 has 2 definitions: 001-sample-storage/tasks.md:2776, 001-sample-storage/tasks.md:2986
 specs/001-sample-storage/tasks.md:3207:26: ambiguous T277 has 2 definitions: 001-sample-storage/tasks.md:2783, 001-sample-storage/tasks.md:2990
 specs/001-sample-storage/tasks.md:3208:25: undefined T296 is not defined in 001-sample-storage
-specs/001-sample-storage/tasks.md:3233:6: ambiguous T008 has 2 definitions: 001-sample-storage/tasks.md:101, 001-sample-storage/tasks.md:3129
-specs/001-sample-storage/tasks.md:3242:6: ambiguous T011 has 2 definitions: 001-sample-storage/tasks.md:120, 001-sample-storage/tasks.md:3130
-specs/001-sample-storage/tasks.md:3256:6: ambiguous T018 has 2 definitions: 001-sample-storage/tasks.md:143, 001-sample-storage/tasks.md:3131
-specs/001-sample-storage/tasks.md:3269:6: ambiguous T033 has 2 definitions: 001-sample-storage/tasks.md:551, 001-sample-storage/tasks.md:3138
-specs/001-sample-storage/tasks.md:3280:6: ambiguous T053 has 2 definitions: 001-sample-storage/tasks.md:634, 001-sample-storage/tasks.md:3139
-specs/001-sample-storage/tasks.md:3290:6: ambiguous T058 has 2 definitions: 001-sample-storage/tasks.md:651, 001-sample-storage/tasks.md:3140
-specs/001-sample-storage/tasks.md:3299:6: ambiguous T099 has 2 definitions: 001-sample-storage/tasks.md:1621, 001-sample-storage/tasks.md:3178
-specs/001-sample-storage/tasks.md:3304:6: ambiguous T102 has 2 definitions: 001-sample-storage/tasks.md:1657, 001-sample-storage/tasks.md:3179
-specs/001-sample-storage/tasks.md:3309:6: ambiguous T105 has 2 definitions: 001-sample-storage/tasks.md:1684, 001-sample-storage/tasks.md:3180
-specs/001-sample-storage/tasks.md:3319:6: ambiguous T121 has 2 definitions: 001-sample-storage/tasks.md:1795, 001-sample-storage/tasks.md:3181
-specs/001-sample-storage/tasks.md:3325:6: ambiguous T125 has 2 definitions: 001-sample-storage/tasks.md:1823, 001-sample-storage/tasks.md:3182
-specs/001-sample-storage/tasks.md:3335:6: ambiguous T161 has 2 definitions: 001-sample-storage/tasks.md:1948, 001-sample-storage/tasks.md:3187
-specs/001-sample-storage/tasks.md:3341:6: ambiguous T165 has 2 definitions: 001-sample-storage/tasks.md:1982, 001-sample-storage/tasks.md:3188
-specs/001-sample-storage/tasks.md:3351:6: ambiguous T174 has 2 definitions: 001-sample-storage/tasks.md:2048, 001-sample-storage/tasks.md:3189
-specs/001-sample-storage/tasks.md:3357:6: ambiguous T178 has 2 definitions: 001-sample-storage/tasks.md:2079, 001-sample-storage/tasks.md:3191
-specs/001-sample-storage/tasks.md:3367:6: ambiguous T184 has 2 definitions: 001-sample-storage/tasks.md:2165, 001-sample-storage/tasks.md:3196
-specs/001-sample-storage/tasks.md:3372:6: ambiguous T191 has 2 definitions: 001-sample-storage/tasks.md:2247, 001-sample-storage/tasks.md:3199
-specs/001-sample-storage/tasks.md:3379:6: ambiguous T197 has 2 definitions: 001-sample-storage/tasks.md:2291, 001-sample-storage/tasks.md:3201
-specs/001-sample-storage/tasks.md:3389:6: ambiguous T227 has 2 definitions: 001-sample-storage/tasks.md:2616, 001-sample-storage/tasks.md:3206
-specs/001-sample-storage/tasks.md:3395:6: ambiguous T237 has 2 definitions: 001-sample-storage/tasks.md:2672, 001-sample-storage/tasks.md:3207
 specs/001-sample-storage/tasks.md:3398:6: undefined T256 is not defined in 001-sample-storage
-specs/001-sample-storage/tasks.md:3406:6: ambiguous T233 has 2 definitions: 001-sample-storage/tasks.md:2645, 001-sample-storage/tasks.md:3208
 specs/001-sample-storage/tasks.md:3409:6: undefined T296 is not defined in 001-sample-storage
-specs/001-sample-storage/tasks.md:3413:6: ambiguous T240 has 2 definitions: 001-sample-storage/tasks.md:2688, 001-sample-storage/tasks.md:3209
-specs/001-sample-storage/tasks.md:3496:36: ambiguous T008 has 2 definitions: 001-sample-storage/tasks.md:101, 001-sample-storage/tasks.md:3129
-specs/001-sample-storage/tasks.md:3499:36: ambiguous T027 has 2 definitions: 001-sample-storage/tasks.md:528, 001-sample-storage/tasks.md:3133
-specs/001-sample-storage/tasks.md:3516:36: ambiguous T027 has 2 definitions: 001-sample-storage/tasks.md:528, 001-sample-storage/tasks.md:3133
 specs/001-sample-storage/tasks.md:3518:21: ambiguous T067 has 2 definitions: 001-sample-storage/tasks.md:1054, 001-sample-storage/tasks.md:1094
-specs/001-sample-storage/tasks.md:3522:26: ambiguous T227 has 2 definitions: 001-sample-storage/tasks.md:2616, 001-sample-storage/tasks.md:3206
 specs/001-sample-storage/tasks.md:3522:31: ambiguous T277 has 2 definitions: 001-sample-storage/tasks.md:2783, 001-sample-storage/tasks.md:2990
-specs/001-sample-storage/tasks.md:3524:12: ambiguous T137 has 2 definitions: 001-sample-storage/tasks.md:2370, 001-sample-storage/tasks.md:3214
-specs/001-sample-storage/tasks.md:3525:16: ambiguous T144 has 2 definitions: 001-sample-storage/tasks.md:3004, 001-sample-storage/tasks.md:3221
 specs/001-sample-storage/tasks.md:3530:48: undefined US2 is not defined in 001-sample-storage
-specs/001-sample-storage/tasks.md:3543:34: ambiguous T027 has 2 definitions: 001-sample-storage/tasks.md:528, 001-sample-storage/tasks.md:3133
 specs/001-sample-storage/tasks.md:3544:34: ambiguous T067 has 2 definitions: 001-sample-storage/tasks.md:1054, 001-sample-storage/tasks.md:1094
-specs/001-sample-storage/tasks.md:48:98: ambiguous T137 has 2 definitions: 001-sample-storage/tasks.md:2370, 001-sample-storage/tasks.md:3214
 specs/005-eqa-module/addendum/eqa-enrollment-addendum-v3.md:198:6: undefined FR-010.1 is not defined in 005-eqa-module
 specs/005-eqa-module/addendum/eqa-enrollment-addendum-v3.md:207:6: undefined FR-010.2 is not defined in 005-eqa-module
 specs/005-eqa-module/addendum/eqa-enrollment-addendum-v3.md:213:6: undefined FR-010.3 is not defined in 005-eqa-module
@@ -262,11 +226,6 @@ specs/OGC-68-storage-location-crud/MANUAL_TESTING_GUIDE.md:241:7: undefined CHK0
 specs/OGC-68-storage-location-crud/MANUAL_TESTING_GUIDE.md:242:7: undefined CHK066 is not defined in OGC-68-storage-location-crud
 specs/OGC-68-storage-location-crud/MANUAL_TESTING_GUIDE.md:243:7: undefined CHK067 is not defined in OGC-68-storage-location-crud
 specs/OGC-68-storage-location-crud/MANUAL_TESTING_GUIDE.md:245:7: undefined CHK068 is not defined in OGC-68-storage-location-crud
-specs/OGC-68-storage-location-crud/tasks.md:264:17: ambiguous T002 has 2 definitions: OGC-68-storage-location-crud/tasks.md:50, OGC-68-storage-location-crud/tasks.md:279
-specs/OGC-68-storage-location-crud/tasks.md:264:37: ambiguous T009 has 2 definitions: OGC-68-storage-location-crud/tasks.md:75, OGC-68-storage-location-crud/tasks.md:280
-specs/OGC-68-storage-location-crud/tasks.md:271:17: ambiguous T027 has 2 definitions: OGC-68-storage-location-crud/tasks.md:155, OGC-68-storage-location-crud/tasks.md:284
-specs/OGC-68-storage-location-crud/tasks.md:271:46: ambiguous T033 has 2 definitions: OGC-68-storage-location-crud/tasks.md:172, OGC-68-storage-location-crud/tasks.md:285
-specs/OGC-68-storage-location-crud/tasks.md:272:7: ambiguous T041 has 2 definitions: OGC-68-storage-location-crud/tasks.md:200, OGC-68-storage-location-crud/tasks.md:286
 specs/OGC-949-unified-test-catalog/checklists/requirements.md:27:94: undefined SC-000x is not defined in OGC-949-unified-test-catalog
 specs/OGC-949-unified-test-catalog/tasks.md:169:9: undefined T450 is not defined in OGC-949-unified-test-catalog
 specs/OGC-949-unified-test-catalog/tasks.md:174:9: undefined T455 is not defined in OGC-949-unified-test-catalog
