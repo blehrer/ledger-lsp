@@ -108,7 +108,7 @@ description: "Tasks for the Citation Walk"
   - text and JSON output, and every exit status of contracts/walk.md.
 - [x] T027 [US4] In `src/walk.rs`, add the walk of several steps (data-model.md, Walk): breadth first, each item once at its fewest steps, the start left out (FR-010).
 - [x] T028 [US4] In `src/server.rs`, let `scan_for` take several keys, for one scan of the code files after the Markdown walk is known (research R8). `refs` uses it with one.
-- [x] T029 [US4] In `src/query.rs` and `src/main.rs`, add `ledger-lsp walk` by contracts/walk.md: the flags, a feature as the argument, text and JSON output, notes and exit statuses (FR-009).
+- [x] T029 [US4] In `src/query.rs` and `src/main.rs`, add `speckit-ls walk` by contracts/walk.md: the flags, a feature as the argument, text and JSON output, notes and exit statuses (FR-009).
 - [x] T030 [US4] In `benches/lsp.rs`, add `query walk` beside the other commands (research R9).
 
 **Checkpoint**: an agent reaches an item two citations away with one id (SC-005).

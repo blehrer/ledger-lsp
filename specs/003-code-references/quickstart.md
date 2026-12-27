@@ -1,7 +1,7 @@
 # Quickstart: Entity References in Code and Config Files
 
 Validation scenarios for spec 003. Commands run from the repository root
-after `cargo build --release`, with `L=target/release/ledger-lsp`. Region
+after `cargo build --release`, with `L=target/release/speckit-ls`. Region
 rules are in [contracts/code-regions.md](./contracts/code-regions.md), and
 behavior while indexing is in [contracts/server.md](./contracts/server.md).
 
@@ -48,7 +48,7 @@ Automated in `tests/lsp.rs`, over stdio.
 
 ## Story 4: editors
 
-1. `mise run test:nvim`: Neovim (with `NVIM_APPNAME=nvim.ledger-lsp`)
+1. `mise run test:nvim`: Neovim (with `NVIM_APPNAME=nvim.speckit-ls`)
    attaches to a `.py` fixture under the fixture root, hovers on a comment
    citation, and asserts the text. It does not attach to a `.py` file in a
    temporary directory with no `specs/`.
@@ -59,7 +59,7 @@ Automated in `tests/lsp.rs`, over stdio.
 
 1. Start the server on `.corpus/openelis` (`mise run fetch:corpus` now
    fetches whole checkouts). Send `didOpen` for a code file and `hover` on a
-   citation in it before `ledger-lsp indexed` arrives: the hover is answered
+   citation in it before `speckit-ls indexed` arrives: the hover is answered
    and lists the requirement. It is answered again with the same text after
    indexing.
 2. While indexing, change an open document's file on disk and send the

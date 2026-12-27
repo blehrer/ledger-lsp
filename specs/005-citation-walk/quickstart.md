@@ -24,8 +24,8 @@ Expected, over stdio on `tests/fixtures`:
 
 ```bash
 cargo test --test cli walk
-ledger-lsp walk 001:FR-005 --steps 2
-ledger-lsp walk 001 --json
+speckit-ls walk 001:FR-005 --steps 2
+speckit-ls walk 001 --json
 ```
 
 Expected: the same items as the server's, step by step; a circle in the
@@ -56,7 +56,7 @@ Neovim: `:lua vim.lsp.buf.incoming_calls()`, open an entry, `^`, and again.
 
 ## 5. Claude Code
 
-In a session with the ledger-lsp plugin, ask for `incomingCalls` on a
+In a session with the speckit-ls plugin, ask for `incomingCalls` on a
 requirement. Expected: names that identify each item alone, and a second call
 on a listed line that goes one step further. Note which items it uses when a
 start has several (research R2).

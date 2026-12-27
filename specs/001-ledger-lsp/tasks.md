@@ -1,8 +1,8 @@
 ---
-description: "Tasks for Ledger LSP"
+description: "Tasks for speckit-ls"
 ---
 
-# Tasks: Ledger LSP
+# Tasks: speckit-ls
 
 **Input**: Design documents from `/specs/001-ledger-lsp/`
 
@@ -60,4 +60,4 @@ description: "Tasks for Ledger LSP"
 - [x] T025 Docs in `docs/`; `scripts/bench-report.sh` for CI job summaries and release notes (FR-015)
 - [x] T026 Mutation testing task and tests for every surviving mutant that was not dead code (FR-016)
 - [x] T027 Neovim e2e on every version in `editors/nvim/test/versions.txt` in CI (FR-012)
-- [x] T028 `ledger-lsp check --strict`, used by `lint:specs` (FR-017)
+- [x] T028 `speckit-ls check --strict`, used by `lint:specs` (FR-017)

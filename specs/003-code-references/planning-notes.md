@@ -3,7 +3,7 @@
 Inputs for `/speckit-plan`. They are not requirements: the plan's research
 decides each one. Sources:
 - a review of the server's handlers and of tower-lsp 0.20's source, on 2026-12-20;
-- a generic LSP architecture answer from another agent, which the user shared for comment. Only the parts that fit ledger-lsp are kept.
+- a generic LSP architecture answer from another agent, which the user shared for comment. Only the parts that fit speckit-ls are kept.
 
 ## What the server does today
 

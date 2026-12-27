@@ -1,11 +1,11 @@
-# Research: ledger-lsp for Agents
+# Research: speckit-ls for Agents
 
 Decisions for [spec.md](./spec.md). Each has a decision, its reason, and the
 alternatives set aside.
 
 ## R1. Queries are subcommands of the one binary
 
-**Decision**: `ledger-lsp def`, `refs`, `hover`, `ids` and `complete`, next
+**Decision**: `speckit-ls def`, `refs`, `hover`, `ids` and `complete`, next
 to the existing `check`. Each run indexes the repository, answers once and
 exits.
 
@@ -48,7 +48,7 @@ queries as separate processes and reports their p50 and p95 next to the
 LSP operations.
 
 **Rationale**: Measured on 2026-12-20 (release build, 4 cores, 7 runs each)
-with `ledger-lsp check`, which indexes the same way: openelis median
+with `speckit-ls check`, which indexes the same way: openelis median
 112 ms, speckit-companion 103 ms (worst run 182 ms), skills-viewer 57 ms,
 traderX 30 ms, spring-react-demo 6 ms. A tool call by an agent takes
 seconds, so a few hundred milliseconds is not what an agent notices; the
@@ -100,7 +100,7 @@ the distinction FR-005 asks for.
 ## R6. The edit check is a Claude Code PostToolUse hook
 
 **Decision**: `.claude/settings.json` registers a `PostToolUse` hook with
-matcher `Edit|Write`. It runs `ledger-lsp hook`, which reads the hook's JSON
+matcher `Edit|Write`. It runs `speckit-ls hook`, which reads the hook's JSON
 from stdin, takes `tool_input.file_path`, and does nothing unless that file
 is under a `specs/` directory (FR-008). Otherwise it runs the strict check on
 the root and keeps the diagnostics of the edited feature's files, or of the
@@ -112,8 +112,8 @@ one diagnostic per line in `check`'s form; when there are none, it prints
 nothing. It always exits 0.
 
 In this repository the hook runs the repository's release build
-(`${CLAUDE_PROJECT_DIR}/target/release/ledger-lsp`), so we check with the
-version we are building. Another repository runs the `ledger-lsp` on its
+(`${CLAUDE_PROJECT_DIR}/target/release/speckit-ls`), so we check with the
+version we are building. Another repository runs the `speckit-ls` on its
 PATH (docs/Agent-Setup.md).
 
 **Rationale**: The clarification chose the harness's own hook (spec,
@@ -159,7 +159,7 @@ that changes the server and the CLI together.
 - The harness is Claude Code run headless with streamed JSON output, from
   which tokens and tool calls are counted. Every arm uses the same model,
   named in the results.
-- The bare arm is Claude Code as shipped. The others add a `ledger-lsp`
+- The bare arm is Claude Code as shipped. The others add a `speckit-ls`
   release and a rule to always use it, once through its commands and once
   through Claude Code's `LSP` tool (R9; maintainer's decision, 2026-12-22:
   don't change what Claude Code ships, and leave ast-grep out for now). Pins
@@ -209,7 +209,7 @@ chooses:
 - Nothing found in the docs, the tool's description or the system prompt
   tells Claude to prefer that tool to a text search. A preference is an
   instruction the user writes.
-- ledger-lsp works there: `goToDefinition`, `findReferences` and `hover`
+- speckit-ls works there: `goToDefinition`, `findReferences` and `hover`
   answered correctly for 001:FR-009, and an edit citing an undefined id brought back its
   `undefined` diagnostic. The other operations tried failed with "Method not
   found".
@@ -220,7 +220,7 @@ chooses:
 - `--bare` doesn't offer the `LSP` tool or send the diagnostics, even with the
   plugin loaded and the tool named in `--tools`.
 
-**Rationale**: `ledger-lsp refs 001:FR-009` takes the id itself and prints
+**Rationale**: `speckit-ls refs 001:FR-009` takes the id itself and prints
 each citing line; the `LSP` tool is how Claude Code connects any other language
 server, and adds diagnostics after edits. Which helps more is what the
 benchmark is for. Leaving `--bare` changes the baseline: Claude Code sends a
@@ -240,10 +240,10 @@ namespace that is unique (002's R5), and its container is the feature.
 
 **Rationale**: an agent, or a person in an editor's "go to symbol in
 workspace", often holds an id and no position. Every other LSP request
-ledger-lsp answers needs one. An undefined id finds nothing.
+speckit-ls answers needs one. An undefined id finds nothing.
 
 **Known limit**: Claude Code 2.1.355 shows a symbol's line but not its column,
 so an agent still has to work out the column before it asks for references.
 
-**Alternatives considered**: a query command for it. `ledger-lsp def` and `ids`
+**Alternatives considered**: a query command for it. `speckit-ls def` and `ids`
 already take names.

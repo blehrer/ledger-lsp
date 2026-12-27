@@ -1,9 +1,9 @@
-# Records the ledger-lsp command line: def, refs (a range and a TypeScript
-# comment too), a story defined by its id, complete and check. Needs ledger-lsp on PATH.
+# Records the speckit-ls command line: def, refs (a range and a TypeScript
+# comment too), a story defined by its id, complete and check. Needs speckit-ls on PATH.
 # Run from the repository root: vhs docs/media/cli-demo.tape
 Output docs/media/cli-demo.gif
 
-Require ledger-lsp
+Require speckit-ls
 Set Shell "bash"
 Set FontSize 18
 Set Width 1280
@@ -23,23 +23,23 @@ Show
 
 # Where a requirement is defined.
 Sleep 500ms
-Type "ledger-lsp def 001:FR-002" Enter
+Type "speckit-ls def 001:FR-002" Enter
 Sleep 2.5s
 
 # Every place that cites it, a range over it and TypeScript comments included.
-Type "ledger-lsp refs 001:FR-002" Enter
+Type "speckit-ls refs 001:FR-002" Enter
 Sleep 4s
 
 # A story whose heading starts with its id.
-Type "ledger-lsp refs 004:US1" Enter
+Type "speckit-ls refs 004:US1" Enter
 Sleep 3s
 
 # What a partly typed reference completes to.
-Type "ledger-lsp complete 001:FR-0" Enter
+Type "speckit-ls complete 001:FR-0" Enter
 Sleep 3s
 
 # Every broken reference; exits 1, so it can gate CI. The counts it
 # prints on stderr are left out.
 Type "clear" Enter
-Type "ledger-lsp check 2>/dev/null" Enter
+Type "speckit-ls check 2>/dev/null" Enter
 Sleep 4.5s

@@ -1,13 +1,13 @@
 {
-  "name": "ledger-lsp",
-  "displayName": "Ledger: SpecKit references",
+  "name": "speckit-ls",
+  "displayName": "speckit-ls: SpecKit references",
   "description": "Definitions, references, hover and diagnostics for SpecKit entity references (FR-001, US1, 002:SC-003).",
   "version": "0.7.0",
   "publisher": "blehrer",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/blehrer/ledger-lsp"
+    "url": "https://github.com/blehrer/speckit-ls"
   },
   "engines": {
     "vscode": "^1.90.0"
@@ -23,12 +23,12 @@
   "main": "./out/extension.js",
   "contributes": {
     "configuration": {
-      "title": "Ledger",
+      "title": "speckit-ls",
       "properties": {
-        "ledger.serverPath": {
+        "speckit-ls.serverPath": {
           "type": "string",
           "default": "",
-          "description": "Path to the ledger-lsp binary. Empty uses the bundled binary, then ledger-lsp on PATH."
+          "description": "Path to the speckit-ls binary. Empty uses the bundled binary, then speckit-ls on PATH."
         }
       }
     }

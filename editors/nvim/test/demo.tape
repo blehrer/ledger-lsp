@@ -1,4 +1,4 @@
-# Records ledger-lsp in Neovim: diagnostics, hover, definition, references
+# Records speckit-ls in Neovim: diagnostics, hover, definition, references
 # (from specs and TypeScript), and lookup of an id by name.
 # Run from the repository root: vhs editors/nvim/test/demo.tape
 Output docs/media/nvim-demo.gif
@@ -12,7 +12,7 @@ Set Padding 16
 Set TypingSpeed 60ms
 Set Theme "Catppuccin Mocha"
 
-Env NVIM_APPNAME "nvim.ledger-lsp"
+Env NVIM_APPNAME "nvim.speckit-ls"
 
 # In a copy of the fixture specs, so the workspace is that small project: inside
 # this repository, Neovim takes the repository itself as the root.

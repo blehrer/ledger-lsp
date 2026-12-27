@@ -12,7 +12,7 @@ Set Padding 16
 Set TypingSpeed 50ms
 Set Theme "Catppuccin Mocha"
 
-Env NVIM_APPNAME "nvim.ledger-lsp"
+Env NVIM_APPNAME "nvim.speckit-ls"
 
 # In a copy, so that the workspace is that small project.
 Hide

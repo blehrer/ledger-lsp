@@ -94,7 +94,7 @@ tests/
 ├── lsp.rs              # + completion scenarios (quickstart §1)
 └── corpus.rs           # + round trip (SC-001) and prose (SC-003)
 benches/lsp.rs          # + completion operation
-editors/nvim/lsp/ledger_lsp.lua   # + on_attach enabling vim.lsp.completion
+editors/nvim/lsp/speckit_ls.lua   # + on_attach enabling vim.lsp.completion
 editors/nvim/test/e2e.lua         # + accept a completion item
 editors/vscode/src/test/e2e.ts    # + accept a completion item
 docs/Editor-Setup.md, README.md   # completion; Neovim snippet's on_attach

@@ -1,4 +1,4 @@
-# ledger-lsp
+# speckit-ls
 
 A language server for [Spec Kit](https://github.com/github/spec-kit) entity
 references: definitions, references, hover, diagnostics and completion for `FR-001`,
@@ -6,7 +6,10 @@ references: definitions, references, hover, diagnostics and completion for `FR-0
 namespaced under another one (`002:FR-003`, `002-sharing:FR-003`), and for
 paths to [contract files](docs/Reference-Syntax.md#contracts).
 
-![ledger-lsp in Neovim](docs/media/nvim-demo.gif)
+Formerly `ledger-lsp`; releases up to the rename keep that name. A community
+project, not affiliated with GitHub.
+
+![speckit-ls in Neovim](docs/media/nvim-demo.gif)
 
 **Docs:** [`docs/`](docs/README.md). Benchmarks for each release are in its
 release notes; [Benchmark Method](docs/Benchmark-Method.md) explains them.
@@ -24,28 +27,28 @@ References inside ```` ```mermaid ```` fences are ignored.
 ## Install
 
 Download a binary, or a `.vsix` with the binary bundled, from
-[Releases](https://github.com/blehrer/ledger-lsp/releases), or build it
+[Releases](https://github.com/blehrer/speckit-ls/releases), or build it
 (needs a C compiler, for the bundled parsers):
 
 ```sh
-cargo install --git https://github.com/blehrer/ledger-lsp
+cargo install --git https://github.com/blehrer/speckit-ls
 ```
 
 **Neovim 0.11+** (tested on the newest 0.11, 0.12 and 0.13; see
 [`versions.txt`](editors/nvim/test/versions.txt)): uses the built-in
 `vim.lsp`, no plugin manager needed. Add `editors/nvim` to `runtimepath`, or
-copy [`lsp/ledger_lsp.lua`](editors/nvim/lsp/ledger_lsp.lua) into
-`~/.config/${NVIM_APPNAME:-nvim}/lsp/` and call `vim.lsp.enable('ledger_lsp')`. See
+copy [`lsp/speckit_ls.lua`](editors/nvim/lsp/speckit_ls.lua) into
+`~/.config/${NVIM_APPNAME:-nvim}/lsp/` and call `vim.lsp.enable('speckit_ls')`. See
 [Editor Setup](docs/Editor-Setup.md) for both, and for plugin managers.
 
-**VS Code:** install the `.vsix` for your platform. `ledger.serverPath`
+**VS Code:** install the `.vsix` for your platform. `speckit-ls.serverPath`
 overrides the bundled binary.
 
-**CI:** `ledger-lsp check [DIR]` prints every diagnostic and exits 1 on errors; add `--strict` to fail on warnings too.
+**CI:** `speckit-ls check [DIR]` prints every diagnostic and exits 1 on errors; add `--strict` to fail on warnings too.
 
-![ledger-lsp on the command line](docs/media/cli-demo.gif)
+![speckit-ls on the command line](docs/media/cli-demo.gif)
 
-**Agents:** `ledger-lsp def|refs|hover|complete REF` and `ledger-lsp ids FEATURE` answer from the command line what the server answers in an editor, `ledger-lsp walk REF` lists what cites an item, and what cites that, `ledger-lsp related REF` suggests what may depend on it without citing it (with `--prompt`, as a question for an assistant), and `ledger-lsp hook` shows a Claude Code agent the broken references in a spec it just edited. See [Agent Setup](docs/Agent-Setup.md).
+**Agents:** `speckit-ls def|refs|hover|complete REF` and `speckit-ls ids FEATURE` answer from the command line what the server answers in an editor, `speckit-ls walk REF` lists what cites an item, and what cites that, `speckit-ls related REF` suggests what may depend on it without citing it (with `--prompt`, as a question for an assistant), and `speckit-ls hook` shows a Claude Code agent the broken references in a spec it just edited. See [Agent Setup](docs/Agent-Setup.md).
 
 ## Develop
 

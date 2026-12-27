@@ -44,7 +44,7 @@ description: "Tasks for Related Places"
 
 - [x] T007 [US1] Create `src/related.rs` with the score of research R2 and the grouping of R3 for one entity (data-model.md, Place and Reason; FR-003 to FR-005). Declare it in `src/lib.rs`.
 - [x] T008 [US1] In `src/related.rs`, add a whole feature as the start (research R4), and measure it on the largest corpus repository before going on (SC-004).
-- [x] T009 [US1] In `src/query.rs` and `src/main.rs`, add `ledger-lsp related` with text and JSON output (FR-006).
+- [x] T009 [US1] In `src/query.rs` and `src/main.rs`, add `speckit-ls related` with text and JSON output (FR-006).
 - [x] T010 [US1] Run T006. If fewer than half of the second set's lines are in the first 20 places, stop: record the result in research R8 and ask the maintainer. Do not tune the weights on this set.
 - [x] T011 [US1] In `benches/lsp.rs`, add rows for `related` on an entity and on a feature (FR-013).
 - [x] T012 [US1] Document the command in `docs/Agent-Setup.md`, and record a demo of it in `docs/media/`.
@@ -65,8 +65,8 @@ description: "Tasks for Related Places"
 ### Implementation for User Story 2
 
 - [x] T015 [US2] In `src/prompt.rs`, build the prompt (FR-008, FR-009), and print it from the command.
-- [x] T016 [US2] In `src/server.rs`, add the code action and the `ledger-lsp.prompt` command for clients that opt in. Add the code action to principle IV's list in `.specify/memory/constitution.md`.
-- [x] T017 [P] [US2] In `editors/nvim/lsp/ledger_lsp.lua`, opt in and copy the prompt. Test it in `editors/nvim/test/e2e.lua`.
+- [x] T016 [US2] In `src/server.rs`, add the code action and the `speckit-ls.prompt` command for clients that opt in. Add the code action to principle IV's list in `.specify/memory/constitution.md`.
+- [x] T017 [P] [US2] In `editors/nvim/lsp/speckit_ls.lua`, opt in and copy the prompt. Test it in `editors/nvim/test/e2e.lua`.
 - [x] T018 [P] [US2] In `editors/vscode/src/extension.ts`, do the same. Test it in `editors/vscode/src/test/e2e.ts`.
 - [x] T019 [US2] In `benches/lsp.rs`, add a row for offering the action. Update `docs/Editor-Setup.md`, `docs/Agent-Setup.md` and `docs/LSP-Capabilities.md`, and record a demo.
 

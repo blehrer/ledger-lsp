@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to build and publish, e.g. ledger-lsp-v0.1.0
+        description: Existing release tag to build and publish, e.g. speckit-ls-v0.8.0
         required: true
         type: string
 
@@ -91,9 +91,9 @@ jobs:
       - name: Archive
         shell: bash
         run: |
-          name="ledger-lsp-${TAG#ledger-lsp-}-$TARGET"  # the tag already starts with ledger-lsp-
+          name="speckit-ls-${TAG#speckit-ls-}-$TARGET"  # the tag already starts with speckit-ls-
           mkdir -p dist "$name"
-          cp "target/$TARGET/release/ledger-lsp$EXE" README.md "$name/"
+          cp "target/$TARGET/release/speckit-ls$EXE" README.md "$name/"
           if [ "$RUNNER_OS" = Windows ]; then 7z a "dist/$name.zip" "$name" >/dev/null; else tar czf "dist/$name.tar.gz" "$name"; fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -103,7 +103,7 @@ jobs:
         working-directory: editors/vscode
         run: |
           mkdir -p server
-          cp "../../target/$TARGET/release/ledger-lsp$EXE" server/
+          cp "../../target/$TARGET/release/speckit-ls$EXE" server/
           npm ci --no-audit --no-fund
           npm run compile
           npx vsce package --target "$VSCE_TARGET" -o ../../dist/
@@ -132,7 +132,7 @@ jobs:
       - name: Report
         run: |
           mkdir -p dist
-          v=${TAG#ledger-lsp-}
+          v=${TAG#speckit-ls-}
           cp bench-results/bench.json "dist/bench-$v.json"
           scripts/bench-report.sh "$v" >"dist/bench-$v.md"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -167,7 +167,7 @@ jobs:
         # benchmark section of an earlier run, so a re-run appends it once.
         run: |
           gh release view "$TAG" --json body -q .body >notes.md
-          python3 - notes.md "dist/bench-${TAG#ledger-lsp-}.md" <<'PY'
+          python3 - notes.md "dist/bench-${TAG#speckit-ls-}.md" <<'PY'
           import re, sys
           notes, bench = sys.argv[1], sys.argv[2]
           body = open(notes).read().replace("\r\n", "\n").split("<!-- benchmarks -->")[0]

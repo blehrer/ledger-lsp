@@ -8,7 +8,7 @@
 | `ambiguous` | warning | The id has two definitions in its feature, or a file at the top of `specs/` cites an id that several features define. |
 | `ambiguous` | hint | The same for a bare id in a code file. Write `001:FR-001` to say which one is meant. `check` prints hints, but they never fail it. |
 
-`ledger-lsp check [DIR]` prints the same diagnostics and exits 1 on any error,
+`speckit-ls check [DIR]` prints the same diagnostics and exits 1 on any error,
 for CI. `--strict` makes it exit 1 on warnings too, so `undefined` and
 same-feature `ambiguous` references also fail the build. This repository runs
 `check --strict` on its own `specs/` (`mise run lint:specs`).

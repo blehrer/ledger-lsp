@@ -35,7 +35,7 @@ fn is_log(msg: &Value, needle: &str) -> bool {
 }
 
 impl Client {
-    /// Starts `ledger-lsp`, initializes it on `root`, and waits until the
+    /// Starts `speckit-ls`, initializes it on `root`, and waits until the
     /// initial index is published.
     pub fn start(root: &Path) -> Client {
         let mut c = Client::start_indexing(root);
@@ -43,19 +43,19 @@ impl Client {
         c
     }
 
-    /// Starts `ledger-lsp` on `root` and returns while it indexes.
+    /// Starts `speckit-ls` on `root` and returns while it indexes.
     pub fn start_indexing(root: &Path) -> Client {
         Client::start_with(root, Value::Null).0
     }
 
     /// The same with `initializationOptions`, and what `initialize` answers.
     pub fn start_with(root: &Path, options: Value) -> (Client, Value) {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_speckit-ls"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .expect("spawn ledger-lsp");
+            .expect("spawn speckit-ls");
         let stdin = child.stdin.take().unwrap();
         let mut stdout = BufReader::new(child.stdout.take().unwrap());
         let (tx, rx) = channel();

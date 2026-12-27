@@ -1,4 +1,4 @@
-//! `ledger-lsp def|refs|hover|complete|ids|walk|related|hook`: the server's lookups as
+//! `speckit-ls def|refs|hover|complete|ids|walk|related|hook`: the server's lookups as
 //! one-shot commands for agents (specs/004-agent-queries/contracts/cli.md).
 //!
 //! A query puts its argument in an unsaved document of the feature it is
@@ -66,7 +66,7 @@ pub fn run(cmd: &str, args: &[String]) -> ExitCode {
     match answered {
         Ok(status) => ExitCode::from(status.code()),
         Err(msg) => {
-            eprintln!("ledger-lsp {cmd}: {msg}");
+            eprintln!("speckit-ls {cmd}: {msg}");
             ExitCode::from(USAGE)
         }
     }
@@ -1034,7 +1034,7 @@ pub fn hook(input: &str) -> Option<String> {
         return None;
     }
     let context = format!(
-        "ledger-lsp check --strict: {} in specs/{name}\n{}",
+        "speckit-ls check --strict: {} in specs/{name}\n{}",
         if lines.len() == 1 {
             "1 diagnostic".to_string()
         } else {

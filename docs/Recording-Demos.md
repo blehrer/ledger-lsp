@@ -16,7 +16,7 @@ from a script, its tape:
 
 On an x86_64 Linux host with Docker, `mise run test:nvim --container` records
 the Neovim one. Otherwise run `vhs <tape>` from the repository root, with
-`vhs`, `ttyd`, `ffmpeg`, a release build of `ledger-lsp` and, for the Neovim
+`vhs`, `ttyd`, `ffmpeg`, a release build of `speckit-ls` and, for the Neovim
 tape, `nvim` on `PATH`.
 
 ## In a cloud session
@@ -52,4 +52,4 @@ vhs editors/nvim/test/demo.tape
 
 To show a GIF in a pull request description, push it and link the file at that
 commit, so later recordings don't change it:
-`![what it shows](https://raw.githubusercontent.com/blehrer/ledger-lsp/<commit sha>/docs/media/cli-demo.gif)`.
+`![what it shows](https://raw.githubusercontent.com/blehrer/speckit-ls/<commit sha>/docs/media/cli-demo.gif)`.

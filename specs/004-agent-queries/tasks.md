@@ -1,8 +1,8 @@
 ---
-description: "Tasks for ledger-lsp for Agents"
+description: "Tasks for speckit-ls for Agents"
 ---
 
-# Tasks: ledger-lsp for Agents
+# Tasks: speckit-ls for Agents
 
 **Input**: Design documents from `/specs/004-agent-queries/`
 
@@ -58,13 +58,13 @@ No setup: the plan adds no crate, dependency, task or tool.
 
 **Goal**: After an agent edits a file under `specs/`, the strict check's diagnostics for that feature come back as added context.
 
-**Independent Test**: Pipe hook events into `ledger-lsp hook` for a clean feature, a broken one and a path outside `specs/`.
+**Independent Test**: Pipe hook events into `speckit-ls hook` for a clean feature, a broken one and a path outside `specs/`.
 
 - [x] T015 [US2] `hook` in `src/query.rs` (research R6, contracts/cli.md, The edit hook): read data-model.md `Check hook event.file_path` from stdin; a path not under a `specs/` directory prints nothing; otherwise run `check::report` on the parent of that `specs/` directory and keep the warnings and errors (the strict check) in the edited feature's files, or in the edited file when it sits directly under `specs/`. None prints nothing; some print the `hookSpecificOutput` JSON whose `additionalContext` is one line naming the feature and then those lines (data-model.md `Hook result`). Exit 0 always, unreadable input included.
 - [x] T016 [US2] Hook tests in `tests/cli.rs` (SC-003, SC-004): a temporary repository like `tests/check.rs` builds; a clean feature gives no output; an undefined citation gives that line's diagnostic in `additionalContext`; a broken citation in another feature is not reported; a file directly under `specs/` gives its own diagnostics; a path outside `specs/` and invalid JSON give no output and exit 0.
-- [x] T017 [US2] Register the hook in `.claude/settings.json`: `PostToolUse`, matcher `Edit|Write`, command `"${CLAUDE_PROJECT_DIR}"/target/release/ledger-lsp hook`, timeout 10 (research R6).
-- [x] T018 [P] [US2] Write `docs/Agent-Setup.md` (FR-010): the query commands, exit statuses and JSON, and how another SpecKit repository installs the hook with the `ledger-lsp` on its PATH; link it from `docs/README.md` and `README.md`.
-- [x] T025 [P] [US2] Hook latency in `benches/lsp.rs` (SC-008): time `ledger-lsp hook` as a separate process on each corpus repository, for edits to sampled spec files, and report its p50 and p95 beside the queries; update `docs/Benchmark-Method.md`.
+- [x] T017 [US2] Register the hook in `.claude/settings.json`: `PostToolUse`, matcher `Edit|Write`, command `"${CLAUDE_PROJECT_DIR}"/target/release/speckit-ls hook`, timeout 10 (research R6).
+- [x] T018 [P] [US2] Write `docs/Agent-Setup.md` (FR-010): the query commands, exit statuses and JSON, and how another SpecKit repository installs the hook with the `speckit-ls` on its PATH; link it from `docs/README.md` and `README.md`.
+- [x] T025 [P] [US2] Hook latency in `benches/lsp.rs` (SC-008): time `speckit-ls hook` as a separate process on each corpus repository, for edits to sampled spec files, and report its p50 and p95 beside the queries; update `docs/Benchmark-Method.md`.
 
 **Checkpoint**: stories 1 and 2 both work; quickstart story 2 steps 1 to 3 pass.
 

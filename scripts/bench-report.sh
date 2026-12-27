@@ -23,5 +23,5 @@ Corpus: $corpus
 
 $(cat "$table")
 
-How these are measured: [Benchmark Method](https://github.com/${GITHUB_REPOSITORY:-blehrer/ledger-lsp}/blob/$sha/docs/Benchmark-Method.md).
+How these are measured: [Benchmark Method](https://github.com/${GITHUB_REPOSITORY:-blehrer/speckit-ls}/blob/$sha/docs/Benchmark-Method.md).
 MD

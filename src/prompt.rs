@@ -1,6 +1,6 @@
 //! The question a person or an agent hands to an assistant (spec 006, story
 //! 2): what could a change here affect? It quotes the item, what cites it and
-//! what may be related, and asks. ledger-lsp itself asks no model anything.
+//! what may be related, and asks. speckit-ls itself asks no model anything.
 
 use std::path::Path;
 
@@ -54,7 +54,7 @@ pub fn prompt(ws: &Workspace, base: &Path, start: &Node, limit: Option<usize>) -
     let mut cited = quoted(citing.iter().take(CITING).map(cites).collect(), "Nothing cites it.");
     if citing.len() > CITING {
         let (more, all) = (citing.len() - CITING, citing.len());
-        cited.push_str(&format!("\n{more} more: ledger-lsp walk {name} --limit {all}"));
+        cited.push_str(&format!("\n{more} more: speckit-ls walk {name} --limit {all}"));
     }
     if left_out > 0 {
         let s = if left_out == 1 { "" } else { "s" };
@@ -67,7 +67,7 @@ pub fn prompt(ws: &Workspace, base: &Path, start: &Node, limit: Option<usize>) -
     let mut near = quoted(places.iter().map(place).collect(), "None found.");
     if total > places.len() {
         let more = total - places.len();
-        near.push_str(&format!("\n{more} more: ledger-lsp related {name} --limit {total}"));
+        near.push_str(&format!("\n{more} more: speckit-ls related {name} --limit {total}"));
     }
 
     let own = |i: &Item| {

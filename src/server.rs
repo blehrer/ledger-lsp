@@ -51,7 +51,7 @@ struct State {
 }
 
 /// The command behind the code action (specs/006-related-places/contracts/related.md).
-const PROMPT: &str = "ledger-lsp.prompt";
+const PROMPT: &str = "speckit-ls.prompt";
 
 /// Which files an index change can have given new diagnostics (research R9).
 #[derive(Default)]
@@ -92,7 +92,7 @@ impl State {
         files
     }
 
-    /// The directory that holds `specs`, as `ledger-lsp related` finds it: the
+    /// The directory that holds `specs`, as `speckit-ls related` finds it: the
     /// one with the link, when a workspace folder is in the code's repository.
     fn project<'a>(&'a self, specs: &'a Path) -> &'a Path {
         let mut around = self.roots.iter().flat_map(|r| r.ancestors());
@@ -160,7 +160,7 @@ fn guard<T>(f: impl FnOnce() -> T) -> std::result::Result<T, String> {
 fn internal_error(method: &str) -> Error {
     Error {
         code: ErrorCode::InternalError,
-        message: format!("ledger-lsp internal error in {method}").into(),
+        message: format!("speckit-ls internal error in {method}").into(),
         data: None,
     }
 }
@@ -310,7 +310,7 @@ fn scan_once(ws: &mut Workspace, root: &Path, seen: &mut BTreeSet<Arc<Path>>) ->
             Ok(Some(file)) => {
                 ws.insert(p, file);
             }
-            Err(panic) => failed.push(format!("ledger-lsp skipped {}: {panic}", p.display())),
+            Err(panic) => failed.push(format!("speckit-ls skipped {}: {panic}", p.display())),
         }
         if is_code(loc) && !loc.root.starts_with(root) && !root.starts_with(&loc.root) {
             outside.insert(loc.root.clone());
@@ -396,7 +396,7 @@ pub fn scan_citing_code(project: &Path, specs: &Path, wanted: impl Fn(&str) -> b
             && wanted(&text)
             && let Err(panic) = guard(|| ws.update(&p, &text))
         {
-            eprintln!("ledger-lsp skipped {}: {panic}", p.display());
+            eprintln!("speckit-ls skipped {}: {panic}", p.display());
         }
     }
     ws
@@ -409,7 +409,7 @@ impl Backend {
         match guard(f) {
             Ok(v) => Some(v),
             Err(panic) => {
-                let text = format!("ledger-lsp internal error in {method}: {panic}");
+                let text = format!("speckit-ls internal error in {method}: {panic}");
                 self.client.log_message(MessageType::ERROR, text).await;
                 None
             }
@@ -500,7 +500,7 @@ impl Backend {
                 .into(),
         };
         let reg = Registration {
-            id: "ledger-md".into(),
+            id: "speckit-ls-md".into(),
             method: "workspace/didChangeWatchedFiles".into(),
             register_options: serde_json::to_value(opts).ok(),
         };
@@ -516,7 +516,7 @@ impl Backend {
             (ws, failed)
         })
         .await;
-        let (ws, failed) = scanned.unwrap_or_else(|e| (Workspace::new(), vec![format!("ledger-lsp scan failed: {e}")]));
+        let (ws, failed) = scanned.unwrap_or_else(|e| (Workspace::new(), vec![format!("speckit-ls scan failed: {e}")]));
         for text in failed {
             self.client.log_message(MessageType::ERROR, text).await;
         }
@@ -529,7 +529,7 @@ impl Backend {
             return;
         };
         self.client
-            .log_message(MessageType::INFO, format!("ledger-lsp indexed {indexed} files"))
+            .log_message(MessageType::INFO, format!("speckit-ls indexed {indexed} files"))
             .await;
         self.publish(Changed {
             paths,
@@ -602,7 +602,7 @@ impl LanguageServer for Backend {
                 ..Default::default()
             },
             server_info: Some(ServerInfo {
-                name: "ledger-lsp".into(),
+                name: "speckit-ls".into(),
                 version: Some(env!("CARGO_PKG_VERSION").into()),
             }),
             ..Default::default()
@@ -918,7 +918,7 @@ mod tests {
         assert_eq!(guard(|| -> () { panic!("formatted {n}") }), Err("formatted 3".into()));
         let e = internal_error("textDocument/hover");
         assert_eq!(e.code.code(), -32603);
-        assert_eq!(e.message, "ledger-lsp internal error in textDocument/hover");
+        assert_eq!(e.message, "speckit-ls internal error in textDocument/hover");
     }
 
     #[test]
@@ -937,7 +937,7 @@ mod tests {
     }
 
     fn temp_root() -> PathBuf {
-        let d = std::env::temp_dir().join(format!("ledger-lsp-adopt-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("speckit-ls-adopt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("specs/001-a")).unwrap();
         std::fs::create_dir_all(d.join("specs/002-b")).unwrap();
