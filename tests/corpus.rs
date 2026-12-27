@@ -829,7 +829,7 @@ fn related_places_are_found() {
     let (_third, seen) = gold.split_once("# The second set").unwrap();
     let (second, first) = seen.split_once("# The first set").unwrap();
     let mut missed = vec![];
-    for (set, name, top20, top50) in [(first, "first", 19, 29), (second, "second", 35, 48)] {
+    for (set, name, top20, top50) in [(first, "first", 19, 29), (second, "second", 45, 57)] {
         let mut known: BTreeMap<[&str; 3], Vec<(&str, u32)>> = BTreeMap::new();
         for entry in set.lines().filter(|l| l.contains('\t') && !l.starts_with('#')) {
             let [repo, feature, item, path, line] = entry.split('\t').collect::<Vec<_>>()[..] else {

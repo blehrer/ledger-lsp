@@ -1,9 +1,9 @@
 //! Places that may depend on an entity or a feature and do not cite it (spec
 //! 006): a list of suggestions, found by shared words and file names.
 //!
-//! Each line of the root's Markdown is scored with BM25, the usual formula
-//! for ranking text by shared words, against the entity's own text and what
-//! cites it (research R2). Nothing is kept between requests (research R5).
+//! Each block of the root's Markdown, a list item or a paragraph, is scored
+//! with BM25, the usual formula for ranking text by shared words, against the
+//! entity's own text and what cites it (research R2). Nothing is kept between requests (research R5).
 
 use std::cell::LazyCell;
 use std::cmp::Ordering;
@@ -25,8 +25,11 @@ const CITING_WORD: f64 = 0.2;
 const FILE: f64 = 0.5;
 /// How much more a place in the entity's own feature counts.
 const OWN_FEATURE: f64 = 1.5;
-/// Shorter lines say too little to be a place, in bytes.
-const SHORT_LINE: usize = 25;
+/// How much a longer block has to share more, from 0 to 1. The usual 0.75
+/// puts headings and other short lines first.
+const LENGTH: f64 = 0.5;
+/// Shorter blocks say too little to be a place, in bytes.
+const SHORT: usize = 25;
 /// How many reasons a place gives.
 const REASONS: usize = 5;
 
@@ -82,7 +85,7 @@ impl Reason {
 /// An item that may be related (data-model.md, Place).
 pub struct Place {
     pub item: Item,
-    /// Its best line, without the blanks around it.
+    /// The best line of its best block, without the blanks around it.
     pub range: Range,
     /// What it relates to: the start, or for a feature the best match in it.
     pub to: EntityId,
@@ -113,10 +116,11 @@ impl Terms {
     }
 }
 
-/// A line that has a wanted term.
-struct Line<'a> {
+/// A block that has a wanted term.
+struct Block<'a> {
     /// Its document, by its place among those searched.
     doc: usize,
+    /// Its first line.
     no: u32,
     /// The line on which the item that holds it starts.
     item: u32,
@@ -125,6 +129,38 @@ struct Line<'a> {
     len: usize,
     /// Each term it has, and how often. File names come after the words.
     terms: Vec<(usize, u32)>,
+}
+
+impl Block<'_> {
+    /// The lines it has.
+    fn lines(&self) -> impl Iterator<Item = u32> {
+        self.no..=self.no + self.text.matches('\n').count() as u32
+    }
+}
+
+/// The blocks of `text`, each with its first line: a paragraph or a list item
+/// with the lines it wraps to, or else a line.
+fn blocks(text: &str) -> impl Iterator<Item = (u32, &str)> {
+    let is_fence = |l: &str| l.starts_with("```") || l.starts_with("~~~");
+    let is_alone = move |l: &str| l.is_empty() || l.starts_with(['#', '|']) || is_fence(l);
+    let is_item = |l: &str| {
+        let l = l.trim_start_matches(|c: char| c.is_ascii_digit());
+        ["- ", "* ", "+ ", ". ", ") ", "**"].iter().any(|m| l.starts_with(m))
+    };
+    let mut rest = (0..).zip(text.split_inclusive('\n')).peekable();
+    let (mut at, mut fenced) = (0, false);
+    std::iter::from_fn(move || {
+        let (no, line) = rest.next()?;
+        let from = at;
+        at += line.len();
+        fenced ^= is_fence(line.trim_start());
+        if !fenced && !is_alone(line.trim()) {
+            while let Some((_, more)) = rest.next_if(|(_, l)| !is_alone(l.trim()) && !is_item(l.trim_start())) {
+                at += more.len();
+            }
+        }
+        Some((no, text[from..at].trim()))
+    })
 }
 
 /// Calls `f` with each word and number of `line`, as it is written and as it
@@ -182,14 +218,23 @@ fn words<'a>(line: &'a str, mut f: impl FnMut(&'a str, &str)) {
     }
 }
 
-/// `word` without a simple ending, so that `file`, `files` and `filing` are one.
+/// `word` without its endings, so that `file`, `files` and `filing` are one,
+/// and `validate`, `validator` and `validation`.
 fn stem(word: &str) -> &str {
-    let endings = match word.ends_with("ss") {
-        true => &[][..],
-        false => &["ing", "ed", "es", "s", "e"],
+    const FORMS: [&str; 5] = ["ing", "ed", "es", "s", "e"];
+    const FAMILY: [&str; 20] = [
+        "ization", "ation", "ativ", "ator", "abl", "ibl", "ility", "ity", "ion", "iv", "iz", "i", "or", "er", "ment",
+        "ly", "al", "at", "ic", "y",
+    ];
+    let cut = |word: &'_ str, endings: &[&str], left: usize| {
+        let mut cut = endings.iter().filter_map(|e| Some(word.strip_suffix(e)?.len()));
+        cut.find(|n| word[..*n].chars().count() >= left).unwrap_or(word.len())
     };
-    let mut cut = endings.iter().filter_map(|e| word.strip_suffix(e));
-    cut.next().filter(|w| w.len() > 1).unwrap_or(word)
+    let word = match word.ends_with("ss") {
+        true => word,
+        false => &word[..cut(word, &FORMS, 2)],
+    };
+    &word[..cut(word, &FAMILY, 4)]
 }
 
 /// The names of the files that `line` names, without their directories.
@@ -224,12 +269,12 @@ type At = (Arc<Path>, u32);
 /// What one pass over some documents finds.
 #[derive(Default)]
 struct Scan<'a> {
-    /// The lines that have a wanted term.
-    lines: Vec<Line<'a>>,
-    /// How many lines were read, and how many words they have.
+    /// The blocks that have a wanted term.
+    blocks: Vec<Block<'a>>,
+    /// How many blocks were read, and how many words they have.
     searched: usize,
     length: usize,
-    /// How many lines have each term.
+    /// How many blocks have each term.
     with: Vec<u32>,
 }
 
@@ -242,9 +287,8 @@ impl<'a> Scan<'a> {
         for &(doc, path) in paths {
             // The outline is only made for a document that has a term.
             let page = LazyCell::new(|| Page::new(ws, path));
-            for (no, text) in (0..).zip(text::lines(ws.text(path).unwrap_or(""))) {
-                let text = text.trim();
-                if text.len() <= SHORT_LINE {
+            for (no, text) in blocks(ws.text(path).unwrap_or("")) {
+                if text.len() <= SHORT {
                     continue;
                 }
                 let (mut len, mut terms) = (0, vec![]);
@@ -264,7 +308,7 @@ impl<'a> Scan<'a> {
                 terms.iter().for_each(|(term, _)| scan.with[*term] += 1);
                 if !terms.is_empty() {
                     let item = page.as_ref().map_or(no, |p| p.item_line(no));
-                    scan.lines.push(Line {
+                    scan.blocks.push(Block {
                         doc,
                         no,
                         item,
@@ -280,7 +324,7 @@ impl<'a> Scan<'a> {
 
     /// This pass and the one over the documents after these.
     fn and(mut self, next: Self) -> Self {
-        self.lines.extend(next.lines);
+        self.blocks.extend(next.blocks);
         self.searched += next.searched;
         self.length += next.length;
         self.with.resize(next.with.len(), 0);
@@ -289,19 +333,19 @@ impl<'a> Scan<'a> {
     }
 }
 
-/// An item's best line for one entity.
+/// An item's best block for one entity.
 #[derive(Clone, Copy)]
 struct Best {
     score: f64,
     entity: usize,
-    line: usize,
+    block: usize,
 }
 
 impl Best {
-    /// The higher score first, then the earlier line and entity.
+    /// The higher score first, then the earlier block and entity.
     fn before(&self, other: &Self) -> Ordering {
         let score = other.score.total_cmp(&self.score);
-        score.then((self.line, self.entity).cmp(&(other.line, other.entity)))
+        score.then((self.block, self.entity).cmp(&(other.block, other.entity)))
     }
 }
 
@@ -462,29 +506,29 @@ pub fn related(ws: &Workspace, start: &Node, limit: usize) -> (Vec<Place>, usize
         joined.fold(Scan::default(), Scan::and)
     });
     let Scan {
-        lines,
+        blocks,
         searched,
         length,
         with,
     } = found;
 
-    // A term that few lines have says more.
+    // A term that few blocks have says more.
     let average = length as f64 / searched.max(1) as f64;
     let rarity = |with: &u32| {
         let n = f64::from(*with);
         (1.0 + (searched as f64 - n + 0.5) / (n + 0.5)).ln()
     };
     let rarity: Vec<f64> = with.iter().map(rarity).collect();
-    // What a term adds to a line's score, before its weight.
-    let part = |line: &Line, term: usize, n: u32| {
+    // What a term adds to a block's score, before its weight.
+    let part = |block: &Block, term: usize, n: u32| {
         if term >= first {
             return rarity[term];
         }
         let n = f64::from(n);
-        rarity[term] * n * 2.2 / (n + 1.2 * (0.25 + 0.75 * line.len as f64 / average))
+        rarity[term] * n * 2.2 / (n + 1.2 * (1.0 - LENGTH + LENGTH * block.len as f64 / average))
     };
 
-    // Each line's best entity, and of each item the best line.
+    // Each block's best entity, and of each item the best block.
     let home: Vec<Option<&Arc<Path>>> = paths.iter().map(|p| ws.loc(p)?.feature.as_ref()).collect();
     let at = |set: &HashSet<At>| -> HashSet<(usize, u32)> {
         let doc = |p: &Path| paths.binary_search(&p).ok();
@@ -494,12 +538,13 @@ pub fn related(ws: &Workspace, start: &Node, limit: usize) -> (Vec<Place>, usize
     let mut best: HashMap<(usize, u32), Best> = HashMap::new();
     let mut of: Vec<(f64, u32, bool)> = vec![(0.0, 0, false); asked.entities.len()];
     let mut touched: Vec<usize> = Vec::new();
-    for (l, line) in lines.iter().enumerate() {
-        if known.contains(&(line.doc, line.item)) || citing.contains(&(line.doc, line.no)) {
+    for (b, block) in blocks.iter().enumerate() {
+        let cites = || block.lines().any(|no| citing.contains(&(block.doc, no)));
+        if known.contains(&(block.doc, block.item)) || cites() {
             continue;
         }
-        for &(term, n) in &line.terms {
-            let whole = part(line, term, n);
+        for &(term, n) in &block.terms {
+            let whole = part(block, term, n);
             for &(entity, weight) in wanted[term] {
                 let (score, shared, file) = &mut of[entity];
                 if *shared == 0 {
@@ -515,11 +560,15 @@ pub fn related(ws: &Workspace, start: &Node, limit: usize) -> (Vec<Place>, usize
             if shared < 2 && !file {
                 continue;
             }
-            if home[line.doc].is_some_and(|f| *f == asked.entities[entity].0) {
+            if home[block.doc].is_some_and(|f| *f == asked.entities[entity].0) {
                 score *= OWN_FEATURE;
             }
-            let found = Best { score, entity, line: l };
-            let slot = best.entry((line.doc, line.item)).or_insert(found);
+            let found = Best {
+                score,
+                entity,
+                block: b,
+            };
+            let slot = best.entry((block.doc, block.item)).or_insert(found);
             if found.before(slot).is_lt() {
                 *slot = found;
             }
@@ -529,28 +578,41 @@ pub fn related(ws: &Workspace, start: &Node, limit: usize) -> (Vec<Place>, usize
     best.sort_by(Best::before);
     let total = best.len();
 
-    let place = |Best { entity, line, .. }: Best| {
-        let line = &lines[line];
-        let path = paths[line.doc];
-        let raw = text::lines(ws.text(path)?).nth(line.no as usize)?;
-        let from = raw.len() - raw.trim_start().len();
-        let range = text::range(line.no, raw, from, from + line.text.len());
-        // Every term this line shares with the entity, by what it adds.
+    let place = |Best { entity, block, .. }: Best| {
+        let block = &blocks[block];
+        let path = paths[block.doc];
+        // What this block shares with the entity, by what it adds.
         let mut parts: Vec<(f64, usize)> = Vec::new();
-        for &(term, n) in &line.terms {
+        for &(term, n) in &block.terms {
             let weight = wanted[term].iter().find(|(e, _)| *e == entity);
-            parts.extend(weight.map(|(_, w)| (w * part(line, term, n), term)));
+            parts.extend(weight.map(|(_, w)| (w * part(block, term, n), term)));
         }
         parts.sort_by(|a, b| b.0.total_cmp(&a.0));
+        // Each term as it is first written, and the line that shares most.
         let mut written: HashMap<usize, &str> = HashMap::new();
-        words(line.text, |word, stem| {
-            if let Some(&term) = asked.words.ids.get(stem) {
-                written.entry(term).or_insert(word);
+        let mut most = (0.0, block.no, "");
+        for (no, line) in block.lines().zip(text::lines(block.text)) {
+            let mut here = HashSet::new();
+            words(line, |word, stem| {
+                if let Some(&term) = asked.words.ids.get(stem) {
+                    written.entry(term).or_insert(word);
+                    here.insert(term);
+                }
+            });
+            names.find(line).for_each(|(term, name)| {
+                written.entry(term).or_insert(name);
+                here.insert(term);
+            });
+            let shared = parts.iter().filter(|(_, term)| here.contains(term));
+            let shared: f64 = shared.map(|(adds, _)| adds).sum();
+            if shared > most.0 {
+                most = (shared, no, line.trim());
             }
-        });
-        names.find(line.text).for_each(|(term, name)| {
-            written.entry(term).or_insert(name);
-        });
+        }
+        let (_, no, line) = most;
+        let raw = text::lines(ws.text(path)?).nth(no as usize)?;
+        let from = raw.len() - raw.trim_start().len();
+        let range = text::range(no, raw, from, from + line.len());
         let reason = |(_, term): &(f64, usize)| {
             let text = written[term].to_string();
             match () {
@@ -587,7 +649,7 @@ mod tests {
         );
         assert_eq!(
             compared("See 001:FR-009 within 300 ms, HTTPServer v2"),
-            ["se", "within", "300", "ms", "httpserver"]
+            ["se", "within", "300", "ms", "httpserv"]
         );
         assert_eq!(compared("naïve Größe — ok"), ["naïv", "größ", "ok"]);
     }
@@ -600,10 +662,34 @@ mod tests {
             ["process", "processes"],
             ["cache", "caching"],
             ["phase", "phases"],
+            ["validate", "validation"],
+            ["validator", "validated"],
+            ["authorize", "authorization"],
+            ["entity", "entities"],
         ] {
             assert_eq!(stem(forms[0]), stem(forms[1]), "{forms:?}");
         }
         assert_eq!(stem("us"), "us");
+    }
+
+    #[test]
+    fn a_wrapped_item_is_one_block_and_a_table_row_is_one() {
+        let text = "# Title\nOne\ntwo.\n\n- [ ] T001 Read\n  the file\n  - Below\n| a |\n| b |\n```sh\nls\npwd\n```\n**Bold**: x\n";
+        let found: Vec<_> = blocks(text).filter(|(_, t)| !t.is_empty()).collect();
+        let want = [
+            (0, "# Title"),
+            (1, "One\ntwo."),
+            (4, "- [ ] T001 Read\n  the file"),
+            (6, "- Below"),
+            (7, "| a |"),
+            (8, "| b |"),
+            (9, "```sh"),
+            (10, "ls"),
+            (11, "pwd"),
+            (12, "```"),
+            (13, "**Bold**: x"),
+        ];
+        assert_eq!(found, want);
     }
 
     #[test]
