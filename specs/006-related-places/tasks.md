@@ -19,7 +19,7 @@ description: "Tasks for Related Places"
 
 ## Phase 1: Setup
 
-- [ ] T001 Write the second set of known lines in `tests/corpus/related-gold.txt`, by research R8's rules: three items from openelis and two from skills-viewer, of at least three kinds, found by reading and not by searching for the item's words. Commit it alone, before any code of this feature, so the history shows the order.
+- [x] T001 Write the second set of known lines in `tests/corpus/related-gold.txt`, by research R8's rules: three items from openelis and two from skills-viewer, of at least three kinds, found by reading and not by searching for the item's words. Commit it alone, before any code of this feature, so the history shows the order.
 - [ ] T002 Add the first set of R8 to the same file, marked as the first. Copy the two features of this repository that it needs, as they were at `a2e894d`, to `tests/related-first/specs/`, leaving out files that hold no known line.
 - [ ] T003 [P] Create the fixture `tests/related/specs/`: small features that hold story 1's six scenarios and the edge cases of a file that many tasks name, an item of common words only and an ambiguous id.
 

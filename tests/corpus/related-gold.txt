@@ -1,0 +1,82 @@
+# Lines that depend on an item and do not cite it (spec 006, research R8).
+#
+# The second set, for SC-002: written on 2026-12-27, before any code of the
+# feature. The three features' spec, plan, research, data model and tasks were
+# read, and a line is here when a change to the item would mean reading that line
+# again. Nothing was searched for by word, and no tool ranked these lines. Other
+# files, such as contracts, were not all read, so the set is not complete.
+#
+# At most one line for each item or section that holds it, because the list
+# shows an item once. A line is found when the list has the item that holds it.
+#   repository  feature  item  path  line
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/spec.md	71
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/spec.md	145
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	20
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	22
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	38
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	39
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	83
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	31
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	102
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	108
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	117
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	155
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/data-model.md	14
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/spec.md	118
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/spec.md	120
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/tasks.md	13
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/tasks.md	77
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/tasks.md	79
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/plan.md	56
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/plan.md	72
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/plan.md	83
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/plan.md	110
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/data-model.md	51
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/data-model.md	67
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/research.md	18
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/research.md	38
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/research.md	45
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/spec.md	231
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/tasks.md	368
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/tasks.md	549
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/tasks.md	557
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/tasks.md	566
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/plan.md	89
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/data-model.md	231
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/quickstart.md	205
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/research.md	312
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/research.md	347
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	92
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	163
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	172
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	176
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	230
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/tasks.md	114
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/tasks.md	123
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/tasks.md	128
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/tasks.md	141
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/data-model.md	341
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/data-model.md	441
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/research.md	136
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/research.md	312
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	71
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	103
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	132
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	133
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	134
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	135
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	136
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	140
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	229
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	47
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	211
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	212
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	216
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	217
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	230
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/plan.md	112
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	33
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	274
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	379
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	514
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/research.md	41
