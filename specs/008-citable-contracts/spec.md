@@ -95,8 +95,8 @@ steps and reach a task that names the contract.
 A contract is renamed. Whoever opens a plan that still names the old path sees
 a note on it.
 
-**Why this priority**: It is useful, but rare. Beside about 210 paths that
-lead to a contract, five real projects have about ten that lead nowhere.
+**Why this priority**: It is useful, but rare. Beside 225 paths that
+lead to a contract, five real projects have nine that lead nowhere.
 
 **Independent Test**: Rename a contract, and see a note on each path that
 named it and on nothing else.
@@ -118,12 +118,13 @@ named it and on nothing else.
 - A copy of another repository's contract: it is a contract like any other. Which version it copies is written in words, as Spec Kit's guide suggests, and ledger-lsp does not check it.
 - A path in a code string, such as a test that writes its own `contracts/api.yaml`: only a reference if it leads to a contract by where the file is, never by searching every feature.
 - Folders inside `contracts/`: files in them are contracts too.
+- A source repository whose `specs/` is a link to another repository's: code looks in the `contracts/` folder beside the link first, then in the one beside the real `specs/`. A document in the specs looks only in its own repository.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: Every file in the `contracts/` folder of a feature, or in one at the top of the repository beside `specs/`, at any depth and of any type, MUST count as a contract.
+- **FR-001**: Every file in a `contracts/` folder inside a feature, or in one at the top of the repository beside `specs/`, at any depth and of any type, MUST count as a contract.
 - **FR-002**: A path that contains `contracts/` and names a contract MUST be a reference to it, and so MUST a Markdown link whose target is one. The grammar of 001:FR-001 MUST gain a production for it before any code does.
 - **FR-003**: A path MUST be looked for beside the document, then in its feature, then at the top of the `specs/` root, then at the top of the repository. The first place that has the file wins. A path in a document or a code comment outside every feature that is found in none of these MUST be looked for in every feature, and is ambiguous if more than one has it. A path in a code string MUST NOT be looked for in every feature: in real code, such strings often name a test's own files.
 - **FR-004**: Such paths MUST be recognized in Markdown, and in the comments and strings of the code files of 003:FR-002.
@@ -148,13 +149,13 @@ named it and on nothing else.
 - **SC-001**: On the corpus, every path that names an existing contract by the rule of FR-003 resolves to it, checked against a separate script.
 - **SC-002**: A hand-checked sample of at least 50 recognized paths in the corpus holds at least 49 real ones.
 - **SC-003**: On the corpus, no diagnostic at warning or error level is added or lost.
-- **SC-004**: Every path reported as missing in the corpus is judged by a person, and at least two in three do name a contract of this repository that is not there. If not, story 4 is not released. In a first count it was about eight of eleven; the others meant a folder of another component.
+- **SC-004**: Every path reported as missing in the corpus is judged by a person, and at least two in three do name a contract of this repository that is not there. If not, story 4 is not released. The plan's count is six of nine; the others are two files of another component and an example.
 - **SC-005**: For every contract in the corpus, the references and the first step of the walk hold the same citations.
 - **SC-006**: The budgets of 001:SC-002 and 004:SC-002 hold on the largest corpus repository.
 
 ## Assumptions
 
-- The five corpus repositories hold 149 contracts, and all five have at least one. Their Markdown names 83 of them, about 210 times by a path or a link. Two of them also do so in code comments. So the habit exists, and no one has to learn a new form.
+- The five corpus repositories hold 149 contracts, and all five have at least one. Their Markdown names about 90 of them, 225 times by a path or a link. None of the five has a `contracts/` folder at its top. Two of them also do so in code comments. So the habit exists, and no one has to learn a new form.
 - About 160 more lines hold only the bare file name. Some are drawings of a folder tree and some are real mentions. Reading them as references is a follow-up, once the paths have proven themselves.
 - Contracts are mostly Markdown (103), then YAML and JSON (38), and a few TypeScript files (8). So a contract is a whole file here. Citing one operation or section inside it is a follow-up, and would need rules for each format.
 - **Out of scope**: references into other repositories; checking that a copied contract matches its source; finding contracts outside a `contracts/` folder; completing paths while typing, which editors do; related places (006) and decisions (007) that start from a contract, until those features exist.
