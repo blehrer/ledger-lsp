@@ -1,7 +1,7 @@
 # LSP Capabilities
 
 What the Language Server Protocol lets a server offer, which of those
-ledger-lsp declares, and which might be worth a feature spec. This is a
+speckit-ls declares, and which might be worth a feature spec. This is a
 research note, written from protocol version 3.17. Check the
 [specification](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/)
 before relying on a detail.
@@ -15,11 +15,11 @@ before relying on a detail.
    handles, and options for them, such as the characters that open the
    completion list.
 3. Each side uses only what both support. A server can turn a feature on later
-   with `client/registerCapability`; ledger-lsp does this for file watching.
+   with `client/registerCapability`; speckit-ls does this for file watching.
 
-## What ledger-lsp declares
+## What speckit-ls declares
 
-| Capability | ledger-lsp |
+| Capability | speckit-ls |
 | --- | --- |
 | `textDocumentSync` | Full text on every change |
 | `definitionProvider` | Yes |
@@ -36,7 +36,7 @@ before relying on a detail.
 
 ### Navigation
 
-| Capability | What it does | For ledger-lsp |
+| Capability | What it does | For speckit-ls |
 | --- | --- | --- |
 | `documentSymbolProvider` | The outline of the open file | A spec's requirements, criteria and stories in the outline view |
 | `documentHighlightProvider` | Highlights the other uses of the symbol under the cursor in the same file | Cheap, since references already finds them |
@@ -46,7 +46,7 @@ before relying on a detail.
 
 ### Inline information
 
-| Capability | What it does | For ledger-lsp |
+| Capability | What it does | For speckit-ls |
 | --- | --- | --- |
 | `codeLensProvider` | A clickable line above a range | "Used in 3 places" above a definition |
 | `inlayHintProvider` | Faint text inside a line | A reference's title after it |
@@ -55,7 +55,7 @@ before relying on a detail.
 
 ### Editing
 
-| Capability | What it does | For ledger-lsp |
+| Capability | What it does | For speckit-ls |
 | --- | --- | --- |
 | `renameProvider` | Renames a symbol and every reference to it | Rename an entity across features; the riskiest to get right |
 | More code actions | Quick fixes and refactors | Rewrite an `ambiguous` reference with the full directory name |
@@ -65,7 +65,7 @@ before relying on a detail.
 
 ### Plumbing
 
-| Capability | What it does | For ledger-lsp |
+| Capability | What it does | For speckit-ls |
 | --- | --- | --- |
 | `positionEncoding` | How columns are counted | UTF-16, the default every client supports |
 | `diagnosticProvider` | Pull diagnostics: the editor asks for them | Not needed while push works |
@@ -104,7 +104,7 @@ first scan.
 ## Implementation ideas for later
 
 Techniques that Rust language servers often use. None pays for itself in
-ledger-lsp yet; each is noted with the change that would make it worth it.
+speckit-ls yet; each is noted with the change that would make it worth it.
 
 | Idea | What it is | Worth it when |
 | --- | --- | --- |

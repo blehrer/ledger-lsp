@@ -23,8 +23,8 @@ Definition, references and hover on ids answer as before.
 By hand, in this repository, where features cite each other's contracts:
 
 ```bash
-ledger-lsp refs specs/004-agent-queries/contracts/cli.md
-ledger-lsp def contracts/walk.md --in 005
+speckit-ls refs specs/004-agent-queries/contracts/cli.md
+speckit-ls def contracts/walk.md --in 005
 ```
 
 ## 2. The walk (story 3)

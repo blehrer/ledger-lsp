@@ -74,9 +74,9 @@ The title line of a Markdown contract is a start.
 `REF`:
 
 ```sh
-ledger-lsp refs specs/001-storage/contracts/api.yaml
-ledger-lsp refs contracts/api.yaml --in 001
-ledger-lsp walk contracts/orders.yaml --steps 2
+speckit-ls refs specs/001-storage/contracts/api.yaml
+speckit-ls refs contracts/api.yaml --in 001
+speckit-ls walk contracts/orders.yaml --steps 2
 ```
 
 - The path is tried from the working directory, then as above from the

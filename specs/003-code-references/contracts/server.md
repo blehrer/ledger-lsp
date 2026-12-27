@@ -13,7 +13,7 @@ and R3). Capabilities, methods and position encoding don't change.
    [File types](./code-regions.md#file-types) table, and starts the
    initial index in the background.
 3. When the index is complete, the server sends `window/logMessage` (Info)
-   `ledger-lsp indexed <N> files`, then publishes diagnostics for every
+   `speckit-ls indexed <N> files`, then publishes diagnostics for every
    indexed file that has any. `tests/common/client.rs` and the benchmark
    already wait for this message.
 
@@ -45,7 +45,7 @@ sets that differ from the last ones published are sent.
 ## Failure
 
 - A request whose handler panics gets an error response with code `-32603`
-  (InternalError) and the message `ledger-lsp internal error in <method>`.
+  (InternalError) and the message `speckit-ls internal error in <method>`.
   The server sends a `window/logMessage` (Error) with the panic message.
   Later requests are answered normally.
 - A notification whose handler panics is logged the same way. The index

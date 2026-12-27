@@ -59,7 +59,7 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
 
 - [x] T007 In `src/server.rs`, make `Backend.state` an `Arc<RwLock<State>>` (data-model.md Server State `Backend.state`). Route every lock through `read()` and `write()` helpers that recover from poisoning with `unwrap_or_else(PoisonError::into_inner)`, and remove every `.unwrap()` on the lock.
 - [x] T008 In `src/server.rs`, add the handler guard: run each handler's synchronous body under `catch_unwind`.
-  - A request that panics returns JSON-RPC `-32603` with the message `ledger-lsp internal error in <method>`, and sends a `window/logMessage` (Error) with the panic message.
+  - A request that panics returns JSON-RPC `-32603` with the message `speckit-ls internal error in <method>`, and sends a `window/logMessage` (Error) with the panic message.
   - A notification that panics is logged the same way.
   - Wrap every handler. Keep each `.await` outside the guard (contracts/server.md, Failure).
 - [x] T009 [P] Unit tests in `src/server.rs` (research R3, Testing):
@@ -67,7 +67,7 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
   - a lock poisoned by a panicking writer still serves reads and writes.
 - [x] T010 Background scan in `src/server.rs` (research R2, contracts/server.md Startup):
   - `initialized` registers the watchers, then spawns a task that runs `scan` over every root in `tokio::task::spawn_blocking`, and returns at once.
-  - When the scan finishes, the task calls `State::adopt` under one write lock, logs `ledger-lsp indexed N files`, and publishes the paths `adopt` returns.
+  - When the scan finishes, the task calls `State::adopt` under one write lock, logs `speckit-ls indexed N files`, and publishes the paths `adopt` returns.
   - `publish` sends nothing while `State.scanned` is false (data-model.md Server State `State.scanned`).
   - Write next to the handlers the invariant that each notification handler changes `State` before its first `.await`.
 - [x] T011 Test in `tests/lsp.rs`, on a temporary root with enough generated feature files that the scan takes well over the time of one request (contracts/server.md, While the initial index runs). Right after `initialized`, `didOpen` a document and hover in it:
@@ -158,15 +158,15 @@ The code fixtures go in `tests/fixtures/code/`, whose nearest `specs/` root is `
 
 ## Phase 5: User Story 3 - Catch stale citations (Priority: P2)
 
-**Goal**: Stale citations in code show 001's diagnostics in the editor and in `ledger-lsp check`.
+**Goal**: Stale citations in code show 001's diagnostics in the editor and in `speckit-ls check`.
 
-**Independent Test**: A temporary workspace whose `.ts` file cites an undefined id reports `undefined` from `ledger-lsp check`, with file, line and code.
+**Independent Test**: A temporary workspace whose `.ts` file cites an undefined id reports `undefined` from `speckit-ls check`, with file, line and code.
 
 - [ ] T030 [US3] Diagnostics test in `tests/lsp.rs` on a temporary workspace (FR-007, story 3 scenarios 1 and 2):
   - an open `.ts` file citing an id its feature doesn't define gets `undefined`;
   - one citing a missing feature gets `undefined-parent`;
   - a bare id that two features define gets `ambiguous` as a hint (FR-007). The other codes, and `ambiguous` on a qualified id, have 001's severities.
-- [ ] T031 [US3] `check` test in `tests/check.rs` (FR-008, story 3 scenario 3): the same citations are reported with path, line, column and code, and the exit status follows `--strict` as for Markdown. `ledger-lsp check --strict specs` on this repository stays clean.
+- [ ] T031 [US3] `check` test in `tests/check.rs` (FR-008, story 3 scenario 3): the same citations are reported with path, line, column and code, and the exit status follows `--strict` as for Markdown. `speckit-ls check --strict specs` on this repository stays clean.
 
 **Checkpoint**: stories 1 to 3 work for TypeScript.
 
@@ -210,11 +210,11 @@ Each task below fills the `Language` rows of contracts/code-regions.md in `src/c
 ### Editors (FR-012, SC-004, research R11)
 
 - [ ] T053 [US4] Server watchers in `src/server.rs`: the dynamic `workspace/didChangeWatchedFiles` registration covers `**/*.md` and every pattern in contracts/code-regions.md (File types). Watched-file events for code files re-index them (contracts/server.md, Startup).
-- [ ] T054 [P] [US4] Neovim config in `editors/nvim/lsp/ledger_lsp.lua`:
+- [ ] T054 [P] [US4] Neovim config in `editors/nvim/lsp/speckit_ls.lua`:
   - `filetypes` lists every Neovim filetype in contracts/code-regions.md;
   - a `root_dir` function starts the client for a non-Markdown buffer only when a `specs` directory is found among its ancestors or their children;
   - Markdown keeps today's `root_markers`.
-- [ ] T055 [P] [US4] Neovim e2e in `editors/nvim/test/e2e.lua`, run with `NVIM_APPNAME=nvim.ledger-lsp`:
+- [ ] T055 [P] [US4] Neovim e2e in `editors/nvim/test/e2e.lua`, run with `NVIM_APPNAME=nvim.speckit-ls`:
   - attach to `tests/fixtures/code/sample.py`, hover on its comment citation and assert the text;
   - assert no client attaches to a `.py` file in a temporary directory with no `specs/` (story 4 scenario 2).
 - [ ] T056 [P] [US4] VS Code client in `editors/vscode/src/extension.ts`:

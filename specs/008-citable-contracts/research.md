@@ -137,7 +137,7 @@ speckit-companion, and at most 1 in each other repository.
 YAML and JSON contracts, without reading any meaning from the format
 (FR-009). Seven of the other nine are example messages, which have none.
 
-**Limit**: editors do not attach ledger-lsp to YAML or JSON. From inside such
+**Limit**: editors do not attach speckit-ls to YAML or JSON. From inside such
 a contract, the command is the way to ask; from a path to it, the editor works.
 
 ## R7. The walk

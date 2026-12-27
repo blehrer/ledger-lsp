@@ -58,21 +58,21 @@ requirement and definition lands on its line in the spec.
 
 A requirement is renumbered or a feature is renamed, and code still cites the
 old id. The editor marks the citation with the same diagnostics as in
-Markdown, and `ledger-lsp check` reports it in CI, so stale traceability links
+Markdown, and `speckit-ls check` reports it in CI, so stale traceability links
 are found before they mislead.
 
 **Why this priority**: Citations in code rot silently; a diagnostic makes the
 rot visible. It depends on stories 1 and 2's recognition.
 
 **Independent Test**: Cite an id that no feature defines in a comment and run
-`ledger-lsp check` on the workspace: the citation is reported with its file,
+`speckit-ls check` on the workspace: the citation is reported with its file,
 line and diagnostic code.
 
 **Acceptance Scenarios**:
 
 1. **Given** a citation in code whose feature exists but whose id does not, **When** the file is open, **Then** it shows the `undefined` diagnostic.
 2. **Given** a citation in code naming a feature that does not exist, **When** the file is open, **Then** it shows the `undefined-parent` diagnostic.
-3. **Given** the same citations, **When** `ledger-lsp check` runs on the workspace, **Then** it reports them with the same codes and severities.
+3. **Given** the same citations, **When** `speckit-ls check` runs on the workspace, **Then** it reports them with the same codes and severities.
 
 ---
 
@@ -121,10 +121,10 @@ file, hovers over a citation in a comment, and asserts the hover text.
 - **FR-005**: Definition and hover MUST work on references in these files, with the same results as for the same reference in Markdown at the same place in the `specs/` hierarchy.
 - **FR-006**: Find-references on an entity MUST include its citations in these files.
 - **FR-007**: The server MUST publish feature 001's diagnostics (`undefined`, `undefined-parent`, `ambiguous`) for references in these files, with the same codes and severities, except that a bare id with more than one definition MUST be a hint on each such reference, not a warning.
-- **FR-008**: `ledger-lsp check` MUST report references in these files under the directories it is given.
+- **FR-008**: `speckit-ls check` MUST report references in these files under the directories it is given.
 - **FR-009**: Files of these types MUST NOT define entities. Definitions stay in feature 001's Markdown.
 - **FR-010**: Indexing MUST skip files excluded by the repository's ignore files, as it does for Markdown.
-- **FR-011**: Recognition for every listed type MUST ship inside the single `ledger-lsp` binary. It MUST NOT depend on parsers installed in the editor or downloaded at runtime.
+- **FR-011**: Recognition for every listed type MUST ship inside the single `speckit-ls` binary. It MUST NOT depend on parsers installed in the editor or downloaded at runtime.
 - **FR-012**: The Neovim config and the VS Code extension MUST attach the server to every listed type. Each editor's end-to-end test MUST hover over a citation in at least one non-Markdown file.
 - **FR-013**: Reference completion, once feature 002 provides it, MUST be offered in comments and strings of these files, and nowhere else in them.
 - **FR-014**: The benchmarks MUST report initial indexing time including these files, and p50 and p95 for definition, references and hover requested from them.

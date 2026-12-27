@@ -1,4 +1,4 @@
-# Ledger LSP Constitution
+# speckit-ls Constitution
 
 ## Core Principles
 
@@ -35,7 +35,7 @@ parsed until a spec asks for them.
 
 ## Delivery Constraints
 
-- Rust stable, `tower-lsp-server`, single static binary `ledger-lsp`.
+- Rust stable, `tower-lsp-server`, single static binary `speckit-ls`.
 - Tool versions live in `mise.toml` and tasks in `mise-tasks/`; CI runs the
   same `mise` tasks a developer runs, named as in Task Conventions.
 - The Spec Kit CLI (`specify`) is one of those tools, pinned to a release. To
@@ -64,7 +64,7 @@ Which language new code is written in is the maintainer's choice.
   `~/.config/nvim`, so the path is right for anyone who runs Neovim under
   another app name.
 - Every Neovim a test, task or check starts runs with
-  `NVIM_APPNAME=nvim.ledger-lsp`, so no user config, plugin or shada reaches
+  `NVIM_APPNAME=nvim.speckit-ls`, so no user config, plugin or shada reaches
   the run, and the Neovim e2e test checks that Neovim's paths follow it.
 
 ## Secrets and CI Permissions
@@ -148,4 +148,4 @@ This constitution supersedes other practice docs. Amendments update the
 version below and note the reason in the commit message. Reviews check
 compliance with the principles above.
 
-**Version**: 1.11.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-27
+**Version**: 1.11.1 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-27

@@ -1,10 +1,10 @@
-//! `ledger-lsp check` exit codes, run as a process the way CI runs it.
+//! `speckit-ls check` exit codes, run as a process the way CI runs it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn workspace(name: &str, plan: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("ledger-lsp-check-{name}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("speckit-ls-check-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let f = root.join("specs/001-a");
     std::fs::create_dir_all(&f).unwrap();
@@ -14,7 +14,7 @@ fn workspace(name: &str, plan: &str) -> PathBuf {
 }
 
 fn check(root: &Path, flags: &[&str]) -> (Option<i32>, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
+    let out = Command::new(env!("CARGO_BIN_EXE_speckit-ls"))
         .arg("check")
         .args(flags)
         .arg(root.join("specs"))
@@ -55,7 +55,7 @@ fn code_in_a_subdirectory_is_checked_against_the_specs_above_it() {
     let root = workspace("code", "Implements FR-999.\n");
     std::fs::create_dir_all(root.join("web")).unwrap();
     std::fs::write(root.join("web/a.ts"), "// 001:FR-001\nconst s = '001:FR-002';\n").unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
+    let out = Command::new(env!("CARGO_BIN_EXE_speckit-ls"))
         .args(["check", "--strict", "web"])
         .current_dir(&root)
         .output()
@@ -75,7 +75,7 @@ fn ambiguous_bare_ids_in_code_are_printed_and_pass_with_strict() {
     std::fs::create_dir_all(root.join("specs/002-b")).unwrap();
     std::fs::write(root.join("specs/002-b/spec.md"), "- **FR-001**: Another thing.\n").unwrap();
     std::fs::write(root.join("a.ts"), "// FR-001\n").unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
+    let out = Command::new(env!("CARGO_BIN_EXE_speckit-ls"))
         .args(["check", "--strict"])
         .arg(&root)
         .output()

@@ -1,7 +1,7 @@
-# Quickstart: ledger-lsp for Agents
+# Quickstart: speckit-ls for Agents
 
 Validation scenarios for stories 1 and 2. Commands run from the repository
-root after `cargo build --release`; `L=target/release/ledger-lsp`.
+root after `cargo build --release`; `L=target/release/speckit-ls`.
 
 ## Story 1: queries
 

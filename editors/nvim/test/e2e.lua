@@ -47,7 +47,7 @@ check(('runs under NVIM_APPNAME=%s, no user config on runtimepath'):format(appna
   { NVIM_APPNAME = appname, paths = paths, rtp = vim.api.nvim_list_runtime_paths() })
 
 vim.cmd.edit(specs .. 'tasks.md')
-local attached = vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+local attached = vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'speckit_ls' }) > 0 end, 50)
 check('client attaches to a SpecKit markdown file', attached)
 
 local got_diags = vim.wait(10000, function() return #vim.diagnostic.get(0) >= 4 end, 50)
@@ -67,7 +67,7 @@ local hover = request('textDocument/hover', at())
 check('hover on [US1] shows the story', hover and hover.contents.value:find('Browse albums', 1, true) ~= nil, hover)
 
 vim.cmd.edit(specs .. 'spec.md')
-vim.wait(2000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+vim.wait(2000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'speckit_ls' }) > 0 end, 50)
 find('FR-002')
 local p = at()
 p.context = { includeDeclaration = false }
@@ -99,7 +99,7 @@ local function incoming()
   return names
 end
 vim.cmd.edit(repo .. '/tests/walk/specs/001-billing/spec.md')
-vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'speckit_ls' }) > 0 end, 50)
 find('FR-001**')
 local step
 local function citing(name)
@@ -116,13 +116,13 @@ check('what cites 001:FR-001 includes 002:FR-001', citing('002:FR-001') ~= nil, 
 if citing('002:FR-001') then
   vim.cmd('silent cc ' .. citing('002:FR-001'))
   vim.cmd.normal({ '^', bang = true })
-  vim.wait(5000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+  vim.wait(5000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'speckit_ls' }) > 0 end, 50)
   step = incoming()
   check('a second step reaches 002:T001', vim.deep_equal(step, { '002:T001 Build the list for FR-001' }), step)
 end
 -- From a whole feature: the title of its spec.
 vim.cmd.edit(repo .. '/tests/walk/specs/003-reports/spec.md')
-vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'speckit_ls' }) > 0 end, 50)
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 step = incoming()
 check('what cites feature 003 is in the other two', #step == 2
@@ -139,8 +139,8 @@ vim.fn.writefile({ '// 001:FR-001' }, top .. '/app/src/main.ts')
 vim.uv.fs_symlink('../plans/specs', top .. '/app/specs')
 vim.cmd.cd(top .. '/app')
 vim.cmd.edit('specs/001-a/spec.md')
-vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
-local linked = vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' })[1]
+vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'speckit_ls' }) > 0 end, 50)
+local linked = vim.lsp.get_clients({ bufnr = 0, name = 'speckit_ls' })[1]
 check('a linked spec belongs to the project in the working directory',
   linked and linked.root_dir == top .. '/app', linked and linked.root_dir)
 find('FR-001')
@@ -161,7 +161,7 @@ local function remote(fn, ...) return vim.rpcrequest(child, fn, ...) end
 local function remote_lua(code) return remote('nvim_exec_lua', code, {}) end
 remote('nvim_command', 'edit ' .. repo .. '/tests/fixtures/specs/002-sharing/spec.md')
 local child_attached = vim.wait(10000, function()
-  return remote_lua("return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' })") > 0
+  return remote_lua("return #vim.lsp.get_clients({ bufnr = 0, name = 'speckit_ls' })") > 0
 end, 50)
 check('completion: client attaches in a second instance', child_attached)
 vim.wait(1000, function() return remote_lua("return vim.lsp.get_clients({ bufnr = 0 })[1].initialized") end, 50)

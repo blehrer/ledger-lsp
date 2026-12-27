@@ -1,10 +1,10 @@
-# Implementation Plan: Ledger LSP
+# Implementation Plan: speckit-ls
 
 **Branch**: `001-ledger-lsp` | **Date**: 2026-12-19 | **Spec**: [spec.md](./spec.md)
 
 ## Summary
 
-A Rust language server, `ledger-lsp`, that indexes every `specs/` root in a
+A Rust language server, `speckit-ls`, that indexes every `specs/` root in a
 workspace, parses SpecKit documents with the island grammars in
 [contracts/grammar](./contracts/grammar/README.md), and answers definition,
 references and hover (FR-004, FR-005, FR-006) and publishes diagnostics

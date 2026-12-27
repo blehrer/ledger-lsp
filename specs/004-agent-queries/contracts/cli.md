@@ -5,12 +5,12 @@ Research R1 to R6 explain the choices; this is what callers can rely on.
 ## Commands
 
 ```text
-ledger-lsp def      REF    [--in FEATURE] [--json]
-ledger-lsp refs     REF    [--in FEATURE] [--json]
-ledger-lsp hover    REF    [--in FEATURE] [--json]
-ledger-lsp complete PREFIX [--in FEATURE] [--json]
-ledger-lsp ids      FEATURE               [--json]
-ledger-lsp hook                           (reads a Claude Code hook event on stdin)
+speckit-ls def      REF    [--in FEATURE] [--json]
+speckit-ls refs     REF    [--in FEATURE] [--json]
+speckit-ls hover    REF    [--in FEATURE] [--json]
+speckit-ls complete PREFIX [--in FEATURE] [--json]
+speckit-ls ids      FEATURE               [--json]
+speckit-ls hook                           (reads a Claude Code hook event on stdin)
 ```
 
 - `REF` is one of 001's `reference` productions as a document writes it:
@@ -44,7 +44,7 @@ lists the features that define it, so the caller can retry with `--in`.
 
 ## Text output
 
-One line per location, as `ledger-lsp check` prints:
+One line per location, as `speckit-ls check` prints:
 
 ```text
 specs/001-ledger-lsp/spec.md:117:5: - **FR-003**: The server MUST resolve ...
@@ -93,7 +93,7 @@ Registered in `.claude/settings.json`:
 
 ```json
 { "hooks": { "PostToolUse": [ { "matcher": "Edit|Write",
-  "hooks": [ { "type": "command", "command": "ledger-lsp hook", "timeout": 10 } ] } ] } }
+  "hooks": [ { "type": "command", "command": "speckit-ls hook", "timeout": 10 } ] } ] } }
 ```
 
 - Input: the event's JSON on stdin; only `tool_input.file_path` is read.

@@ -6,7 +6,7 @@
 
 From any entity or a whole feature, a person walks what cites it, or what it
 cites, through the editor's call hierarchy. Agents get the same walk from
-`ledger-lsp walk`. The server groups find-references' own answer by the item
+`speckit-ls walk`. The server groups find-references' own answer by the item
 that contains each citation, so the two cannot disagree (research R4). The
 outline that says which item that is gets computed when asked, because a step
 is fast enough without storing anything (R3). See

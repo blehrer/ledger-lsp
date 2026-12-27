@@ -5,13 +5,13 @@ import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-lan
 
 let client: LanguageClient | undefined;
 
-/** Setting, then $LEDGER_LSP, then the binary bundled under server/, then PATH. */
+/** Setting, then $SPECKIT_LS, then the binary bundled under server/, then PATH. */
 function serverPath(context: vscode.ExtensionContext): string {
-  const configured = vscode.workspace.getConfiguration('ledger').get<string>('serverPath') || process.env.LEDGER_LSP;
+  const configured = vscode.workspace.getConfiguration('speckit-ls').get<string>('serverPath') || process.env.SPECKIT_LS;
   if (configured) {
     return configured;
   }
-  const exe = process.platform === 'win32' ? 'ledger-lsp.exe' : 'ledger-lsp';
+  const exe = process.platform === 'win32' ? 'speckit-ls.exe' : 'speckit-ls';
   const bundled = context.asAbsolutePath(path.join('server', exe));
   return fs.existsSync(bundled) ? bundled : exe;
 }
@@ -27,7 +27,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     middleware: {
       executeCommand: async (command, args, next) => {
         const text = await next(command, args);
-        if (command !== 'ledger-lsp.prompt') {
+        if (command !== 'speckit-ls.prompt') {
           return text;
         }
         if (typeof text === 'string') {
@@ -41,7 +41,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
     synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/*.md') },
   };
-  client = new LanguageClient('ledger', 'Ledger', serverOptions, clientOptions);
+  client = new LanguageClient('speckit-ls', 'speckit-ls', serverOptions, clientOptions);
   await client.start();
   context.subscriptions.push({ dispose: () => void client?.stop() });
 }

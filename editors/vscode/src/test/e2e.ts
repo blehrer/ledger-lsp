@@ -3,7 +3,7 @@ import * as assert from 'assert';
 import * as path from 'path';
 import * as vscode from 'vscode';
 
-const repo = process.env.LEDGER_REPO!;
+const repo = process.env.SPECKIT_LS_REPO!;
 const specs = path.join(repo, 'tests/fixtures/specs/001-photo-albums');
 
 async function waitFor<T>(what: string, f: () => T | undefined | Promise<T | undefined>, ms = 20000): Promise<T> {

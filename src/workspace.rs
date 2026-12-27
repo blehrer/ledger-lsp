@@ -982,7 +982,7 @@ impl Workspace {
             range,
             severity: Some(severity),
             code: Some(NumberOrString::String(code.into())),
-            source: Some("ledger".into()),
+            source: Some("speckit-ls".into()),
             message,
             ..Default::default()
         };
@@ -1714,13 +1714,13 @@ mod tests {
                 (
                     code("undefined-parent"),
                     DiagnosticSeverity::ERROR,
-                    "ledger".to_string()
+                    "speckit-ls".to_string()
                 ),
-                (code("undefined"), DiagnosticSeverity::WARNING, "ledger".to_string()),
+                (code("undefined"), DiagnosticSeverity::WARNING, "speckit-ls".to_string()),
                 (
                     code("undefined-parent"),
                     DiagnosticSeverity::ERROR,
-                    "ledger".to_string()
+                    "speckit-ls".to_string()
                 ),
             ]
         );

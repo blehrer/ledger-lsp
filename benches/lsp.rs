@@ -26,11 +26,11 @@ use std::process::Stdio;
 use std::time::Instant;
 
 use client::{Client, uri};
-use ledger_lsp::lsp::Position;
-use ledger_lsp::syntax::{FileRole, Role};
-use ledger_lsp::walk::{self, Node};
-use ledger_lsp::workspace::{Resolution, Workspace, completion_context};
 use serde_json::{Value, json};
+use speckit_ls::lsp::Position;
+use speckit_ls::syntax::{FileRole, Role};
+use speckit_ls::walk::{self, Node};
+use speckit_ls::workspace::{Resolution, Workspace, completion_context};
 
 struct Opts {
     runs: usize,
@@ -100,7 +100,7 @@ fn timed(c: &mut Client, f: impl FnOnce(&mut Client) -> Value) -> (f64, Value) {
 
 fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>, Vec<f64>, usize) {
     let mut ws = Workspace::new();
-    ledger_lsp::server::scan(&mut ws, root);
+    speckit_ls::server::scan(&mut ws, root);
     // Resolving references, as (path, line, col, expected definition count,
     // completion column). Completion is timed one character before the
     // reference ends, where spec 002's contract says it answers: not on a
@@ -112,7 +112,7 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
         if matches!(role, FileRole::Code(_)) {
             continue;
         }
-        let lines: Vec<&str> = ledger_lsp::text::lines(ws.text(p).unwrap()).collect();
+        let lines: Vec<&str> = speckit_ls::text::lines(ws.text(p).unwrap()).collect();
         for r in ws.refs(p) {
             if let Resolution::Resolved(d) = ws.resolve(p, r) {
                 let (line, at) = (r.range.start.line, r.range.end.character - 1);
@@ -121,8 +121,8 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                 // and the feature it is resolved in.
                 let text = lines[line as usize];
                 let (a, b) = (
-                    ledger_lsp::text::byte_of_col(text, r.range.start.character),
-                    ledger_lsp::text::byte_of_col(text, r.range.end.character),
+                    speckit_ls::text::byte_of_col(text, r.range.start.character),
+                    speckit_ls::text::byte_of_col(text, r.range.end.character),
                 );
                 let feature = ws.loc(p).unwrap().feature.as_ref().map(|f| f.to_path_buf());
                 let query = (r.role != Role::Parent && (r.namespace.is_some() || feature.is_some()))
@@ -310,7 +310,7 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                 ("related", "query related", &[]),
                 ("related", "query related feature", &[]),
             ] {
-                let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"));
+                let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_speckit-ls"));
                 command.current_dir(root).arg(cmd).args(more);
                 match feature {
                     Some(f) if op == "query related feature" => command.arg(f),
@@ -319,7 +319,7 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                     None => command.arg(written),
                 };
                 let t = Instant::now();
-                let out = command.output().expect("run ledger-lsp");
+                let out = command.output().expect("run speckit-ls");
                 lat.entry(op).or_default().push(t.elapsed().as_secs_f64() * 1e3);
                 // A walk from what nothing cites from outside itself finds
                 // nothing, and some items share nothing with others.
@@ -331,12 +331,12 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
         for (p, ..) in picks.iter().take(o.samples.min(30)) {
             let event = json!({ "tool_input": { "file_path": p } }).to_string();
             let t = Instant::now();
-            let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
+            let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_speckit-ls"))
                 .arg("hook")
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .spawn()
-                .expect("run ledger-lsp hook");
+                .expect("run speckit-ls hook");
             child.stdin.take().unwrap().write_all(event.as_bytes()).unwrap();
             let out = child.wait_with_output().unwrap();
             lat.entry("hook").or_default().push(t.elapsed().as_secs_f64() * 1e3);

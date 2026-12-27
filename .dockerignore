@@ -1,5 +1,5 @@
 *
-!target/release/ledger-lsp
+!target/release/speckit-ls
 !editors/nvim
 !tests/fixtures
 !tests/walk

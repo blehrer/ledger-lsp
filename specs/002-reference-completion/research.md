@@ -147,7 +147,7 @@ stories, as `US<n>`, and replaces only the id inside the brackets.
   Markdown by default, but trigger characters still open the list, which is
   why the server registers them. The extension does not change the user's
   Markdown settings.
-- **Neovim**: `editors/nvim/lsp/ledger_lsp.lua` gains an `on_attach` that
+- **Neovim**: `editors/nvim/lsp/speckit_ls.lua` gains an `on_attach` that
   calls `vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })`,
   available from 0.11. `docs/Editor-Setup.md`'s config-only snippet gets the
   same line.
@@ -158,7 +158,7 @@ Overriding `on_attach` remains the way to opt out, for people who use a
 completion plugin instead.
 
 **Alternatives considered**: A `LspAttach` autocommand in
-`plugin/ledger_lsp.lua`. Rejected: the docs lead with a config-only setup that
+`plugin/speckit_ls.lua`. Rejected: the docs lead with a config-only setup that
 never loads the plugin file.
 
 ## R8. Item contents (FR-004)
