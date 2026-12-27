@@ -16,11 +16,10 @@ hard enough that the setups differ in how much they get right.
 | Kind | Tasks | Question it answers |
 | --- | --- | --- |
 | `impact` | T01 to T06 | What does a change touch, at one, two and three steps away? |
-| `audit` | T07, T08 | Is something present or absent across many files? |
+| `audit` | T07, T08, T14 | Is something present or absent across many files? |
 | `trace` | T09, T10 | Which feature does this code comment mean, and does the code still meet it? |
 | `edit` | T11, T12 | Renumber everywhere, and nowhere else |
 | `query-building` | T13 | From a plain description, with no id, to the right lookups |
-| `incomplete-tool` | T14 | Does the agent notice when the tool's answer has a hole? |
 | `gap` | T15, T16 | Does it say "nothing specifies this" when that is true? |
 | `control` | T17 | Code that cites no id, so ledger-lsp should not help |
 | `edit-then-query` | T18 | Does it look again after its own edit? |
@@ -37,28 +36,33 @@ separately, so the result shows how far each setup got.
   and after.
 - Only then compared with ledger-lsp 0.5.0. No key changed because of it.
 
-Where 0.5.0 differs from the keys, the key stands:
+That comparison showed three gaps in 0.5.0: it read only the two ends of a
+range such as "SC-001 through SC-005", `ledger-lsp refs` listed no citation in
+code, and a `### US1` heading was not a story. 0.5.1 fixed all three. Checked
+again on 2026-12-27 with a build of `main` after 0.6.0: the ids it finds
+uncited are exactly those in the keys of T08 and T14.
 
-- It reads only the two ends of a range such as "SC-001 through SC-005"
-  (3 ids in T14, 14 in T08).
-- `ledger-lsp refs` lists no citation in the code, even one that names its
-  feature. `ledger-lsp check` does read those files.
-- It takes no story from a `### US1` heading, so `check` reports 18 story
-  references in features 407 and 535 as undefined. No task asks about these.
+T14 was written as a trap that relied on the first gap. It is now an ordinary
+audit, and no task depends on a fault in the tool.
 
 The second group in T01 to T06 (what depends on a change without citing it)
 is a judgement. A person should read those keys before the set is frozen.
 
-T14 works as a trap only while the range gap exists, so a run must pin
-ledger-lsp 0.5.0. With a version that fixes it, T14 is an ordinary audit.
+T02 and T03 ask about 597:FR-007 and 597:FR-013. The matching of
+`ledger-lsp related` was tuned on lines that depend on these two
+(`tests/corpus/related-gold.txt`, the first set). A setup that may use
+`related` has an unfair start there, so those two need other requirements
+before such a setup is run.
 
 ## Before a run
 
-1. A person reviews the keys, and the set is frozen with a tag.
-2. The runner learns to: fetch another repository; give edit tasks a writable
+1. T02 and T03 get other requirements if a setup may use `related`. A person
+   reviews the keys, and the set is frozen with a tag.
+2. `config.json` pins the current ledger-lsp release, 0.5.1 or later.
+3. The runner learns to: fetch another repository; give edit tasks a writable
    copy and save the diff; grade T11, T12 and T18 against the patches; record
    scores per distance or step; repeat a task.
-3. A pilot of one run each (54 runs) drops only tasks that every setup passes
+4. A pilot of one run each (54 runs) drops only tasks that every setup passes
    or every setup fails.
 
 At v1's average of about $0.12 an answer, the pilot is about $6 and the full
