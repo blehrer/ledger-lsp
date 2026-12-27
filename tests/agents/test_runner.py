@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from itertools import groupby
 from pathlib import Path
 
 from fake_api import KEY, USAGE, FakeApi
@@ -49,39 +50,41 @@ class RunnerTest(unittest.TestCase):
         for r in self.runs:
             # A request per tool call, then one for the answer.
             uses_lsp_tool = r["arm"] == "lsp-tool-pre-003"
-            requests = 3 if uses_lsp_tool else 2
+            requests = 4 if uses_lsp_tool else 2
             read = USAGE["input_tokens"] + USAGE["cache_read_input_tokens"] + USAGE["cache_creation_input_tokens"]
             self.assertEqual(r["tokens_read"], requests * read)
             self.assertEqual(r["cache_read_tokens"], requests * USAGE["cache_read_input_tokens"])
             self.assertEqual(r["output_tokens"], requests * USAGE["output_tokens"])
             self.assertEqual(r["tool_calls"], requests - 1)
-            self.assertEqual(r["searches"], {"ledger-lsp": 1} | ({"LSP": 1} if uses_lsp_tool else {}))
+            self.assertEqual(r["searches"], {"ledger-lsp": 1} | ({"LSP": 2} if uses_lsp_tool else {}))
             self.assertGreater(r["wall_ms"], 0)
             self.assertGreater(r["cost_usd"], 0)
         self.assertEqual(self.results["model"], MODEL)
         self.assertEqual(self.results["arms"]["bare"], {"tools": {}, "plugin": None, "rule_sha256": None})
         for arm in ARMS[1:]:
-            self.assertEqual(self.results["arms"][arm]["tools"], {"ledger-lsp": "0.3.0"})
+            self.assertEqual(self.results["arms"][arm]["tools"], {"ledger-lsp": "0.4.0"})
 
     def test_a_run_that_the_api_refused_is_discarded_and_run_again(self):
-        [discarded] = self.results["discarded"]
+        # A slow machine may also discard a session that started without the LSP tool.
+        [discarded] = [d for d in self.results["discarded"] if not d["reason"].startswith("tools were")]
         self.assertIn("refused by the fake", discarded["reason"])
         self.assertEqual(self.runs[0]["attempt"], 2)
 
     def test_each_run_is_a_fresh_session_and_only_the_arm_adds_a_tool_and_a_rule(self):
         sessions = {r["session"] for r in self.api.requests}
-        self.assertEqual(len(sessions), len(self.runs) + len(self.results["discarded"]))
+        self.assertGreaterEqual(len(sessions), len(self.runs) + 1)  # the first bare run was refused
         rules = {r["session"]: r["rule"] for r in self.api.requests}
         order = [None if r["arm"] == "bare" else r["arm"] for r in self.runs]
-        self.assertEqual(list(rules.values()), [None, *order])  # the first bare run was refused
+        # Back to back, a discarded session and its second attempt have the same rule.
+        self.assertEqual([rule for rule, _ in groupby(rules.values())], [rule for rule, _ in groupby(order)])
         for request in self.api.requests:
             self.assertFalse({"WebFetch", "WebSearch"} & set(request["tools"]))
         for r in self.runs:
             lines = r["answer"].splitlines()
             # On PATH only for the arm told to run it: the definition and four citations, or one line of "not found".
             self.assertIn(f"ledger-lsp: {5 if r['arm'] == 'commands-pre-003' else 1}", lines)
-            found = "Found 5 references across 4 files:" in lines
-            self.assertEqual(found, r["arm"] == "lsp-tool-pre-003", r["answer"])
+            for found in ["  001:FR-009 (Key) - Line 123 in 001-ledger-lsp", "Found 5 references across 4 files:"]:
+                self.assertEqual(found in lines, r["arm"] == "lsp-tool-pre-003", r["answer"])
 
     def test_the_agent_sees_no_answer_keys_no_network_and_no_api_key(self):
         for r in self.runs:

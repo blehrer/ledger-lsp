@@ -56,14 +56,14 @@
       }
     },
     "ledger-lsp": {
-      "version": "0.3.0",
+      "version": "0.4.0",
       "amd64": {
-        "url": "https://api.github.com/repos/blehrer/ledger-lsp/releases/assets/914233190",
-        "sha256": "1ced7bcd32ce41658057efa88c3c8a45d2d5d3ac39a80d77bca060a9c394e224"
+        "url": "https://github.com/blehrer/ledger-lsp/releases/download/ledger-lsp-v0.4.0/ledger-lsp-v0.4.0-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "fb8d51a7310882fa21122db0a38e855206932c07f227db2e5344159497254a95"
       },
       "arm64": {
-        "url": "https://api.github.com/repos/blehrer/ledger-lsp/releases/assets/914233145",
-        "sha256": "1eec676fc6329748d8a9fa13f675fd48e4255fe52134da5397df092b8bd1668a"
+        "url": "https://github.com/blehrer/ledger-lsp/releases/download/ledger-lsp-v0.4.0/ledger-lsp-v0.4.0-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "16bd777f17dca0db624af74c91ed74484d67ed2463bf631ba9df5d94297ee40f"
       }
     }
   },

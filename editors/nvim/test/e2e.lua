@@ -74,6 +74,18 @@ p.context = { includeDeclaration = false }
 local refs = request('textDocument/references', p) or {}
 check('references of FR-002 span five files', #refs == 5, refs)
 
+-- The code action (spec 006), as gra runs it: the prompt is in the register.
+vim.fn.setreg('"', '')
+vim.lsp.buf.code_action({
+  filter = function(a) return a.title == 'What could a change here affect?' end,
+  apply = true,
+})
+vim.wait(5000, function() return vim.fn.getreg('"') ~= '' end, 20)
+local prompt = vim.fn.getreg('"')
+check('the code action copies the prompt for FR-002',
+  vim.startswith(prompt, 'What could a change to 001:FR-002 affect?\n')
+  and prompt:find('## What cites it', 1, true) ~= nil and prompt:find('## Questions', 1, true) ~= nil, prompt)
+
 -- A path to a contract (spec 008).
 vim.cmd.edit(specs .. 'plan.md')
 vim.wait(2000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)

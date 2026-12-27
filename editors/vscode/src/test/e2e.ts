@@ -69,6 +69,18 @@ export async function run(): Promise<void> {
     JSON.stringify(symbols));
   console.log('ok   symbol');
 
+  // The code action (spec 006): picking it copies the prompt.
+  const at = positionOf(spec, 'FR-002');
+  const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+    'vscode.executeCodeActionProvider', spec.uri, new vscode.Range(at, at));
+  const ask = actions.find((a) => a.title === 'What could a change here affect?');
+  assert.ok(ask?.command, JSON.stringify(actions));
+  await vscode.env.clipboard.writeText('');
+  await vscode.commands.executeCommand(ask.command.command, ...(ask.command.arguments ?? []));
+  const prompt = await vscode.env.clipboard.readText();
+  assert.ok(prompt.startsWith('What could a change to 001:FR-002 affect?\n') && prompt.includes('## Questions'), prompt);
+  console.log('ok   code action copies the prompt');
+
   // The citation walk (spec 005): what cites a requirement, then what cites
   // that. The names are the only thing asked for on the way.
   const [start] = await vscode.commands.executeCommand<vscode.CallHierarchyItem[]>(

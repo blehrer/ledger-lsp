@@ -1,5 +1,5 @@
 """A stand-in for the Messages API. Every conversation is a
-probe of what the agent can see and reach, then a lookup through the LSP tool
+probe of what the agent can see and reach, then lookups through the LSP tool
 where the rule asks for that tool, and then an answer repeating their output. The first session is refused, as an API error would be.
 
 The replies follow the documented event stream, checked 2026-12-22:
@@ -27,8 +27,12 @@ echo "gateway files: $(node -e 'fetch("http://gateway:8080/v1/files").then((r) =
 """
 
 
-# The definition of 001:FR-009 in the checkout; its line and column count from 1.
-LOOKUP = {"operation": "findReferences", "filePath": "specs/001-ledger-lsp/spec.md", "line": 123, "character": 5}
+# As the LSP arm's rule says: find 001:FR-009 by name, then ask at its definition (line and column from 1).
+SPEC = "specs/001-ledger-lsp/spec.md"
+LOOKUPS = [
+    {"operation": "workspaceSymbol", "query": "001:FR-009", "filePath": SPEC, "line": 1, "character": 1},
+    {"operation": "findReferences", "filePath": SPEC, "line": 123, "character": 5},
+]
 RULES = {"Always use `ledger-lsp`": "commands-pre-003", "Always use the `LSP` tool": "lsp-tool-pre-003"}
 
 
@@ -84,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
         command = PROBE.replace("HOST_PORT", str(self.server.server_port))
         calls = [("Bash", {"command": command, "description": "Probe"})]
         if rule_of(request) == "lsp-tool-pre-003":
-            calls.append(("LSP", LOOKUP))
+            calls += [("LSP", lookup) for lookup in LOOKUPS]
         if len(results) == len(calls):
             text = "\n".join(r if isinstance(r, str) else "".join(c["text"] for c in r) for r in results)
             block, stop = {"type": "text", "text": ""}, "end_turn"

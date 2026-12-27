@@ -15,6 +15,9 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
   phrase, or an id after `/` or inside a range like `T001-T004`.
 - **symbol**: a `workspace/symbol` request → response, for the text of each
   sampled reference a query can ask about (as for `query def` below).
+- **code action, copy prompt**: offering "What could a change here affect?" on
+  the definition of what each sampled reference names, and building the prompt
+  that picking it copies.
 - **initial index**: `initialize` → the "indexed" log message.
 - **query def, query refs**: the [agent queries](Agent-Setup.md) of spec 004
   as separate processes, `ledger-lsp def REF --in FEATURE` from the

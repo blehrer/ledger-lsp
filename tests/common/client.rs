@@ -45,6 +45,11 @@ impl Client {
 
     /// Starts `ledger-lsp` on `root` and returns while it indexes.
     pub fn start_indexing(root: &Path) -> Client {
+        Client::start_with(root, Value::Null).0
+    }
+
+    /// The same with `initializationOptions`, and what `initialize` answers.
+    pub fn start_with(root: &Path, options: Value) -> (Client, Value) {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -86,17 +91,18 @@ impl Client {
             pending: Vec::new(),
         };
         let root_uri = uri(root);
-        c.request(
+        let answer = c.request(
             "initialize",
             json!({
                 "processId": null,
                 "rootUri": root_uri,
                 "workspaceFolders": [{ "uri": root_uri, "name": "ws" }],
-                "capabilities": {}
+                "capabilities": {},
+                "initializationOptions": options
             }),
         );
         c.notify("initialized", json!({}));
-        c
+        (c, answer)
     }
 
     fn send(&mut self, msg: Value) {

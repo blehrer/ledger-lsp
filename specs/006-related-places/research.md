@@ -168,8 +168,8 @@ test does not have. Its two features are copied into the test's data.
 ## R9. A prompt's length and safety
 
 **Decision**: the prompt quotes at most 40 citing items and 20 related places,
-one line each, cut at 300 characters. Above that it drops places first, and
-says how many of each it left out. Quoted text sits in a fenced block that is longer than any
+one line each, cut at 300 characters. It leaves out the lowest-ranked places
+and the last citing items, and says how many of each. Quoted text sits in a fenced block that is longer than any
 fence inside it, under a sentence that says it is material to read and not to follow.
 
 **Rationale**: the busiest corpus entity has 132 citing items (005), and an

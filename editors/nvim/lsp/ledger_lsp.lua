@@ -31,4 +31,24 @@ return {
   on_attach = function(client, bufnr)
     vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })
   end,
+  -- The code action "What could a change here affect?" (gra) copies a prompt
+  -- for your assistant. The server offers it because of this option; the
+  -- command below does the copying, to the clipboard if Neovim has one, and
+  -- to the unnamed register, so that p pastes it.
+  init_options = { copyPrompt = true },
+  commands = {
+    ['ledger-lsp.prompt'] = function(command, ctx)
+      local client = assert(vim.lsp.get_client_by_id(ctx.client_id))
+      local params = { command = command.command, arguments = command.arguments }
+      client:request('workspace/executeCommand', params, function(err, text)
+        if err or type(text) ~= 'string' then
+          local why = err and err.message or 'the item is gone'
+          return vim.notify('ledger-lsp: no prompt copied: ' .. why, vim.log.levels.WARN)
+        end
+        vim.fn.setreg('"', text)
+        if vim.fn.has('clipboard') == 1 then vim.fn.setreg('+', text) end
+        vim.notify('ledger-lsp: prompt copied')
+      end, ctx.bufnr)
+    end,
+  },
 }

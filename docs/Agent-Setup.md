@@ -22,7 +22,7 @@ ledger-lsp complete PREFIX [--in FEATURE] [--json]   what a partly typed referen
 ledger-lsp ids      FEATURE               [--json]   every id the feature defines, in id order
 ledger-lsp walk     REF|FEATURE [--cites] [--steps N] [--limit N] [--in FEATURE] [--json]
                                                      what cites it, what cites that, and so on
-ledger-lsp related  REF|FEATURE [--limit N] [--in FEATURE] [--json]
+ledger-lsp related  REF|FEATURE [--limit N] [--prompt] [--in FEATURE] [--json]
                                                      what may depend on it and does not cite it
 ```
 
@@ -111,6 +111,11 @@ depend on an item, a little over half were in the first 20, and other places on
 the list are unrelated. A feature's number or name starts from all of it and
 says which of its items each place relates to. The shapes are in the
 [contract](../specs/006-related-places/contracts/related.md).
+
+`--prompt` prints a question to hand to an assistant instead: the item, what
+cites it (code too), the suggestions, and what to work out about a change to
+it. ledger-lsp asks no model itself. In an editor,
+[a code action](Editor-Setup.md#ask-what-a-change-could-affect) copies the same text.
 
 ![related places of a requirement and of a feature](media/related-demo.gif)
 

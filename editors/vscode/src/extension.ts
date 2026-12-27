@@ -21,6 +21,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const serverOptions: ServerOptions = { run: { command }, debug: { command } };
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ scheme: 'file', language: 'markdown' }],
+    // The code action "What could a change here affect?" answers a prompt for
+    // the person's assistant, which only the editor can copy.
+    initializationOptions: { copyPrompt: true },
+    middleware: {
+      executeCommand: async (command, args, next) => {
+        const text = await next(command, args);
+        if (command !== 'ledger-lsp.prompt') {
+          return text;
+        }
+        if (typeof text === 'string') {
+          await vscode.env.clipboard.writeText(text);
+          void vscode.window.showInformationMessage('Prompt copied. Paste it to your assistant.');
+        } else {
+          void vscode.window.showWarningMessage('No prompt copied: the item is gone.');
+        }
+        return text;
+      },
+    },
     synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('{**/*.md,**/contracts/**}') },
   };
   client = new LanguageClient('ledger', 'Ledger', serverOptions, clientOptions);

@@ -13,6 +13,7 @@ use std::process::ExitCode;
 use crate::lsp::{Position, Range};
 use serde_json::{Value, json};
 
+use crate::prompt;
 use crate::related::{self, Place, Reason};
 use crate::syntax::{self, ContractPath, FileRole, Key, Kind, Place as Written, Ref};
 use crate::text;
@@ -31,7 +32,7 @@ const AMBIGUOUS: u8 = 3;
 /// How many items `walk` lists unless `--limit` says otherwise.
 const WALK_LIMIT: usize = 100;
 /// The same for `related`, whose list is ranked.
-const RELATED_LIMIT: usize = 20;
+pub(crate) const RELATED_LIMIT: usize = 20;
 
 /// Runs a query subcommand; `cmd` is `def`, `refs`, `hover`, `complete`,
 /// `ids`, `walk`, `related` or `hook`.
@@ -187,6 +188,8 @@ struct Args {
     json: bool,
     /// `walk` and `related` only.
     limit: Option<usize>,
+    /// `related` only.
+    prompt: bool,
     walk: WalkArgs,
 }
 
@@ -201,6 +204,7 @@ fn parse_args(cmd: &str, args: &[String]) -> Result<Args, String> {
     let mut feature = None;
     let mut json = false;
     let mut limit = None;
+    let mut prompt = false;
     let mut walk = WalkArgs { cites: false, steps: 1 };
     let limits = matches!(cmd, "walk" | "related");
     let count = |flag: &str, n: Option<&str>| match n.and_then(|n| n.parse().ok()) {
@@ -213,6 +217,7 @@ fn parse_args(cmd: &str, args: &[String]) -> Result<Args, String> {
             "--json" => json = true,
             "--in" => feature = Some(it.next().ok_or("--in needs a feature")?.clone()),
             _ if a.starts_with("--in=") => feature = Some(a["--in=".len()..].to_string()),
+            "--prompt" if cmd == "related" => prompt = true,
             "--cites" if cmd == "walk" => walk.cites = true,
             "--steps" if cmd == "walk" => walk.steps = count(a, it.next().map(String::as_str))?,
             "--limit" if limits => limit = Some(count(a, it.next().map(String::as_str))?),
@@ -222,12 +227,16 @@ fn parse_args(cmd: &str, args: &[String]) -> Result<Args, String> {
             _ => positional.push(a.clone()),
         }
     }
+    if prompt && json {
+        return Err("--prompt has no --json form".into());
+    }
     match positional.as_slice() {
         [arg] => Ok(Args {
             arg: arg.clone(),
             feature,
             json,
             limit,
+            prompt,
             walk,
         }),
         [] => Err("missing argument".into()),
@@ -317,7 +326,7 @@ fn shown(base: &Path, path: &Path) -> String {
 
 /// Relative path and 1-based line and column of a location, with the text
 /// of its line from that column.
-fn item(ws: &Workspace, base: &Path, path: &Path, range: Range) -> Item {
+pub(crate) fn item(ws: &Workspace, base: &Path, path: &Path, range: Range) -> Item {
     let line = ws
         .text(path)
         .and_then(|t| text::lines(t).nth(range.start.line as usize))
@@ -710,14 +719,7 @@ fn walk(args: &[String]) -> Result<(WalkAnswer, bool), String> {
     if !cites && known.is_none() {
         // Code ends a walk, so what can cite in code is known without it, and
         // one scan finds the citations of every step (research R8).
-        let mut keys: HashSet<Key> = match &start {
-            Node::Entity((_, key)) => [key.clone()].into(),
-            Node::Feature(dir) => {
-                let feature = ws.features().find(|f| f.dir == *dir);
-                feature.into_iter().flat_map(Feature::keys).cloned().collect()
-            }
-            Node::Section | Node::Code => HashSet::new(),
-        };
+        let mut keys = keys_of(&ws, &start);
         if steps > 1 {
             let (reached, _) = walk::walk(&ws, &start, cites, steps - 1);
             keys.extend(reached.into_iter().filter_map(|r| match r.found.item.node {
@@ -758,6 +760,18 @@ fn walk(args: &[String]) -> Result<(WalkAnswer, bool), String> {
         note: (!notes.is_empty()).then(|| notes.join("; ")),
     };
     Ok((answer, a.json))
+}
+
+/// What a citation of `start`, an entity or a feature, can name.
+fn keys_of(ws: &Workspace, start: &Node) -> HashSet<Key> {
+    match start {
+        Node::Entity((_, key)) => [key.clone()].into(),
+        Node::Feature(dir) => {
+            let feature = ws.features().find(|f| f.dir == *dir);
+            feature.into_iter().flat_map(Feature::keys).cloned().collect()
+        }
+        Node::Section | Node::Code => HashSet::new(),
+    }
 }
 
 /// The entity or feature a command starts at, whether that is ambiguous, and why.
@@ -804,7 +818,7 @@ fn start_of(
 }
 
 /// How the notes of an answer name its start.
-fn start_name(ws: &Workspace, start: &Node) -> String {
+pub(crate) fn start_name(ws: &Workspace, start: &Node) -> String {
     match start {
         Node::Entity(id) => id_of(ws, id),
         Node::Feature(dir) => dir.file_name().unwrap_or_default().to_string_lossy().into_owned(),
@@ -812,7 +826,7 @@ fn start_name(ws: &Workspace, start: &Node) -> String {
     }
 }
 
-fn id_of(ws: &Workspace, (dir, key): &EntityId) -> String {
+pub(crate) fn id_of(ws: &Workspace, (dir, key): &EntityId) -> String {
     let def = ws.defs_of(dir, key).first();
     def.map_or_else(|| key.display(), |d| ws.qualified_id(d))
 }
@@ -851,8 +865,8 @@ fn walk_item(ws: &Workspace, base: &Path, start: &str, r: &Reached) -> WalkItem 
 struct RelatedAnswer {
     status: Status,
     start: String,
-    /// The start is a feature, so each item says what in it it relates to.
-    whole: bool,
+    /// What is printed instead of the list, with `--prompt`.
+    prompt: Option<String>,
     total: usize,
     items: Vec<RelatedItem>,
     note: Option<String>,
@@ -865,12 +879,17 @@ struct RelatedItem {
     feature: Option<String>,
     to: String,
     reasons: Vec<Reason>,
+    /// The reasons in words.
+    why: String,
     /// Its best line.
     at: Item,
 }
 
 impl RelatedAnswer {
     fn print(&self) {
+        if let Some(prompt) = &self.prompt {
+            print!("{prompt}");
+        }
         if !self.items.is_empty() {
             println!(
                 "suggestions: these share words or files with {} and do not cite it",
@@ -878,19 +897,8 @@ impl RelatedAnswer {
             );
         }
         for i in &self.items {
-            let (files, shared): (Vec<&Reason>, _) = i.reasons.iter().partition(|r| matches!(r, Reason::File(_)));
-            let text = |reasons: Vec<&Reason>, says: &str| {
-                let each: Vec<&str> = reasons.into_iter().map(|r| r.text()).collect();
-                (!each.is_empty()).then(|| format!("{says}: {}", each.join(", ")))
-            };
-            let reasons = [text(files, "names the same file"), text(shared, "shares")];
-            let reasons: Vec<String> = reasons.into_iter().flatten().collect();
-            let to = match self.whole {
-                true => format!("relates to {}\t", i.to),
-                false => String::new(),
-            };
             let at = format!("{}:{}:{}: {}", i.at.path, i.at.line, i.at.column, i.at.text);
-            println!("{}\t{to}{}\t{at}", i.name, reasons.join("; "));
+            println!("{}\t{}\t{at}", i.name, i.why);
         }
         if let Some(n) = &self.note {
             println!("{n}");
@@ -941,7 +949,7 @@ fn related(args: &[String]) -> Result<(RelatedAnswer, bool), String> {
     let mut answer = RelatedAnswer {
         status: Status::Found,
         start: a.arg.clone(),
-        whole: false,
+        prompt: None,
         total: 0,
         items: vec![],
         note: None,
@@ -958,10 +966,19 @@ fn related(args: &[String]) -> Result<(RelatedAnswer, bool), String> {
             return Ok((answer, a.json));
         }
     };
+    if a.prompt {
+        // What cites it can be code, which the list alone does not need.
+        let keys = keys_of(&ws, &start);
+        ws.add_code(crate::server::scan_citing_code(&root, &specs, |text| {
+            syntax::may_cite(text, &keys)
+        }));
+        answer.prompt = Some(prompt::prompt(&ws, &root, &start, a.limit));
+        return Ok((answer, a.json));
+    }
     let limit = a.limit.unwrap_or(RELATED_LIMIT);
     let (places, total) = related::related(&ws, &start, limit);
     answer.start = start_name(&ws, &start);
-    answer.whole = matches!(start, Node::Feature(_));
+    let whole = matches!(start, Node::Feature(_));
     answer.total = total;
     if total == 0 {
         answer.status = Status::Nothing;
@@ -976,6 +993,7 @@ fn related(args: &[String]) -> Result<(RelatedAnswer, bool), String> {
             kind,
             feature,
             to: id_of(&ws, &p.to),
+            why: p.why(&ws, whole),
             at: item(&ws, &root, &p.item.path, p.range),
             name: p.item.name,
             reasons: p.reasons,
