@@ -1,12 +1,12 @@
-//! The citation walk (spec 005): the items that cite an entity or a feature,
-//! and the entities it cites, one step at a time or several.
+//! The citation walk (spec 005): the items that cite an entity, a feature or a
+//! contract, and what it cites, one step at a time or several.
 //!
 //! The citations are the ones find-references gives. This module only says
 //! which item each one belongs to, from an outline of the file that is
 //! computed for the request and dropped with it (research R3, R4).
 
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -24,6 +24,8 @@ pub enum Node {
     Entity(EntityId),
     /// A whole feature, by its directory. Only a start.
     Feature(Arc<Path>),
+    /// A whole contract, by its path (spec 008).
+    Contract(PathBuf),
     /// A heading of a document, or a document's text above its first one.
     Section,
     Code,
@@ -216,7 +218,7 @@ impl<'a> Items<'a> {
     }
 
     /// The entity whose text holds `line`, or the feature if `line` is the
-    /// title of its spec.
+    /// title of its spec, or the contract if it is the title of one.
     fn defined_at(&mut self, path: &Path, line: u32) -> Option<Item> {
         let page = self.page(path)?;
         if let Some(d) = page.entity_at(line) {
@@ -225,11 +227,65 @@ impl<'a> Items<'a> {
         if page.title() != Some(line) {
             return None;
         }
+        if let Some(contract) = self.contract(path) {
+            return Some(contract);
+        }
         let loc = self.ws.loc(path).filter(|l| l.role == FileRole::Spec)?;
         self.feature(self.ws.feature_at(&loc.feature.as_ref()?.to_string_lossy())?)
     }
 
-    /// The item that contains the citation at `at` (FR-004, FR-005).
+    /// A whole contract (008:FR-007). The index may not hold its text.
+    fn contract(&mut self, path: &Path) -> Option<Item> {
+        let (path, contract) = self.ws.contract(path)?;
+        let feature = contract.feature.as_deref();
+        let mut name = self.file_name(path, feature, &contract.top);
+        let (mut range, mut selection) = (Range::default(), Range::default());
+        if let Some(page) = self.page(path) {
+            range = page.lines_range(0, page.lines.len() as u32);
+            if let Some(h) = page.outline.headings.iter().find(|h| h.level == 1) {
+                name.push_str(&format!(", {}", h.text));
+                selection = page.lines_range(h.line, h.line + 1);
+            }
+        }
+        let feature = feature.and_then(Path::file_name).map(|f| f.to_string_lossy());
+        Some(Item {
+            node: Node::Contract(path.into()),
+            name,
+            detail: feature.map_or("Contract".into(), |f| format!("Contract · {f}")),
+            path: path.into(),
+            range,
+            selection,
+        })
+    }
+
+    /// A file as names give it: from its feature, or else from the project's root.
+    fn file_name(&self, path: &Path, feature: Option<&Path>, project: &Path) -> String {
+        match feature.and_then(|d| self.ws.feature_at(&d.to_string_lossy())) {
+            Some(f) => {
+                let feature = self.ws.namespace_for(f).unwrap_or_else(|| f.name.to_string());
+                format!("{feature} {}", below(path, &f.dir))
+            }
+            None => below(path, project),
+        }
+    }
+
+    /// The contract that has the text on `line` for its own: an entity's text
+    /// is the entity's (008:FR-007).
+    fn contract_at(&mut self, path: &Path, line: u32) -> Option<&'a Path> {
+        let (path, _) = self.ws.contract(path)?;
+        (!self.is_entity(path, line)).then_some(path)
+    }
+
+    /// The item of the walk that contains the citation at `at`.
+    fn holder(&mut self, path: &Path, at: Range) -> Option<Item> {
+        match self.contract_at(path, at.start.line) {
+            Some(contract) => self.contract(contract),
+            None => self.containing(path, at),
+        }
+    }
+
+    /// What the text at `at` belongs to, by headings even in a contract
+    /// (FR-004, FR-005).
     pub(crate) fn containing(&mut self, path: &Path, at: Range) -> Option<Item> {
         let loc = self.ws.loc(path)?;
         let project = loc.root.parent().unwrap_or(&loc.root);
@@ -249,17 +305,7 @@ impl<'a> Items<'a> {
         if let Some(d) = page.entity_at(line) {
             return self.entity(d);
         }
-        let file = match loc
-            .feature
-            .as_ref()
-            .and_then(|d| self.ws.feature_at(&d.to_string_lossy()))
-        {
-            Some(f) => {
-                let feature = self.ws.namespace_for(f).unwrap_or_else(|| f.name.to_string());
-                format!("{feature} {}", below(path, &f.dir))
-            }
-            None => below(path, project),
-        };
+        let file = self.file_name(path, loc.feature.as_deref(), project);
         let page = self.page(path)?;
         let headings = &page.outline.headings;
         let next = headings.partition_point(|h| h.line <= line);
@@ -284,12 +330,14 @@ impl<'a> Items<'a> {
 }
 
 /// The items a walk can start at from `pos` (FR-001, FR-013): one per
-/// definition of the entity, the one at the cursor first, or the feature that
-/// a namespace or the title of a spec names.
+/// definition of the entity, the one at the cursor first, the feature that a
+/// namespace or the title of a spec names, or the contracts that a path or the
+/// title of one does.
 pub fn start(ws: &Workspace, path: &Path, pos: Position) -> Vec<Item> {
     let mut items = Items::new(ws);
     let ids = match ws.hit(path, pos) {
         Some(Hit::Ref(r)) => Workspace::symbols(&ws.resolve(path, r), &r.key),
+        Some(Hit::Contract(_, found)) => return found.into_iter().filter_map(|c| items.contract(c)).collect(),
         Some(Hit::Namespace(r)) => {
             let (Some(loc), Some((ns, _))) = (ws.loc(path), &r.namespace) else {
                 return vec![];
@@ -312,7 +360,7 @@ pub fn start(ws: &Workspace, path: &Path, pos: Position) -> Vec<Item> {
     found
 }
 
-/// The entity or feature that is defined at `line`, whatever the line cites.
+/// What is defined at `line`, whatever the line cites.
 pub fn defined_at(ws: &Workspace, path: &Path, line: u32) -> Option<Item> {
     Items::new(ws).defined_at(path, line)
 }
@@ -330,13 +378,19 @@ pub fn definitions(ws: &Workspace, node: &Node) -> Vec<Item> {
             let feature = ws.feature_at(&dir.to_string_lossy());
             feature.and_then(|f| items.feature(f)).into_iter().collect()
         }
-        Node::Section | Node::Code => vec![],
+        Node::Contract(_) | Node::Section | Node::Code => vec![],
     };
     found.sort_by_key(|i| (i.path.clone(), i.selection.start.line));
     found
 }
 
-/// The item that contains the text at `at`.
+/// The item of the walk that contains the text at `at`.
+pub fn holder(ws: &Workspace, path: &Path, at: Range) -> Option<Item> {
+    Items::new(ws).holder(path, at)
+}
+
+/// What contains the text at `at` as related places give it: a contract's
+/// headings are apart there.
 pub fn containing(ws: &Workspace, path: &Path, at: Range) -> Option<Item> {
     Items::new(ws).containing(path, at)
 }
@@ -366,18 +420,41 @@ fn citing_in(items: &mut Items, id: &EntityId) -> Vec<Step> {
     steps
 }
 
+/// What names the contract at `path`, in the same order (008:FR-007).
+pub fn citing_contract(ws: &Workspace, path: &Path) -> Vec<Step> {
+    citing_contract_in(&mut Items::new(ws), path)
+}
+
+fn citing_contract_in(items: &mut Items, path: &Path) -> Vec<Step> {
+    let cited = items.ws.contract_citations(&BTreeSet::from([path]));
+    let mut steps = by_item(items, cited.into_iter().map(|c| (c, None)));
+    steps.retain(|s| !matches!(&s.item.node, Node::Contract(p) if p == path));
+    steps
+}
+
 /// What cites the feature in `dir` from outside it, each item with the
-/// entities it cites, and how many ambiguous citations are left out (FR-013).
+/// entities and contracts it cites, and how many ambiguous citations are left out (FR-013).
 pub fn citing_feature(ws: &Workspace, dir: &Path) -> (Vec<Step>, usize) {
     let Some(f) = ws.feature_at(&dir.to_string_lossy()) else {
         return (vec![], 0);
     };
-    let (cited, left_out) = ws.citations_into(f);
+    let (cited, mut left_out) = ws.citations_into(f);
     let named = cited.into_iter().map(|(c, key)| {
         let d = ws.defs_of(&f.dir, key).first();
         (c, d.map(|d| ws.local_id(d)))
     });
-    (by_item(&mut Items::new(ws), named), left_out)
+    let mut named: Vec<_> = named.collect();
+    for (path, _) in ws.contract_files().filter(|(_, c)| c.feature.as_ref() == Some(&f.dir)) {
+        for c in ws.contract_citations(&BTreeSet::from([path])) {
+            let inside = ws.loc(&c.path).is_some_and(|l| l.feature.as_ref() == Some(&f.dir));
+            // An ambiguous path fits a contract of another feature too.
+            left_out += usize::from(!inside && c.ambiguous);
+            if !inside && !c.ambiguous {
+                named.push((c, Some(below(path, &f.dir))));
+            }
+        }
+    }
+    (by_item(&mut Items::new(ws), named.into_iter()), left_out)
 }
 
 /// One step per item that holds a citation, by place. Each citation can carry
@@ -385,13 +462,16 @@ pub fn citing_feature(ws: &Workspace, dir: &Path) -> (Vec<Step>, usize) {
 fn by_item(items: &mut Items, cited: impl Iterator<Item = (Citation, Option<String>)>) -> Vec<Step> {
     let mut steps: BTreeMap<(PathBuf, u32), Found> = BTreeMap::new();
     for (c, joined) in cited {
-        let Some(line) = items.page(&c.path).map(|p| p.item_line(c.range.start.line)) else {
-            continue;
+        let line = c.range.start.line;
+        let line = match items.contract_at(&c.path, line) {
+            Some(_) => Some(0),
+            None => items.page(&c.path).map(|p| p.item_line(line)),
         };
+        let Some(line) = line else { continue };
         // An item can hold many citations; it is described once.
         let found = match steps.entry((c.path.clone(), line)) {
             Entry::Occupied(e) => e.into_mut(),
-            Entry::Vacant(e) => match items.containing(&c.path, c.range) {
+            Entry::Vacant(e) => match items.holder(&c.path, c.range) {
                 Some(item) => e.insert(Found::new(item)),
                 None => continue,
             },
@@ -401,44 +481,100 @@ fn by_item(items: &mut Items, cited: impl Iterator<Item = (Citation, Option<Stri
     finish(steps.into_values(), "→")
 }
 
+/// What a citation leads to.
+#[derive(Clone, Copy)]
+enum Target<'a> {
+    Entity(&'a DefLoc),
+    Contract(&'a Path),
+}
+
+impl<'a> Target<'a> {
+    /// Where it is, which is also what tells it from the others.
+    fn place(self) -> (&'a Path, Option<Position>) {
+        match self {
+            Target::Entity(d) => (&d.path, Some(d.def.range.start)),
+            Target::Contract(p) => (p, None),
+        }
+    }
+
+    fn feature(self, ws: &'a Workspace) -> Option<&'a Arc<Path>> {
+        match self {
+            Target::Entity(d) => Some(&d.feature),
+            Target::Contract(p) => ws.contract(p)?.1.feature.as_ref(),
+        }
+    }
+
+    fn item(self, items: &mut Items<'a>) -> Option<Item> {
+        match self {
+            Target::Entity(d) => items.entity(d),
+            Target::Contract(p) => items.contract(p),
+        }
+    }
+}
+
+/// Every citation in `path` in the order of its text, with what it leads to
+/// and whether that is ambiguous.
+fn targets<'a>(ws: &'a Workspace, path: &Path) -> Vec<(Range, Vec<Target<'a>>, bool)> {
+    let entities = ws.cited_in(path).into_iter();
+    let entities = entities.map(|(r, defs, ambiguous)| (r, defs.into_iter().map(Target::Entity).collect(), ambiguous));
+    let contracts = ws.contract_paths(path).iter().map(|p| {
+        let found = ws.contracts(path, p);
+        let ambiguous = found.len() > 1;
+        (p.range, found.into_iter().map(Target::Contract).collect(), ambiguous)
+    });
+    let mut all: Vec<_> = entities.chain(contracts).collect();
+    all.sort_by_key(|(r, ..)| (r.start.line, r.start.character));
+    all
+}
+
 /// What the definition `d` cites in its own text, in the order it does, with
 /// certain citations before ambiguous ones. Text that belongs to a definition
 /// inside it is that one's.
 pub fn cited(ws: &Workspace, d: &DefLoc) -> Vec<Step> {
-    cited_by(&mut Items::new(ws), d)
+    cited_by(&mut Items::new(ws), &d.path, Some(d))
 }
 
-fn cited_by(items: &mut Items, d: &DefLoc) -> Vec<Step> {
+/// What the contract at `path` cites, in the same order. Text that belongs to
+/// an entity it defines is the entity's (008:FR-007).
+pub fn cited_by_contract(ws: &Workspace, path: &Path) -> Vec<Step> {
+    cited_by(&mut Items::new(ws), path, None)
+}
+
+/// What the text of `path` cites that belongs to `d`, or without it to no entity.
+fn cited_by(items: &mut Items, path: &Path, d: Option<&DefLoc>) -> Vec<Step> {
     let ws = items.ws;
-    let Some(page) = items.page(&d.path) else {
+    let Some(page) = items.page(path) else {
         return vec![];
     };
-    let own = |r: &Range| page.entity_at(r.start.line).is_some_and(|x| x.def.range == d.def.range);
-    let mut cited: Vec<_> = ws.cited_in(&d.path).into_iter().filter(|(r, ..)| own(r)).collect();
-    cited.sort_by_key(|(r, ..)| (r.start.line, r.start.character));
+    let range = d.map(|d| d.def.range);
+    let own = |r: &Range| page.entity_at(r.start.line).map(|x| x.def.range) == range;
+    let mut cited = targets(ws, path);
+    cited.retain(|(r, ..)| own(r));
+    let itself = |to: &Target| match (to, d) {
+        (Target::Entity(to), Some(d)) => to.feature == d.feature && to.def.key == d.def.key,
+        (Target::Contract(to), None) => *to == path,
+        _ => false,
+    };
     let mut steps: Vec<Found> = Vec::new();
-    let mut at: HashMap<(&Path, Position), usize> = HashMap::new();
-    for (range, defs, ambiguous) in cited {
-        for to in defs {
-            if to.feature == d.feature && to.def.key == d.def.key {
-                continue;
-            }
-            let i = match at.entry((to.path.as_path(), to.def.range.start)) {
+    let mut at: HashMap<(&Path, Option<Position>), usize> = HashMap::new();
+    for (range, found, ambiguous) in cited {
+        for to in found.into_iter().filter(|to| !itself(to)) {
+            let i = match at.entry(to.place()) {
                 std::collections::hash_map::Entry::Occupied(e) => *e.get(),
                 std::collections::hash_map::Entry::Vacant(e) => {
-                    let Some(item) = items.entity(to) else { continue };
+                    let Some(item) = to.item(items) else { continue };
                     steps.push(Found::new(item));
                     *e.insert(steps.len() - 1)
                 }
             };
-            steps[i].add(&d.path, range, ambiguous, None);
+            steps[i].add(path, range, ambiguous, None);
         }
     }
     finish(steps.into_iter(), "←")
 }
 
-/// What the feature in `dir` cites outside itself, each entity with what in
-/// the feature cites it, and how many ambiguous citations are left out
+/// What the feature in `dir` cites outside itself, each entity or contract with
+/// what in the feature cites it, and how many ambiguous citations are left out
 /// (FR-013). By place, so that the entities of one feature are together.
 pub fn cited_by_feature(ws: &Workspace, dir: &Path) -> (Vec<Step>, usize) {
     let Some(f) = ws.feature_at(&dir.to_string_lossy()) else {
@@ -446,19 +582,18 @@ pub fn cited_by_feature(ws: &Workspace, dir: &Path) -> (Vec<Step>, usize) {
     };
     let mut items = Items::new(ws);
     let mut left_out = 0;
-    let mut steps: BTreeMap<(&Path, Position), Found> = BTreeMap::new();
+    let mut steps: BTreeMap<(&Path, Option<Position>), Found> = BTreeMap::new();
     for path in ws.files_of(f) {
         left_out += ws.shared_namespaces(path);
-        let mut cited = ws.cited_in(path);
-        cited.retain(|(_, defs, _)| defs.iter().all(|d| d.feature != f.dir));
-        cited.sort_by_key(|(r, ..)| (r.start.line, r.start.character));
-        for (range, defs, ambiguous) in cited {
+        let mut cited = targets(ws, path);
+        cited.retain(|(_, found, _)| found.iter().all(|to| to.feature(ws) != Some(&f.dir)));
+        for (range, found, ambiguous) in cited {
             let holder = items.page(path).and_then(|p| p.entity_at(range.start.line));
             let holder = holder.map_or_else(|| below(path, &f.dir), |d| ws.local_id(d));
-            for to in defs {
-                let found = match steps.entry((to.path.as_path(), to.def.range.start)) {
+            for to in found {
+                let found = match steps.entry(to.place()) {
                     Entry::Occupied(e) => e.into_mut(),
-                    Entry::Vacant(e) => match items.entity(to) {
+                    Entry::Vacant(e) => match to.item(&mut items) {
                         Some(item) => e.insert(Found::new(item)),
                         None => continue,
                     },
@@ -529,8 +664,8 @@ fn finish(found: impl Iterator<Item = Found>, arrow: &str) -> Vec<Step> {
 pub struct Reached {
     /// How many steps from the start, from 1.
     pub step: usize,
-    /// The entity it was reached from; `None` for the start itself.
-    pub from: Option<EntityId>,
+    /// What it was reached from; `None` for the start itself.
+    pub from: Option<Node>,
     pub found: Step,
 }
 
@@ -554,19 +689,21 @@ pub fn walk(ws: &Workspace, start: &Node, cites: bool, steps: usize) -> (Vec<Rea
         };
         from = out.len();
         for node in nodes {
-            let (next, id) = match &node {
+            let next = match &node {
                 Node::Entity(id) if cites => {
                     let defs = ws.defs_of(&id.0, &id.1).iter();
-                    (defs.flat_map(|d| cited_by(&mut items, d)).collect(), Some(id))
+                    defs.flat_map(|d| cited_by(&mut items, &d.path, Some(d))).collect()
                 }
-                Node::Entity(id) => (citing_in(&mut items, id), Some(id)),
+                Node::Entity(id) => citing_in(&mut items, id),
+                Node::Contract(path) if cites => cited_by(&mut items, path, None),
+                Node::Contract(path) => citing_contract_in(&mut items, path),
                 Node::Feature(dir) => {
                     let (next, left) = match cites {
                         true => cited_by_feature(ws, dir),
                         false => citing_feature(ws, dir),
                     };
                     left_out += left;
-                    (next, None)
+                    next
                 }
                 Node::Section | Node::Code => continue,
             };
@@ -584,7 +721,7 @@ pub fn walk(ws: &Workspace, start: &Node, cites: bool, steps: usize) -> (Vec<Rea
                 };
                 let reached = Reached {
                     step,
-                    from: id.filter(|_| step > 1).cloned(),
+                    from: (step > 1).then(|| node.clone()),
                     found,
                 };
                 match at.get(&key) {

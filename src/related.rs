@@ -397,7 +397,7 @@ impl Asked {
                 ids.dedup();
                 (ids, Some(dir.clone()))
             }
-            Node::Section | Node::Code => return None,
+            Node::Contract(_) | Node::Section | Node::Code => return None,
         };
         let defs = entities.iter().flat_map(|(dir, key)| ws.defs_of(dir, key));
         let starts: HashSet<At> = defs

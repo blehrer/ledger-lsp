@@ -31,7 +31,7 @@ Finding nothing is an acceptable answer.";
 /// The prompt about `start`, an entity or a feature, with `limit` related
 /// places. Paths in it start at `base`, the project's root.
 pub fn prompt(ws: &Workspace, base: &Path, start: &Node, limit: Option<usize>) -> String {
-    let name = start_name(ws, start);
+    let name = start_name(ws, base, start);
     let line = |i: &str, says: &str, path: &Path, at: Range| {
         let at = item(ws, base, path, at);
         let says = if says.is_empty() {
@@ -45,7 +45,7 @@ pub fn prompt(ws: &Workspace, base: &Path, start: &Node, limit: Option<usize>) -
     let (citing, left_out) = match start {
         Node::Feature(dir) => walk::citing_feature(ws, dir),
         Node::Entity(id) => (walk::citing(ws, id), 0),
-        Node::Section | Node::Code => (vec![], 0),
+        Node::Contract(_) | Node::Section | Node::Code => (vec![], 0),
     };
     let cites = |s: &Step| {
         let (path, at) = &s.citations[0];

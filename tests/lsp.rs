@@ -1778,3 +1778,142 @@ fn contract_paths_in_code_reach_through_a_specs_link() {
     assert_eq!(places(top, &c.definition(&plan, 0, 8)), ["plans/contracts/api.json:1"]);
     c.shutdown();
 }
+
+fn contract_walk_file(rel: &str) -> PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/contract-walk")
+        .join(rel)
+}
+
+const ORDERS_API: &str = "001 contracts/orders-api.md, Contract: Orders API";
+
+/// The calls one step from the first item at `needle`, and the items they lead to.
+fn contract_step(c: &mut Client, method: &str, item: &Value) -> (Vec<(String, Vec<u64>)>, Vec<Value>) {
+    let end = if method == "incoming" { "from" } else { "to" };
+    let next = walk_step(c, method, item);
+    let next = next.into_iter().map(|call| call[end].clone()).collect();
+    (walked(c, method, item), next)
+}
+
+#[test]
+fn contract_is_a_step_of_the_walk() {
+    let mut c = Client::start(&contract_walk_file(""));
+    let spec = contract_walk_file("specs/001-orders/spec.md");
+    // Two headings of the contract cite the requirement: the contract is there once.
+    let start = prepare(&mut c, &spec, "FR-001**");
+    let (names, items) = contract_step(&mut c, "incoming", &start[0]);
+    assert_eq!(names, calls(&[(ORDERS_API, &[5, 11])]));
+    assert_eq!(items[0]["kind"], 1, "a file");
+    assert_eq!(items[0]["detail"], "Contract · 001-orders");
+    // Then what names the contract, apart from itself.
+    let (names, _) = contract_step(&mut c, "incoming", &items[0]);
+    assert_eq!(
+        names,
+        calls(&[
+            ("contracts/events.ts", &[1]),
+            ("001:T001", &[3]),
+            ("002:FR-001", &[3]),
+            ("src/label.ts", &[1]),
+        ])
+    );
+    // And what it cites.
+    let (names, items) = contract_step(&mut c, "outgoing", &items[0]);
+    let cites = calls(&[
+        ("001:FR-001", &[5, 11]),
+        ("001:FR-002", &[7]),
+        ("contracts/events.ts", &[11]),
+    ]);
+    assert_eq!(names, cites);
+    // A contract that is code goes on too, unlike other code.
+    assert_eq!(items[2]["detail"], "Contract");
+    assert_eq!(
+        contract_step(&mut c, "incoming", &items[2]).0,
+        calls(&[(ORDERS_API, &[11]), ("src/queue.ts", &[1])])
+    );
+    assert_eq!(
+        contract_step(&mut c, "outgoing", &items[2]).0,
+        calls(&[("001:FR-002", &[1]), (ORDERS_API, &[1])])
+    );
+    c.shutdown();
+}
+
+#[test]
+fn contract_starts_a_walk_at_its_title_and_at_its_path() {
+    let mut c = Client::start(&contract_walk_file(""));
+    let api = contract_walk_file("specs/001-orders/contracts/orders-api.md");
+    for (file, needle) in [
+        ("specs/001-orders/contracts/orders-api.md", "Orders API"),
+        ("specs/001-orders/tasks.md", "contracts/orders"),
+        ("src/label.ts", "specs/001-orders"),
+    ] {
+        let items = prepare(&mut c, &contract_walk_file(file), needle);
+        assert_eq!(items.len(), 1, "{file}");
+        assert_eq!(items[0]["name"], ORDERS_API, "{file}");
+        assert_eq!(items[0]["uri"], uri(&api), "{file}");
+    }
+    // Its other headings are no start.
+    assert_eq!(prepare(&mut c, &api, "Fields"), Vec::<Value>::new());
+    // What a task cites holds the contract.
+    let task = prepare(&mut c, &contract_walk_file("specs/001-orders/tasks.md"), "T001");
+    assert_eq!(walked(&mut c, "outgoing", &task[0]), calls(&[(ORDERS_API, &[3])]));
+    c.shutdown();
+
+    // One that the index holds no text of, and a path that fits three.
+    let mut c = Client::start(&contracts_root());
+    let plan = contracts_root().join("specs/002-search/plan.md");
+    let items = prepare(&mut c, &plan, "contracts/orders.yaml §2");
+    assert_eq!(items[0]["name"], "contracts/orders.yaml");
+    assert_eq!(
+        walked(&mut c, "incoming", &items[0]),
+        calls(&[
+            ("002 plan.md, Implementation Plan: Search", &[4, 4]),
+            ("src/client.ts", &[5])
+        ])
+    );
+    assert_eq!(walked(&mut c, "outgoing", &items[0]), []);
+    let any = prepare(
+        &mut c,
+        &contracts_root().join("src/client.ts"),
+        "contracts/api.json, and",
+    );
+    let names: Vec<_> = any.iter().map(|i| i["name"].as_str().unwrap()).collect();
+    assert_eq!(
+        names,
+        [
+            "001 contracts/api.json",
+            "002 contracts/api.json",
+            "003 contracts/api.json"
+        ]
+    );
+    c.shutdown();
+}
+
+#[test]
+fn contract_joins_the_walk_of_its_feature() {
+    let mut c = Client::start(&contract_walk_file(""));
+    let title = |c: &mut Client, f: &str| {
+        let spec = contract_walk_file(&format!("specs/{f}/spec.md"));
+        prepare(c, &spec, "Feature Specification").remove(0)
+    };
+    let orders = title(&mut c, "001-orders");
+    let shipping = title(&mut c, "002-shipping");
+    let names = |c: &mut Client, method: &str, item: &Value| -> Vec<String> {
+        let end = if method == "incoming" { "from" } else { "to" };
+        let calls = walk_step(c, method, item).into_iter();
+        calls.map(|call| call[end]["name"].as_str().unwrap().into()).collect()
+    };
+    assert_eq!(
+        names(&mut c, "incoming", &orders),
+        [
+            "contracts/events.ts → FR-002, contracts/orders-api.md",
+            "002:FR-001 A label MUST show the total of ../001-orders/contracts/orders-api.md. → contracts/orders-api.md",
+            "src/label.ts → contracts/orders-api.md",
+        ]
+    );
+    assert_eq!(
+        names(&mut c, "outgoing", &orders),
+        ["contracts/events.ts ← contracts/orders-api.md"]
+    );
+    assert_eq!(names(&mut c, "outgoing", &shipping), [format!("{ORDERS_API} ← FR-001")]);
+    c.shutdown();
+}

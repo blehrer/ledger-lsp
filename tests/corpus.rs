@@ -668,6 +668,7 @@ fn entities(ws: &Workspace) -> Vec<(EntityId, Vec<(PathBuf, u32)>)> {
 /// Spec 005 SC-001 and SC-002. One step of "what cites it" holds the citations
 /// find-references gives, apart from an entity's citations of itself; and one
 /// entity is listed as citing another exactly when that one is listed as cited.
+/// Spec 008 SC-005: the same for contracts.
 #[test]
 fn walk_agrees_with_references_and_with_itself() {
     for name in repos() {
@@ -676,6 +677,8 @@ fn walk_agrees_with_references_and_with_itself() {
         let entities = entities(&ws);
         assert!(!entities.is_empty(), "{name}: no entities");
         let (mut incoming, mut outgoing) = (BTreeSet::new(), BTreeSet::new());
+        let goes_on = |n: &Node| matches!(n, Node::Entity(_) | Node::Contract(_));
+        let pair = |from: &Node, to: &Node| (format!("{from:?}"), format!("{to:?}"));
         for (id, places) in &entities {
             let steps = walk::citing(&ws, id);
             let mut got: Vec<_> = steps
@@ -710,27 +713,42 @@ fn walk_agrees_with_references_and_with_itself() {
                 );
             }
             for s in steps {
-                if let Node::Entity(from) = s.item.node {
-                    incoming.insert((from, id.clone()));
+                if goes_on(&s.item.node) {
+                    incoming.insert(pair(&s.item.node, &Node::Entity(id.clone())));
                 }
             }
             for d in ws.defs_of(&id.0, &id.1) {
                 for s in walk::cited(&ws, d) {
-                    let Node::Entity(to) = s.item.node else {
-                        panic!("{name}: {id:?} cites something that is no entity")
-                    };
-                    outgoing.insert((id.clone(), to));
+                    outgoing.insert(pair(&Node::Entity(id.clone()), &s.item.node));
                 }
             }
         }
+        let mut contracts = 0;
+        for (path, _) in ws.contract_files() {
+            contracts += 1;
+            let contract = Node::Contract(path.into());
+            let steps = walk::citing_contract(&ws, path);
+            let got = steps.iter().flat_map(|s| s.citations.iter().cloned());
+            let mut got: Vec<_> = got.map(|(p, r)| (p, r.start, r.end)).collect();
+            got.sort();
+            let want = ws.contract_references(&[path], false).into_iter();
+            let want = want.filter(|(p, _)| p != path).map(|(p, r)| (p, r.start, r.end));
+            assert_eq!(got, want.collect::<Vec<_>>(), "{name}: what names {path:?}");
+            let from = steps.iter().map(|s| &s.item.node).filter(|n| goes_on(n));
+            incoming.extend(from.map(|from| pair(from, &contract)));
+            let cited = walk::cited_by_contract(&ws, path);
+            outgoing.extend(cited.iter().map(|s| pair(&contract, &s.item.node)));
+        }
         let one_way: Vec<_> = incoming.symmetric_difference(&outgoing).take(5).collect();
         assert!(one_way.is_empty(), "{name}: listed in one direction only: {one_way:#?}");
-        eprintln!("{name}: {} entities, {} pairs", entities.len(), incoming.len());
+        let (entities, pairs) = (entities.len(), incoming.len());
+        eprintln!("{name}: {entities} entities, {contracts} contracts, {pairs} pairs");
     }
 }
 
 /// Spec 005 FR-013: a feature's walk holds the certain citations that the
-/// walks of its entities hold, without those inside it, in both directions.
+/// walks of its entities and contracts hold, without those inside it, in both
+/// directions.
 #[test]
 fn walk_from_a_feature_agrees_with_its_entities() {
     let mut cited_from_outside = 0;
@@ -755,6 +773,14 @@ fn walk_from_a_feature_agrees_with_its_entities() {
                     let kept = outside.filter(|(p, r)| certain(p, r));
                     want.extend(kept.map(|(p, r)| (p, r.start)));
                 }
+            }
+            for (path, _) in ws.contract_files().filter(|(_, c)| c.feature.as_ref() == Some(&f.dir)) {
+                let certain = walk::citing_contract(&ws, path).into_iter().flat_map(|s| s.citations);
+                let certain = certain.filter(|(p, r)| {
+                    let written = ws.contract_paths(p).iter().find(|c| c.range == *r).unwrap();
+                    !p.starts_with(&f.dir) && ws.contracts(p, written).len() == 1
+                });
+                want.extend(certain.map(|(p, r)| (p, r.start)));
             }
             let (steps, _) = walk::citing_feature(&ws, &f.dir);
             let places = |steps: &[walk::Step]| -> BTreeSet<(PathBuf, Position)> {
@@ -806,7 +832,7 @@ fn walk_gold_containing_items() {
             let at = Position::new(line.parse::<u32>().unwrap() - 1, col.parse::<u32>().unwrap() - 1);
             let path = root.join(path);
             assert!(ws.refs(&path).any(|r| r.range.start == at), "no citation at {entry}");
-            let item = walk::containing(&ws, &path, Range::new(at, at)).unwrap();
+            let item = walk::holder(&ws, &path, Range::new(at, at)).unwrap();
             let got = match &item.node {
                 Node::Entity((_, key)) => key.display(),
                 _ => format!("#{}", item.selection.start.line + 1),

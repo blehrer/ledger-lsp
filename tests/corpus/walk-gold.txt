@@ -2,8 +2,10 @@
 # corpus's resolving Markdown citations, taken at a fixed stride through each
 # repository, and judged before the tool's answer was seen.
 # "#N" is the heading on line N; anything else is the id of an entity.
+# The two in a contract were judged by its headings, and are "#1", the whole
+# contract, since spec 008 (FR-007).
 #   repository  path  line  column (UTF-16, from 1)  item
-openelis	specs/001-sample-storage/contracts/fhir-mappings.md	760	19	#746
+openelis	specs/001-sample-storage/contracts/fhir-mappings.md	760	19	#1
 openelis	specs/001-sample-storage/research.md	171	3	#120
 openelis	specs/001-sample-storage/spec.md	1481	73	FR-028
 openelis	specs/001-sample-storage/tasks.md	1315	44	T091d
@@ -36,7 +38,7 @@ skills-viewer	specs/001-core-skill-explorer/tasks.md	286	4	#280
 skills-viewer	specs/003-keyboard-shortcuts/tasks.md	184	13	T054
 skills-viewer	specs/004-ui-ux-polish/tasks.md	226	21	#220
 skills-viewer	specs/013-visual-regression-testing/tasks.md	406	38	#394
-skills-viewer	specs/015-intelligent-diagram-generation/contracts/claude-cli-api.md	22	28	#7
+skills-viewer	specs/015-intelligent-diagram-generation/contracts/claude-cli-api.md	22	28	#1
 skills-viewer	specs/016-improved-ui-layout/data-model.md	183	11	BreadcrumbNavigation
 skills-viewer	specs/016-improved-ui-layout/tasks.md	217	24	#215
 skills-viewer	specs/018-diagram-toolbar-redesign/tasks.md	295	5	#288

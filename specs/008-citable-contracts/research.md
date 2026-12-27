@@ -154,6 +154,12 @@ elsewhere it names.
 **Rationale**: FR-007 asks for both directions, and SC-005 for the same
 citations as find-references. Both come from one list, so they can't differ.
 
+Related places (006) still name the heading inside a contract, because their
+score was judged by headings and is frozen (006, research R11). No file in a
+`contracts/` folder can define an entity today: the grammar reads definitions
+only in `spec.md`, `data-model.md`, `tasks.md` and checklists at their usual
+places. The rule for such an entity is kept for when that changes.
+
 ## R8. A contract that is gone
 
 **Decision**: nothing is reported. A path that names no file is plain text.

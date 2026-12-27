@@ -1146,3 +1146,85 @@ fn contract_that_nothing_names_is_found() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn contract_walk(args: &[&str]) -> Out {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/contract-walk");
+    let mut all = vec!["walk"];
+    all.extend(args);
+    run_in(&root, &all, "")
+}
+
+/// `step name <from` of each line of a walk, with an entity's name cut at its text.
+fn contract_steps(args: &[&str]) -> Vec<String> {
+    let out = contract_walk(args);
+    assert_eq!(out.code, 0, "{args:?}: {}{}", out.stdout, out.stderr);
+    let line = |l: &str| {
+        let [step, name, from, _] = l.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("not four fields: {l}")
+        };
+        let id = name.split_once(' ').filter(|(id, _)| id.contains(':'));
+        format!("{step} {} <{from}", id.map_or(name, |(id, _)| id))
+    };
+    out.stdout.lines().map(line).collect()
+}
+
+#[test]
+fn contract_is_a_step_of_the_walk_command() {
+    let api = "specs/001-orders/contracts/orders-api.md";
+    let name = "001 contracts/orders-api.md, Contract: Orders API";
+    // From a requirement that only the contract cites to the task that builds
+    // it, and on through a contract that is code, whose text is not in `specs/`.
+    assert_eq!(
+        contract_steps(&["001:FR-001", "--steps", "3"]),
+        [
+            format!("1 {name} <001:FR-001"),
+            format!("2 contracts/events.ts <{api}"),
+            format!("2 001:T001 <{api}"),
+            format!("2 002:FR-001 <{api}"),
+            format!("2 src/label.ts <{api}"),
+            "3 src/queue.ts <contracts/events.ts".into(),
+        ]
+    );
+    let cites = [
+        format!("1 001:FR-001 <{api}"),
+        format!("1 001:FR-002 <{api}"),
+        format!("1 contracts/events.ts <{api}"),
+    ];
+    assert_eq!(contract_steps(&[api, "--cites"]), cites);
+    assert_eq!(
+        contract_steps(&["contracts/orders-api.md", "--in", "001", "--cites"]),
+        cites
+    );
+    assert_eq!(
+        contract_steps(&["contracts/events.ts", "--cites"]),
+        [
+            "1 001:FR-002 <contracts/events.ts".into(),
+            format!("1 {name} <contracts/events.ts")
+        ]
+    );
+    let json = contract_walk(&["001:FR-001", "--json"]).json();
+    let item = &json["items"][0];
+    assert_eq!(
+        (&item["kind"], &item["id"], &item["feature"]),
+        (&json!("Contract"), &json!(api), &json!("001-orders"))
+    );
+}
+
+#[test]
+fn contract_walk_exit_statuses() {
+    let nothing = contract("", &["walk", "specs/001-storage/contracts/api.json", "--cites"]);
+    assert_eq!(nothing.code, 1, "{}", nothing.stderr);
+    assert_eq!(nothing.stdout, "specs/001-storage/contracts/api.json cites nothing\n");
+    let many = contract("", &["walk", "contracts/api.json"]);
+    assert_eq!(many.code, 3);
+    assert!(
+        many.stdout.starts_with("`contracts/api.json` is ambiguous:"),
+        "{}",
+        many.stdout
+    );
+    let none = contract("", &["walk", "contracts/missing.json"]);
+    assert_eq!(none.code, 2);
+    assert!(none.stderr.contains("leads to no contract"), "{}", none.stderr);
+    // Related places start at an entity or a feature only.
+    assert_eq!(contract("", &["related", "contracts/orders.yaml"]).code, 2);
+}

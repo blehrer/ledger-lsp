@@ -59,10 +59,10 @@
 
 **Independent Test**: from a requirement that only a contract cites, take two steps and reach a task that names the contract.
 
-- [ ] T015 [P] [US3] In `tests/lsp.rs` and `tests/cli.rs`, add tests of the walk: the story's three scenarios, an entity that a contract defines, a whole feature, and the title line as a start.
-- [ ] T016 [US3] In `src/walk.rs`, add the Contract item, in place of a contract's headings and code (data-model.md, Item: Contract; FR-007).
-- [ ] T017 [US3] In `src/server.rs` and `src/query.rs`, give and accept the item (contracts/contract-paths.md, The walk).
-- [ ] T018 [US3] In `tests/corpus.rs`, check that references and the first step hold the same citations for every contract (SC-005). Document the walk in `docs/`.
+- [x] T015 [P] [US3] In `tests/lsp.rs` and `tests/cli.rs`, add tests of the walk: the story's three scenarios, an entity that a contract defines, a whole feature, and the title line as a start.
+- [x] T016 [US3] In `src/walk.rs`, add the Contract item, in place of a contract's headings and code (data-model.md, Item: Contract; FR-007).
+- [x] T017 [US3] In `src/server.rs` and `src/query.rs`, give and accept the item (contracts/contract-paths.md, The walk).
+- [x] T018 [US3] In `tests/corpus.rs`, check that references and the first step hold the same citations for every contract (SC-005). Document the walk in `docs/`.
 
 **Checkpoint**: the second pull request.
 

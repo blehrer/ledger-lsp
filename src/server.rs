@@ -102,8 +102,10 @@ impl State {
 
     /// What the code action at `line` of `p` asks about. Nothing before the
     /// first scan is done: the answer would leave out what is not read yet.
+    /// Related places start at an entity or a feature, not at a contract.
     fn asked_at(&self, p: &Path, line: u32) -> Option<Item> {
-        self.scanned.then(|| walk::defined_at(&self.ws, p, line)).flatten()
+        let found = self.scanned.then(|| walk::defined_at(&self.ws, p, line)).flatten();
+        found.filter(|i| !matches!(i.node, Node::Contract(_)))
     }
 }
 
@@ -185,7 +187,7 @@ fn symbol_kind(kind: Kind) -> SymbolKind {
 }
 
 /// An item of the citation walk (specs/005-citation-walk/contracts/walk.md).
-/// `data` names the entity, so that an edit before the next step does not
+/// `data` names the entity, feature or contract, so that an edit before the next step does not
 /// lose it; without it the walk ends.
 fn hierarchy_item(i: Item) -> Option<CallHierarchyItem> {
     let (kind, data) = match &i.node {
@@ -196,6 +198,10 @@ fn hierarchy_item(i: Item) -> Option<CallHierarchyItem> {
         Node::Feature(dir) => {
             let data = serde_json::json!({ "feature": dir.to_string_lossy() });
             (SymbolKind::MODULE, Some(data))
+        }
+        Node::Contract(path) => {
+            let data = serde_json::json!({ "contract": path.to_string_lossy() });
+            (SymbolKind::FILE, Some(data))
         }
         Node::Section => (SymbolKind::STRING, None),
         Node::Code => (SymbolKind::FILE, None),
@@ -212,9 +218,12 @@ fn hierarchy_item(i: Item) -> Option<CallHierarchyItem> {
     })
 }
 
-/// The entity that an item sent by [`hierarchy_item`] stands for.
+/// What an item sent by [`hierarchy_item`] stands for, if a walk goes on from it.
 fn node_of(ws: &Workspace, item: &CallHierarchyItem) -> Option<Node> {
     let data = item.data.as_ref()?;
+    if let Some(path) = data["contract"].as_str() {
+        return Some(Node::Contract(ws.contract(Path::new(path))?.0.into()));
+    }
     let feature = ws.feature_at(data["feature"].as_str()?)?;
     let Some(id) = data["id"].as_str() else {
         return Some(Node::Feature(feature.dir.clone()));
@@ -770,6 +779,7 @@ impl LanguageServer for Backend {
             let steps = node_of(&st.ws, &params.item).map(|start| match start {
                 Node::Entity(id) => walk::citing(&st.ws, &id),
                 Node::Feature(dir) => walk::citing_feature(&st.ws, &dir).0,
+                Node::Contract(path) => walk::citing_contract(&st.ws, &path),
                 Node::Section | Node::Code => vec![],
             });
             let call = |s: Step| {
@@ -796,6 +806,7 @@ impl LanguageServer for Backend {
                     Some(walk::cited(&st.ws, d))
                 }
                 Node::Feature(dir) => Some(walk::cited_by_feature(&st.ws, &dir).0),
+                Node::Contract(path) => Some(walk::cited_by_contract(&st.ws, &path)),
                 Node::Section | Node::Code => None,
             });
             // A client reads the ranges in the start's file. A citation in
