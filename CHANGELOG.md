@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/blehrer/speckit-ls/compare/speckit-ls-v0.7.0...speckit-ls-v0.8.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename ledger-lsp to speckit-ls ([#53](https://github.com/blehrer/speckit-ls/issues/53))
+
+### Features
+
+* rename ledger-lsp to speckit-ls ([#53](https://github.com/blehrer/speckit-ls/issues/53)) ([fde2fcb](https://github.com/blehrer/speckit-ls/commit/fde2fcb2c51709b510685fa9144f80b7e11b6bf3))
+
 ## [0.7.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.6.0...ledger-lsp-v0.7.0) (2026-12-27)
 
 
