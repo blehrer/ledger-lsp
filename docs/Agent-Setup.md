@@ -20,7 +20,7 @@ speckit-ls refs     REF    [--in FEATURE] [--json]   every place that cites it, 
 speckit-ls hover    REF    [--in FEATURE] [--json]   the editor's hover text
 speckit-ls complete PREFIX [--in FEATURE] [--json]   what a partly typed reference completes to
 speckit-ls ids      FEATURE               [--json]   every id the feature defines, in id order
-speckit-ls walk     REF|FEATURE [--cites] [--steps N] [--limit N] [--in FEATURE] [--json]
+speckit-ls walk     REF|CONTRACT|FEATURE [--cites] [--steps N] [--limit N] [--in FEATURE] [--json]
                                                      what cites it, what cites that, and so on
 speckit-ls related  REF|FEATURE [--limit N] [--prompt] [--in FEATURE] [--json]
                                                      what may depend on it and does not cite it
@@ -87,10 +87,13 @@ $ speckit-ls walk 001:FR-001 --steps 2 | grep invoices
 Each line has the step, the item, what it was reached from, and where the
 citation is. `--cites` goes the other way, to what the item cites. A feature's
 number or name starts from all of it and lists only what is outside it; expect
-nothing where features do not cite each other with a namespace. The command
+nothing where features do not cite each other with a namespace. A contract is
+one item: from a requirement that `contracts/api.yaml` cites, the next step is
+what names that file. Its path is a start too. The command
 says when it leaves something out. An empty walk means that nothing *cites*
 the item, not that nothing depends on it. The shapes are in the
-[contract](../specs/005-citation-walk/contracts/walk.md).
+contracts of [the walk](../specs/005-citation-walk/contracts/walk.md) and of
+[contracts in it](../specs/008-citable-contracts/contracts/contract-paths.md#the-walk).
 
 ### What nobody cited: `related`
 

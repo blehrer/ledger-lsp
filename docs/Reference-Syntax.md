@@ -56,8 +56,9 @@ file wins. A document or a code comment outside every feature then looks in all
 of them, and is ambiguous if several have the file. A string in code does not.
 
 Definition opens the contract, hover shows its feature and how it begins, and
-references list every path that means the same file. A path that leads to no
-contract is plain text, and is not reported. A bare `api.yaml`, the folder alone
+references list every path that means the same file. In the
+[citation walk](Editor-Setup.md#follow-citations) the file is one item. A path
+that leads to no contract is plain text, and is not reported. A bare `api.yaml`, the folder alone
 and patterns such as `contracts/*.yaml` are plain text too. A section or a line
 after the path is ignored.
 

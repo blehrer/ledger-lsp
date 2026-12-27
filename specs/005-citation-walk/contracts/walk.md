@@ -1,7 +1,8 @@
 # Contract: The Citation Walk
 
 [research.md](../research.md) explains the choices; this is what callers can
-rely on.
+rely on. A contract file is an item of its own kind since feature 008:
+[contract-paths.md](../../008-citable-contracts/contracts/contract-paths.md).
 
 ## Capability
 

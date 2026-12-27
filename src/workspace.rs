@@ -523,6 +523,11 @@ impl Workspace {
         self.contracts.iter().map(|(p, c)| (p.as_path(), c))
     }
 
+    /// The contract at `path`, as the index holds its path.
+    pub fn contract(&self, path: &Path) -> Option<(&Path, &Contract)> {
+        self.contracts.get_key_value(path).map(|(p, c)| (p.as_path(), c))
+    }
+
     /// Every path in `path` that may name a contract.
     pub fn contract_paths(&self, path: &Path) -> &[ContractPath] {
         self.files.get(path).map_or(&[], |f| &f.parsed.paths)

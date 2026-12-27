@@ -135,11 +135,15 @@ call this the call hierarchy.
   number in `003:FR-001`. You get only what is in other features, with the ids
   it touches: `→ FR-001`. This is empty where features seldom write each
   other's number, which is common.
+- **Start on a contract** from any path to it, or from the title of a Markdown
+  one.
 - **Each line is an item**, not a place: the task or requirement that holds
   the citation, or the heading or code file if it is in none. Headings and
-  code files end the walk.
+  code files end the walk. A [contract](Reference-Syntax.md#contracts) is one
+  item, and the walk goes on from it to what names the file.
 - **In Neovim**, opening a line of the list puts the cursor on the citation.
-  Press `^` before you ask again, to go on from the item that holds it.
+  Press `^` before you ask again, to go on from the item that holds it. In a
+  contract, press `gg` to go to its title.
 - **`(ambiguous)`** marks an item whose citation matches more than one
   definition, such as a bare `FR-007` in a code comment.
 

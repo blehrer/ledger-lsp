@@ -18,7 +18,7 @@ use crate::related::{self, Place, Reason};
 use crate::syntax::{self, ContractPath, FileRole, Key, Kind, Place as Written, Ref};
 use crate::text;
 use crate::walk::{self, Node, Reached};
-use crate::workspace::{EntityId, Feature, Resolution, Workspace, normalized, real_path, real_specs};
+use crate::workspace::{EntityId, Feature, Resolution, Workspace, classify, normalized, real_path, real_specs};
 
 /// Name of the unsaved query document; never written to disk.
 const QUERY_DOC: &str = ".query.md";
@@ -692,7 +692,7 @@ impl WalkAnswer {
     }
 }
 
-/// Answers `walk`: every item within some steps of a reference or a feature.
+/// Answers `walk`: every item within some steps of a reference, a contract or a feature.
 fn walk(args: &[String]) -> Result<(WalkAnswer, bool), String> {
     let a = parse_args("walk", args)?;
     if a.arg.contains(['\n', '\r']) {
@@ -706,34 +706,59 @@ fn walk(args: &[String]) -> Result<(WalkAnswer, bool), String> {
     let parsed = syntax::parse(&a.arg, FileRole::Other).refs;
     let known = parsed.first().filter(|_| !cites && steps == 1);
     let mut ws = match known {
-        Some(r) => crate::server::scan_for(&root, &specs, |text| syntax::may_cite(text, &[r.key.clone()].into())),
+        Some(r) => {
+            let wanted = |text: &str| syntax::may_cite(text, &[r.key.clone()].into());
+            let mut ws = crate::server::scan_for(&root, &specs, wanted);
+            add_contracts(&mut ws, &root, &specs);
+            ws
+        }
         None => index(&root, &specs),
     };
     let home = home(&ws, &specs, &cwd, a.feature.as_ref())?;
-    let (start, status, why) = match start_of(&mut ws, &specs, &cwd, home.as_deref(), &a.arg)? {
+    let contracts = match is_id(&a.arg) {
+        true => vec![],
+        false => contracts_named(&mut ws, &specs, &cwd, home.as_deref(), &a.arg),
+    };
+    let start = match contracts.as_slice() {
+        [] => start_of(&mut ws, &specs, &cwd, home.as_deref(), &a.arg)?,
+        [one] => Ok((Node::Contract(one.clone()), Status::Found, None)),
+        many => {
+            let many: Vec<&Path> = many.iter().map(PathBuf::as_path).collect();
+            Err((Status::Ambiguous, ws.describe_contracts(&many, &a.arg)))
+        }
+    };
+    let (start, status, why) = match start {
         Ok(start) => start,
         Err((status, why)) => return Ok((WalkAnswer::nothing(status, why), a.json)),
     };
     let limit = a.limit.unwrap_or(WALK_LIMIT);
 
+    if known.is_none() {
+        // A walk goes on from a contract, also from one that is code. The index
+        // has those of features already.
+        let beside = ws.contract_files().filter(|(p, _)| ws.loc(p).is_none());
+        let beside: Vec<PathBuf> = beside.map(|(p, _)| p.into()).collect();
+        for p in beside.iter().filter(|p| classify(p).is_some()) {
+            if let Ok(text) = std::fs::read_to_string(p) {
+                ws.update(p, &text);
+            }
+        }
+    }
     if !cites && known.is_none() {
-        // Code ends a walk, so what can cite in code is known without it, and
-        // one scan finds the citations of every step (research R8).
-        let mut keys = keys_of(&ws, &start);
+        // Other code ends a walk, so what can cite in code is known without it,
+        // and one scan finds the citations of every step (research R8).
+        let mut nodes = vec![start.clone()];
         if steps > 1 {
             let (reached, _) = walk::walk(&ws, &start, cites, steps - 1);
-            keys.extend(reached.into_iter().filter_map(|r| match r.found.item.node {
-                Node::Entity((_, key)) => Some(key),
-                _ => None,
-            }));
+            nodes.extend(reached.into_iter().map(|r| r.found.item.node));
         }
-        ws.add_code(crate::server::scan_citing_code(&root, &specs, |text| {
-            syntax::may_cite(text, &keys)
-        }));
+        let wanted = may_name(&ws, &nodes);
+        let code = crate::server::scan_citing_code(&root, &specs, wanted);
+        ws.add_code(code);
     }
 
     let (reached, left_out) = walk::walk(&ws, &start, cites, steps);
-    let start = start_name(&ws, &start);
+    let start = start_name(&ws, &root, &start);
     let total = reached.len();
     let mut notes: Vec<String> = why.into_iter().collect();
     if total == 0 {
@@ -762,16 +787,26 @@ fn walk(args: &[String]) -> Result<(WalkAnswer, bool), String> {
     Ok((answer, a.json))
 }
 
-/// What a citation of `start`, an entity or a feature, can name.
-fn keys_of(ws: &Workspace, start: &Node) -> HashSet<Key> {
-    match start {
-        Node::Entity((_, key)) => [key.clone()].into(),
-        Node::Feature(dir) => {
-            let feature = ws.features().find(|f| f.dir == *dir);
-            feature.into_iter().flat_map(Feature::keys).cloned().collect()
+/// Whether a text may cite one of `nodes`, by the ids and file names in it.
+fn may_name(ws: &Workspace, nodes: &[Node]) -> impl Fn(&str) -> bool + use<> {
+    let (mut keys, mut contracts) = (HashSet::new(), HashSet::new());
+    let mut file = |p: &Path| contracts.extend(p.file_name().and_then(|n| n.to_str()).map(String::from));
+    for node in nodes {
+        match node {
+            Node::Entity((_, key)) => {
+                keys.insert(key.clone());
+            }
+            Node::Feature(dir) => {
+                let feature = ws.features().find(|f| f.dir == *dir);
+                keys.extend(feature.into_iter().flat_map(Feature::keys).cloned());
+                let own = ws.contract_files().filter(|(_, c)| c.feature.as_ref() == Some(dir));
+                own.for_each(|(p, _)| file(p));
+            }
+            Node::Contract(path) => file(path),
+            Node::Section | Node::Code => {}
         }
-        Node::Section | Node::Code => HashSet::new(),
     }
+    move |text| contracts.iter().any(|f| text.contains(f)) || syntax::may_cite(text, &keys)
 }
 
 /// The entity or feature a command starts at, whether that is ambiguous, and why.
@@ -818,11 +853,12 @@ fn start_of(
 }
 
 /// How the notes of an answer name its start.
-pub(crate) fn start_name(ws: &Workspace, start: &Node) -> String {
+pub(crate) fn start_name(ws: &Workspace, base: &Path, start: &Node) -> String {
     match start {
+        Node::Contract(path) => shown(base, path),
         Node::Entity(id) => id_of(ws, id),
         Node::Feature(dir) => dir.file_name().unwrap_or_default().to_string_lossy().into_owned(),
-        Node::Section | Node::Code => unreachable!("a start is an entity or a feature"),
+        Node::Section | Node::Code => unreachable!("a walk ends there"),
     }
 }
 
@@ -831,15 +867,19 @@ pub(crate) fn id_of(ws: &Workspace, (dir, key): &EntityId) -> String {
     def.map_or_else(|| key.display(), |d| ws.qualified_id(d))
 }
 
-/// An item's id, if it is an entity, its kind, and its feature.
-fn describe(ws: &Workspace, i: &walk::Item) -> (Option<String>, String, Option<String>) {
+/// An item's id, if it has one, its kind, and its feature.
+fn describe(ws: &Workspace, base: &Path, i: &walk::Item) -> (Option<String>, String, Option<String>) {
     let (id, kind) = match &i.node {
         Node::Entity(id) => (Some(id_of(ws, id)), format!("{:?}", id.1.kind)),
         Node::Feature(_) => (None, "Feature".into()),
+        Node::Contract(path) => (Some(shown(base, path)), "Contract".into()),
         Node::Section => (None, "Section".into()),
         Node::Code => (None, "Code".into()),
     };
-    let feature = ws.loc(&i.path).and_then(|l| l.feature.as_ref());
+    let feature = match ws.contract(&i.path) {
+        Some((_, contract)) => contract.feature.as_ref(),
+        None => ws.loc(&i.path).and_then(|l| l.feature.as_ref()),
+    };
     let feature = feature.and_then(|d| Some(d.file_name()?.to_string_lossy().into_owned()));
     (id, kind, feature)
 }
@@ -847,14 +887,17 @@ fn describe(ws: &Workspace, i: &walk::Item) -> (Option<String>, String, Option<S
 fn walk_item(ws: &Workspace, base: &Path, start: &str, r: &Reached) -> WalkItem {
     let place = |p: &Path, r: Range| (shown(base, p), r.start.line + 1, r.start.character + 1);
     let i = &r.found.item;
-    let (id, kind, feature) = describe(ws, i);
+    let (id, kind, feature) = describe(ws, base, i);
     WalkItem {
         step: r.step,
         name: i.name.clone(),
         id,
         kind,
         feature,
-        from: r.from.as_ref().map_or_else(|| start.to_string(), |id| id_of(ws, id)),
+        from: r
+            .from
+            .as_ref()
+            .map_or_else(|| start.to_string(), |from| start_name(ws, base, from)),
         ambiguous: r.found.ambiguous,
         at: place(&i.path, i.selection),
         citations: r.found.citations.iter().map(|(p, r)| place(p, *r)).collect(),
@@ -968,16 +1011,15 @@ fn related(args: &[String]) -> Result<(RelatedAnswer, bool), String> {
     };
     if a.prompt {
         // What cites it can be code, which the list alone does not need.
-        let keys = keys_of(&ws, &start);
-        ws.add_code(crate::server::scan_citing_code(&root, &specs, |text| {
-            syntax::may_cite(text, &keys)
-        }));
+        let wanted = may_name(&ws, std::slice::from_ref(&start));
+        let code = crate::server::scan_citing_code(&root, &specs, wanted);
+        ws.add_code(code);
         answer.prompt = Some(prompt::prompt(&ws, &root, &start, a.limit));
         return Ok((answer, a.json));
     }
     let limit = a.limit.unwrap_or(RELATED_LIMIT);
     let (places, total) = related::related(&ws, &start, limit);
-    answer.start = start_name(&ws, &start);
+    answer.start = start_name(&ws, &root, &start);
     let whole = matches!(start, Node::Feature(_));
     answer.total = total;
     if total == 0 {
@@ -987,7 +1029,7 @@ fn related(args: &[String]) -> Result<(RelatedAnswer, bool), String> {
         answer.note = Some(format!("{limit} of {total} items shown (--limit)"));
     }
     let listed = |p: Place| {
-        let (id, kind, feature) = describe(&ws, &p.item);
+        let (id, kind, feature) = describe(&ws, &root, &p.item);
         RelatedItem {
             id,
             kind,
