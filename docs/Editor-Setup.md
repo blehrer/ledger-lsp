@@ -64,7 +64,9 @@ every feature.
 
 `:lua vim.lsp.buf.incoming_calls()` lists what cites the requirement, story,
 task or entity at the cursor, and `outgoing_calls()` what it cites
-([more below](#follow-citations)). To give them keys:
+([more below](#follow-citations)). `gra` on one of them offers "What could a
+change here affect?" ([more below](#ask-what-a-change-could-affect)). To give
+the first two keys:
 
 ```lua
 vim.keymap.set('n', 'grc', vim.lsp.buf.incoming_calls)
@@ -81,11 +83,14 @@ server. To use another binary, set `ledger.serverPath`. "Go to Symbol in
 Workspace" (`Ctrl+T`, `Cmd+T` on a Mac) finds a definition by its id.
 "Show Call Hierarchy" (`Shift+Alt+H`) opens a tree of what cites the item at
 the cursor; the button at its top turns it round to what the item cites
-([more below](#follow-citations)).
+([more below](#follow-citations)). "Quick Fix" (`Ctrl+.`, `Cmd+.` on a Mac)
+offers "What could a change here affect?"
+([more below](#ask-what-a-change-could-affect)).
 
 **Test:** `mise run test:vscode` launches VS Code on `tests/fixtures` with a
 fresh profile and checks diagnostics, definition, hover, references,
-accepting a completion, finding a symbol and a walk of two steps.
+accepting a completion, finding a symbol, copying a prompt and a walk of two
+steps.
 
 ## Specs in a repository of their own
 
@@ -140,3 +145,26 @@ call this the call hierarchy.
 
 The walk knows only what is cited. An empty list does not mean that nothing
 depends on the item.
+
+## Ask what a change could affect
+
+Some of what depends on an item never cites it, and judging that takes
+reading. The code action "What could a change here affect?" copies a prompt for
+your assistant: the item, what cites it, places that may be related, and the
+questions to answer. Paste it into an assistant that can read the repository.
+
+![pick the action on a requirement, then paste the prompt](media/prompt-demo.gif)
+
+- **Where:** anywhere in the text of a requirement, story, task, checklist item or
+  data-model entity, or on the title of a `spec.md` for the whole feature.
+- **When:** only when you ask for actions. It shows no light bulb and adds nothing
+  to hover or references. It is not offered until the first index is done.
+- **Unsaved edits count**, in every open document.
+- **Nothing is sent anywhere.** The prompt goes to the clipboard, and in Neovim
+  also to the unnamed register, so `p` pastes it.
+- **In Neovim** this needs the bundled config: with option 1 above, copy
+  [`ledger_lsp.lua`](../editors/nvim/lsp/ledger_lsp.lua) instead of the short
+  one. A client of your own opts in as the
+  [contract](../specs/006-related-places/contracts/related.md#the-editor) says.
+
+From a terminal, `ledger-lsp related REF --prompt` prints the same text.

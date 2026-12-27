@@ -9,6 +9,7 @@ from a script, its tape:
 | `walk-demo.gif` | [`docs/media/walk-demo.tape`](media/walk-demo.tape) | no |
 | `walk-cli-demo.gif` | [`docs/media/walk-cli-demo.tape`](media/walk-cli-demo.tape) | no |
 | `related-demo.gif` | [`docs/media/related-demo.tape`](media/related-demo.tape) | no |
+| `prompt-demo.gif` | [`docs/media/prompt-demo.tape`](media/prompt-demo.tape) | no |
 | `specs-link-demo.gif` | [`docs/media/specs-link-demo.tape`](media/specs-link-demo.tape) | no |
 | `cli-demo.gif` | [`docs/media/cli-demo.tape`](media/cli-demo.tape) | no |
 

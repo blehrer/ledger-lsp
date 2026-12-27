@@ -15,6 +15,7 @@ use aho_corasick::{AhoCorasick, MatchKind};
 use regex::Regex;
 
 use crate::lsp::Range;
+use crate::query::id_of;
 use crate::text;
 use crate::walk::{Item, Items, Node, Page};
 use crate::workspace::{EntityId, Workspace};
@@ -94,6 +95,24 @@ pub struct Place {
     pub to: EntityId,
     /// Strongest first; never empty.
     pub reasons: Vec<Reason>,
+}
+
+impl Place {
+    /// The reasons in words. With `whole`, the start is a feature, so what in
+    /// it the place relates to comes first.
+    pub fn why(&self, ws: &Workspace, whole: bool) -> String {
+        let (files, shared): (Vec<&Reason>, _) = self.reasons.iter().partition(|r| matches!(r, Reason::File(_)));
+        let text = |reasons: Vec<&Reason>, says: &str| {
+            let each: Vec<&str> = reasons.into_iter().map(Reason::text).collect();
+            (!each.is_empty()).then(|| format!("{says}: {}", each.join(", ")))
+        };
+        let reasons = [text(files, "names the same file"), text(shared, "shares")];
+        let reasons = reasons.into_iter().flatten().collect::<Vec<_>>().join("; ");
+        match whole {
+            true => format!("relates to {}\t{reasons}", id_of(ws, &self.to)),
+            false => reasons,
+        }
+    }
 }
 
 /// The words and file names to look for.

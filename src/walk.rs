@@ -215,6 +215,20 @@ impl<'a> Items<'a> {
         })
     }
 
+    /// The entity whose text holds `line`, or the feature if `line` is the
+    /// title of its spec.
+    fn defined_at(&mut self, path: &Path, line: u32) -> Option<Item> {
+        let page = self.page(path)?;
+        if let Some(d) = page.entity_at(line) {
+            return self.entity(d);
+        }
+        if page.title() != Some(line) {
+            return None;
+        }
+        let loc = self.ws.loc(path).filter(|l| l.role == FileRole::Spec)?;
+        self.feature(self.ws.feature_at(&loc.feature.as_ref()?.to_string_lossy())?)
+    }
+
     /// The item that contains the citation at `at` (FR-004, FR-005).
     pub(crate) fn containing(&mut self, path: &Path, at: Range) -> Option<Item> {
         let loc = self.ws.loc(path)?;
@@ -284,23 +298,41 @@ pub fn start(ws: &Workspace, path: &Path, pos: Position) -> Vec<Item> {
             return named.filter_map(|f| items.feature(f)).collect();
         }
         // A definition, or plain text in an entity's.
-        _ => {
-            let page = items.page(path);
-            let entity = page.and_then(|p| p.entity_at(pos.line));
-            if entity.is_none() && page.is_some_and(|p| p.title() == Some(pos.line)) {
-                let loc = ws.loc(path).filter(|l| l.role == FileRole::Spec);
-                let dir = loc.and_then(|l| l.feature.as_ref());
-                let feature = dir.and_then(|d| ws.feature_at(&d.to_string_lossy()));
-                return feature.and_then(|f| items.feature(f)).into_iter().collect();
-            }
-            let id = entity.map(|d| (d.feature.clone(), d.def.key.clone()));
-            id.into_iter().collect()
-        }
+        _ => match items.defined_at(path, pos.line) {
+            Some(Item {
+                node: Node::Entity(id), ..
+            }) => [id].into(),
+            feature => return feature.into_iter().collect(),
+        },
     };
     let defs = ids.iter().flat_map(|(f, k)| ws.defs_of(f, k));
     let mut found: Vec<Item> = defs.filter_map(|d| items.entity(d)).collect();
     let here = |i: &Item| i.path == path && i.range.start.line <= pos.line && pos.line <= i.range.end.line;
     found.sort_by_key(|i| (!here(i), i.path.clone(), i.selection.start.line));
+    found
+}
+
+/// The entity or feature that is defined at `line`, whatever the line cites.
+pub fn defined_at(ws: &Workspace, path: &Path, line: u32) -> Option<Item> {
+    Items::new(ws).defined_at(path, line)
+}
+
+/// Where `node`, an entity or a feature, is defined, by place. A data-model
+/// entity often is in two documents.
+pub fn definitions(ws: &Workspace, node: &Node) -> Vec<Item> {
+    let mut items = Items::new(ws);
+    let mut found: Vec<Item> = match node {
+        Node::Entity((dir, key)) => {
+            let defs = ws.defs_of(dir, key).iter();
+            defs.filter_map(|d| items.entity(d)).collect()
+        }
+        Node::Feature(dir) => {
+            let feature = ws.feature_at(&dir.to_string_lossy());
+            feature.and_then(|f| items.feature(f)).into_iter().collect()
+        }
+        Node::Section | Node::Code => vec![],
+    };
+    found.sort_by_key(|i| (i.path.clone(), i.selection.start.line));
     found
 }
 
