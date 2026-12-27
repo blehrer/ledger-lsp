@@ -13,6 +13,10 @@
 - Q: Should references cross into other repositories? → A: No. Spec Kit has no support for that and its maintainers leave it to each team. Its guide says to agree on a contract file, and to keep a pinned version or a copy of it in each repository that relies on it. This feature works on those files, inside one repository.
 - Q: Should it build on a community extension for several repositories? → A: No. Only on what Spec Kit itself does, or on something very widely used.
 
+### Session 2026-12-27
+
+- Q: Should the editor say when a path names a contract file that does not exist? → A: No, leave it out. On five real projects it would have appeared nine times, and three of those would have been wrong. The story, the requirement and the criterion for it are gone, and their numbers (4, 8 and 4) are not used again.
+
 **Input**: User description: "Make contract files citable", chosen after "Do we already have cross-repo reference?" and "I'm kind of hesitant to integrate with anything that isn't official, or at least isn't very popular." It follows from the talk on what a change can reach: a promise one place makes and another place relies on.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -88,28 +92,10 @@ steps and reach a task that names the contract.
 2. **Given** that item, **When** the next step is asked for, **Then** it lists what names the contract.
 3. **Given** a contract, **When** the walk asks what it cites, **Then** it lists the entities that its text cites.
 
----
-
-### User Story 4 - Notice a contract that is gone (Priority: P3)
-
-A contract is renamed. Whoever opens a plan that still names the old path sees
-a note on it.
-
-**Why this priority**: It is useful, but rare. Beside 225 paths that
-lead to a contract, five real projects have nine that lead nowhere.
-
-**Independent Test**: Rename a contract, and see a note on each path that
-named it and on nothing else.
-
-**Acceptance Scenarios**:
-
-1. **Given** a path in a contracts folder that names a file that does not exist, **When** the document is opened, **Then** the path carries a note.
-2. **Given** the same, **When** the strict check runs, **Then** it does not fail because of it: a plan may name a contract before it is written.
-
 ### Edge Cases
 
 - `contracts/` alone, or with a wildcard: it names a folder, not a contract, so it is no reference.
-- Words that only look like a path, such as `ports/env/contracts/dependencies`: a path without a file extension that matches no file is plain text.
+- Words that only look like a path, such as `ports/env/contracts/dependencies`: a path that matches no file is plain text, whether it has a file extension or not.
 - One path that fits two places, such as a file in the feature's folder and one at the top of the repository: the nearest wins: beside the document, then the feature, then the top of the repository.
 - A path with a section or a line after it, such as `openapi.yaml §8.1` or `api.json:862`: it is a reference to the file. The rest is ignored for now.
 - A file name without its folder, such as `openapi.yaml`: plain text. Many features have a file of that name.
@@ -131,7 +117,6 @@ named it and on nothing else.
 - **FR-005**: Definition MUST open the contract. References MUST list every path that means it, however it is written. Hover MUST show the contract's path, its feature if any, and its title or first lines.
 - **FR-006**: The command-line queries of definition, references, hover and the walk MUST accept a contract's path, relative to the working directory or as FR-003 finds it.
 - **FR-007**: A contract MUST be an item of the citation walk, in place of its headings (005:FR-005): a citation in its text belongs to the contract, and what cites the contract is the next step (005:FR-007). An entity that a contract's text defines stays its own item.
-- **FR-008**: In Markdown, a path that contains `contracts/`, ends in a file extension and names no file MUST be reported as information, never as a warning or an error, and MUST NOT affect the strict check of 001:FR-017.
 - **FR-009**: Contracts MUST NOT be checked for being valid, and no meaning MUST be read from their format.
 - **FR-010**: ledger-lsp MUST NOT read other repositories or use a network for this.
 - **FR-011**: A contract that is added, renamed or removed MUST be noticed as a changed document is (001:FR-011).
@@ -148,8 +133,7 @@ named it and on nothing else.
 
 - **SC-001**: On the corpus, every path that names an existing contract by the rule of FR-003 resolves to it, checked against a separate script.
 - **SC-002**: A hand-checked sample of at least 50 recognized paths in the corpus holds at least 49 real ones.
-- **SC-003**: On the corpus, no diagnostic at warning or error level is added or lost.
-- **SC-004**: Every path reported as missing in the corpus is judged by a person, and at least two in three do name a contract of this repository that is not there. If not, story 4 is not released. The plan's count is six of nine; the others are two files of another component and an example.
+- **SC-003**: On the corpus, no diagnostic is added or lost.
 - **SC-005**: For every contract in the corpus, the references and the first step of the walk hold the same citations.
 - **SC-006**: The budgets of 001:SC-002 and 004:SC-002 hold on the largest corpus repository.
 
@@ -158,7 +142,7 @@ named it and on nothing else.
 - The five corpus repositories hold 149 contracts, and all five have at least one. Their Markdown names about 90 of them, 225 times by a path or a link. None of the five has a `contracts/` folder at its top. Two of them also do so in code comments. So the habit exists, and no one has to learn a new form.
 - About 160 more lines hold only the bare file name. Some are drawings of a folder tree and some are real mentions. Reading them as references is a follow-up, once the paths have proven themselves.
 - Contracts are mostly Markdown (103), then YAML and JSON (38), and a few TypeScript files (8). So a contract is a whole file here. Citing one operation or section inside it is a follow-up, and would need rules for each format.
-- **Out of scope**: references into other repositories; checking that a copied contract matches its source; finding contracts outside a `contracts/` folder; completing paths while typing, which editors do; related places (006) and decisions (007) that start from a contract, until those features exist.
+- **Out of scope**: reporting a path to a contract that does not exist; references into other repositories; checking that a copied contract matches its source; finding contracts outside a `contracts/` folder; completing paths while typing, which editors do; related places (006) and decisions (007) that start from a contract, until those features exist.
 
 ### Dependencies
 

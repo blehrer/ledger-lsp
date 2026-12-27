@@ -53,7 +53,7 @@ spelling, ranges and symbol search, and each would need an exception.
   itself in a contracts folder. Nowhere else can such a link reach a contract
   by FR-003's places.
 
-**Rationale**: a run that matches no file is plain text or a missing contract
+**Rationale**: a run that matches no file is plain text
 (R8), so the rule can be generous. The corpus has 6 kinds of near miss, such
 as `ports/env/contracts/dependencies`, and none resolves.
 
@@ -154,17 +154,10 @@ citations as find-references. Both come from one list, so they can't differ.
 
 ## R8. A contract that is gone
 
-**Decision**: a note, at information level, with the code `missing-contract`,
-on a path in Markdown that ends in a file extension, if no file is at any of
-R4's places. A path whose only possible place is outside every contracts
-folder that counts gets none, such as `../../tools/bridge/contracts/v1/README.md`.
-The edit hook leaves the note out.
+**Decision**: nothing is reported. A path that names no file is plain text.
 
-**Rationale for the hook**: an agent writes `plan.md` before the contracts it
-announces. It would be told about each of them, for nothing.
-
-**Judged by reading each one** (SC-004). By this rule nine paths of the corpus
-get the note:
+**Rationale**: the first draft put a message at information level on such a
+path. Judged by reading each one, it would appear nine times in the corpus:
 
 | Paths | What they name | A missing contract of this repository? |
 | --- | --- | --- |
@@ -173,13 +166,8 @@ get the note:
 | 2 in openelis, analyzer documents | files of a component in a submodule | no |
 | 1 in speckit-companion, feature 582 | an example inside a table | no |
 
-Six of nine is exactly the two in three that SC-004 asks for, with nothing to
-spare. The first count in the spec said eight of eleven. So story 4 comes
-last, alone, and the maintainer decides whether it is worth having.
-
-**Alternatives considered**: no note for a path with folders below
-`contracts/`. It would remove the two of the submodule, but it is a rule made
-to fit two lines.
+It is rare, and one in three would be wrong. The maintainer decided on
+2026-12-27 to leave it out.
 
 ## R9. Noticing changes
 

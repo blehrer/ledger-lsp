@@ -29,8 +29,7 @@ It resolves to one of these (FR-003, research R4):
 | one contract | the first place that has the file |
 | several, ambiguous | only by the search in every feature |
 | another file | a file is there, but it is no contract: plain text |
-| missing | no file is there, it is in Markdown, and it has an extension |
-| nothing | anything else: plain text |
+| nothing | anything else: plain text (research R8) |
 
 ## Item: Contract
 

@@ -100,13 +100,12 @@ resolving an id, in `src/workspace.rs`.
 
 ## Delivery
 
-Three pull requests, each useful alone:
+Two pull requests, each useful alone:
 
 1. Stories 1 and 2, in editors and commands. Its first step measures the scan.
 2. Story 3: contracts in the walk.
-3. Story 4: the note on a missing contract. It is the weakest part: six of the
-   nine notes it would give on real specs are right, which only just meets
-   SC-004 (R8). The maintainer decides after reading those nine.
+
+A path that names no file stays plain text and gets no diagnostic (R8).
 
 ## Complexity Tracking
 

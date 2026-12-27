@@ -43,7 +43,7 @@ The first place that has a contract wins:
 | definition | the file, at its first line; all of them if ambiguous |
 | references | every path that means the contract; with the declaration, the file |
 | hover | below |
-| diagnostics | `missing-contract`, information: `no contract at contracts/api.yaml` |
+| diagnostics | none: a path that names no file is plain text |
 | call hierarchy | the item below |
 
 On an id inside a link's text, every request answers for the id.

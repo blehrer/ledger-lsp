@@ -38,13 +38,7 @@ Expected: from a requirement that only a contract cites, the second step
 reaches the task that names the contract. The contract is listed once, however
 often it cites the requirement.
 
-## 3. A contract that is gone (story 4)
-
-Rename a contract while a plan that names it is open. Expected: a note on that
-path and nowhere else, gone again when the name is put back.
-`ledger-lsp check --strict` still passes, and the edit hook stays silent.
-
-## 4. Real specs
+## 3. Real specs
 
 ```bash
 mise run test:corpus
@@ -55,7 +49,7 @@ Expected:
 
 - Every line of `tests/corpus/contracts-gold.txt` resolves to the contract it
   names (SC-001). A person has read at least 50 of them (SC-002).
-- The snapshots change only by `missing-contract` lines (SC-003).
+- The diagnostics in the snapshots do not change (SC-003).
 - For each contract, references and the first step of the walk hold the same
   citations (SC-005).
 - The rows for references on a contract are within 001's budget, and the
