@@ -7,7 +7,7 @@ rely on.
 
 To be added to 001's `references.bnf`, in the pull request that implements it:
 
-```text
+```ebnf
 /* A path that names a contract (spec 008). It is a reference only if it     */
 /* leads to a contract; which files are contracts, and where a path is       */
 /* looked for, are in specs/008-citable-contracts/data-model.md.             */
@@ -48,7 +48,7 @@ The first place that has a contract wins:
 
 On an id inside a link's text, every request answers for the id.
 
-```text
+```markdown
 **specs/001-storage/contracts/api.yaml** (contract of 001-storage)
 
 openapi: 3.0.3
@@ -73,7 +73,7 @@ The title line of a Markdown contract is a start.
 `def`, `refs`, `hover` and `walk` accept a contract's path where they accept
 `REF`:
 
-```text
+```sh
 ledger-lsp refs specs/001-storage/contracts/api.yaml
 ledger-lsp refs contracts/api.yaml --in 001
 ledger-lsp walk contracts/orders.yaml --steps 2
