@@ -2,7 +2,7 @@
 # (some containers) the task files run directly, and a missing tool is named
 # and left to CI, whose `check` job always runs the lints.
 export MISE_TASK_RUN_AUTO_INSTALL=false # never start a long install mid-commit
-export LEDGER_LSP=$PWD/target/release/ledger-lsp
+export SPECKIT_LS=$PWD/target/release/speckit-ls
 
 # touches FILES REGEX: does any of the files match?
 touches() { grep -qE "$2" <<<"$1"; }

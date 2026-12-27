@@ -59,7 +59,7 @@ are needed with either one.
   the existing `scan` over every root in `tokio::task::spawn_blocking`, and
   returns at once.
 - When the scan finishes, the task takes the write lock once, calls the
-  existing `State::adopt`, logs `ledger-lsp indexed N files`, and publishes
+  existing `State::adopt`, logs `speckit-ls indexed N files`, and publishes
   diagnostics for the paths `adopt` returns.
 - `main` shuts the runtime down without waiting for a scan that is still
   running, so an editor that quits early isn't held up.
@@ -347,7 +347,7 @@ measured again with code included.
 **Severity of ambiguous bare ids in code**: a hint, not 001's warning (the
 maintainer chose this on 2026-12-23). In the corpus's TypeScript, 1,148 of
 1,240 references are bare ids that several features define, so as warnings
-they would bury the rest. `ledger-lsp check` prints hints, and they never
+they would bury the rest. `speckit-ls check` prints hints, and they never
 fail it, `--strict` included. Grouping them into one message per file was
 considered, on the condition that every reference still gets its own
 diagnostic when a user makes hints visible. The server can't tell: editors
@@ -426,7 +426,7 @@ openelis's Playwright tests are an example:
 - Workspace symbols (`find_symbols`, added in 0.4.0) list definitions, so
   code files add nothing to them.
 - Spec 004's edit hook and queries stay on spec files. Code citations reach
-  agents through `ledger-lsp check` (FR-008). Running the hook on code edits
+  agents through `speckit-ls check` (FR-008). Running the hook on code edits
   is a follow-up, once 004's benchmark baseline exists.
 - JSX text between tags is not a string literal and is not scanned. Only
   JSX attribute strings and JavaScript strings are.

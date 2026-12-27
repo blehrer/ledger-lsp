@@ -1,4 +1,4 @@
-# Data Model: Ledger LSP
+# Data Model: speckit-ls
 
 ## Entity: Root
 

@@ -1432,11 +1432,11 @@ fn the_action_gives_the_prompt_the_command_prints() {
     assert_eq!(answer["capabilities"]["codeActionProvider"], true);
     assert_eq!(
         answer["capabilities"]["executeCommandProvider"]["commands"],
-        json!(["ledger-lsp.prompt"])
+        json!(["speckit-ls.prompt"])
     );
     c.wait_indexed();
     let printed = |arg: &str| {
-        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"));
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_speckit-ls"));
         let out = cmd
             .args(["related", arg, "--prompt"])
             .current_dir(&root)
@@ -1524,7 +1524,7 @@ fn the_prompt_names_files_from_the_project_that_links_its_specs() {
     let (mut c, _) = Client::start_with(&app, json!({ "copyPrompt": true }));
     c.wait_indexed();
     let text = copied(&mut c, &plans.join("specs/001-a/spec.md"), "FR-001");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"));
+    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_speckit-ls"));
     let out = cmd
         .args(["related", "001:FR-001", "--prompt"])
         .current_dir(&app)

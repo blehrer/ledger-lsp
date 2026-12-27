@@ -1,10 +1,10 @@
 # Records specs in a repository of their own: the link to them, check, and
-# from a requirement to the code that cites it. Needs ledger-lsp on PATH.
+# from a requirement to the code that cites it. Needs speckit-ls on PATH.
 # Run from the repository root: vhs docs/media/specs-link-demo.tape
 Output docs/media/specs-link-demo.gif
 
 Require nvim
-Require ledger-lsp
+Require speckit-ls
 Set Shell "bash"
 Set FontSize 20
 Set Width 1280
@@ -13,7 +13,7 @@ Set Padding 16
 Set TypingSpeed 50ms
 Set Theme "Catppuccin Mocha"
 
-Env NVIM_APPNAME "nvim.ledger-lsp"
+Env NVIM_APPNAME "nvim.speckit-ls"
 
 # Two repositories side by side: app has the code, plans has the specs.
 Hide
@@ -30,7 +30,7 @@ Type "ls . ../plans" Enter
 Sleep 2.5s
 
 # The code's own mistake, found in the other repository's specs.
-Type "ledger-lsp check ." Enter
+Type "speckit-ls check ." Enter
 Sleep 3.5s
 
 Type "nvim -u $repo/editors/nvim/test/init.lua specs/001-billing/spec.md" Enter

@@ -105,7 +105,7 @@ the first with the second as evidence.
 
 ### Functional Requirements
 
-- **FR-001**: ledger-lsp MUST list, on request, places related to an entity of any kind that do not cite it, in every feature of the same `specs/` root, best first. For a whole feature it MUST list the places outside it that relate to any entity in it.
+- **FR-001**: speckit-ls MUST list, on request, places related to an entity of any kind that do not cite it, in every feature of the same `specs/` root, best first. For a whole feature it MUST list the places outside it that relate to any entity in it.
 - **FR-002**: Related places MUST always be marked as suggestions. They MUST never appear in answers to definition, references or hover, in diagnostics, or in the citation walk (005:FR-008).
 - **FR-003**: Each place MUST name the item that contains it, by the rule of 005:FR-004, and give the reason it is listed: the shared file, words or numbers. An item MUST be listed once, at its best line.
 - **FR-004**: Candidates MUST come from two signals: naming a file that the entity or an item citing it names, and sharing distinctive words or numbers with the entity's text. Rarer names and words MUST count for more, and so MUST places in the entity's own feature. A single shared word or number MUST NOT be enough.
@@ -114,7 +114,7 @@ the first with the second as evidence.
 - **FR-007**: On the definition of an entity of any kind, and on the title of a feature's spec, the editor MUST offer an action that produces the prompt. It MUST run only when picked.
 - **FR-008**: The prompt MUST hold the entity's text, its citations from 005:FR-002, the related places with their reasons, and these questions: what does this take for granted, and does everything along the path still provide it; if it changed, what would happen, how far would it spread, and what contains it; how would anyone notice, and what small experiment would settle it.
 - **FR-009**: The prompt MUST ask for the evidence behind each answer, and say that finding nothing is an acceptable answer.
-- **FR-010**: ledger-lsp MUST NOT call an LLM, need a key for one, or send any text over a network.
+- **FR-010**: speckit-ls MUST NOT call an LLM, need a key for one, or send any text over a network.
 - **FR-011**: The command MUST list, on request, requirements, success criteria, user stories and data-model entities that may have expired: ones that name an identifier or field that a later feature's documents call legacy, deprecated, retired, superseded or removed, each with the later line. Tasks and checklist items MUST be left out, because they record work rather than state what holds.
 - **FR-012**: Expired items MUST be reported as suggestions, never as errors or as part of the strict check of 001:FR-017.
 - **FR-013**: The benchmarks MUST report p50 and p95 latency for listing related places.
@@ -142,7 +142,7 @@ the first with the second as evidence.
 - Word matching is enough to begin with. In the trial a small embedding model found fewer of the known lines, WordNet's synonyms added nothing, and a list of promise words produced mostly noise.
 - "Later" means a higher feature number or a later timestamp prefix. Features without a number are neither earlier nor later.
 - A connection that shows only at runtime, such as two services sharing a connection pool, cannot be found in text. The prompt's last question asks the agent for an experiment instead.
-- **Out of scope**: judging relevance inside ledger-lsp; saving what the agent concluded; other repositories.
+- **Out of scope**: judging relevance inside speckit-ls; saving what the agent concluded; other repositories.
 
 ### Dependencies
 

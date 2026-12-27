@@ -1,4 +1,4 @@
-//! `ledger-lsp check`: the server's diagnostics as stable text, for CI and the corpus eval.
+//! `speckit-ls check`: the server's diagnostics as stable text, for CI and the corpus eval.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};

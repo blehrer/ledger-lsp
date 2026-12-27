@@ -110,7 +110,7 @@ Without them, 142 of its 143 features get none and the other gets 2.
 | skills-viewer | 41 | 1 of 13 (3 items) |
 | openelis | 18 | 1 of 21 (1 item) |
 | traderx, spring-react-demo | none | none |
-| ledger-lsp itself | 5 | 7 of 9 (42 items for the most cited, test fixtures included) |
+| speckit-ls itself | 5 | 7 of 9 (42 items for the most cited, test fixtures included) |
 
 **What this says about the feature start**: it is useful where features cite
 each other with a namespace, as this repository does. The corpus projects
@@ -150,7 +150,7 @@ is one entity with two texts, and LSP ranges belong to one file.
 
 ## R8. The command
 
-**Decision**: `ledger-lsp walk REF|FEATURE [--cites] [--steps N] [--limit N]`,
+**Decision**: `speckit-ls walk REF|FEATURE [--cites] [--steps N] [--limit N]`,
 one step and 100 items by default. Breadth first, so each item appears at its
 fewest steps. A step's code files are found by one scan for all the keys of
 the walk, after the Markdown part is known.

@@ -1,18 +1,18 @@
 # Editor Setup
 
-Download `ledger-lsp` for your platform from the
-[latest release](https://github.com/blehrer/ledger-lsp/releases/latest), or `cargo install --git https://github.com/blehrer/ledger-lsp`.
+Download `speckit-ls` for your platform from the
+[latest release](https://github.com/blehrer/speckit-ls/releases/latest), or `cargo install --git https://github.com/blehrer/speckit-ls`.
 
 ## Neovim (0.11+)
 
-ledger-lsp uses Neovim's built-in LSP client (`vim.lsp.config` and
+speckit-ls uses Neovim's built-in LSP client (`vim.lsp.config` and
 `vim.lsp.enable`); no plugin manager or nvim-lspconfig is needed. Pick one:
 
 **1. Config only, no clone.** In `init.lua`:
 
 ```lua
-vim.lsp.config('ledger_lsp', {
-  cmd = { 'ledger-lsp' },
+vim.lsp.config('speckit_ls', {
+  cmd = { 'speckit-ls' },
   filetypes = { 'markdown' },
   root_markers = { '.specify', 'specs', '.git' },
   -- Completion as you type; leave this out if a completion plugin does it.
@@ -20,28 +20,28 @@ vim.lsp.config('ledger_lsp', {
     vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })
   end,
 })
-vim.lsp.enable('ledger_lsp')
+vim.lsp.enable('speckit_ls')
 ```
 
-Or copy [`editors/nvim/lsp/ledger_lsp.lua`](../editors/nvim/lsp/ledger_lsp.lua)
-into `~/.config/${NVIM_APPNAME:-nvim}/lsp/` and keep only the `vim.lsp.enable('ledger_lsp')`
+Or copy [`editors/nvim/lsp/speckit_ls.lua`](../editors/nvim/lsp/speckit_ls.lua)
+into `~/.config/${NVIM_APPNAME:-nvim}/lsp/` and keep only the `vim.lsp.enable('speckit_ls')`
 line: Neovim reads configs from `lsp/` on `runtimepath`.
 
 If a completion plugin (nvim-cmp, blink.cmp) already asks language servers
 for items, leave out `on_attach` so the menu does not open twice. With
 options 2 and 3, which use the bundled config, override it:
-`vim.lsp.config('ledger_lsp', { on_attach = function() end })`.
+`vim.lsp.config('speckit_ls', { on_attach = function() end })`.
 
 **2. Clone the repo onto `runtimepath`.** In `init.lua`:
 
 ```lua
-vim.opt.rtp:append('/path/to/ledger-lsp/editors/nvim')
+vim.opt.rtp:append('/path/to/speckit-ls/editors/nvim')
 ```
 
-At startup Neovim sources `plugin/ledger_lsp.lua`, which calls
-`vim.lsp.enable('ledger_lsp')`, and finds the config in `lsp/`. This is the
-setup the e2e test uses. Set `vim.g.ledger_lsp_cmd` if the binary is not on
-`PATH`, and `vim.g.ledger_lsp_autostart = false` to call `vim.lsp.enable`
+At startup Neovim sources `plugin/speckit_ls.lua`, which calls
+`vim.lsp.enable('speckit_ls')`, and finds the config in `lsp/`. This is the
+setup the e2e test uses. Set `vim.g.speckit_ls_cmd` if the binary is not on
+`PATH`, and `vim.g.speckit_ls_autostart = false` to call `vim.lsp.enable`
 yourself.
 
 **3. A plugin manager.** The runtime files are in `editors/nvim`, not at the
@@ -50,9 +50,9 @@ yourself: a manager may source `plugin/` before your config adds the folder.
 With lazy.nvim:
 
 ```lua
-{ 'blehrer/ledger-lsp', config = function(plugin)
+{ 'blehrer/speckit-ls', config = function(plugin)
     vim.opt.rtp:append(plugin.dir .. '/editors/nvim')
-    vim.lsp.enable('ledger_lsp')
+    vim.lsp.enable('speckit_ls')
   end }
 ```
 
@@ -79,7 +79,7 @@ which runs the same test inside the VHS image and records the GIF in [the docs i
 ## VS Code
 
 Install the `.vsix` for your platform from the release. It bundles the
-server. To use another binary, set `ledger.serverPath`. "Go to Symbol in
+server. To use another binary, set `speckit-ls.serverPath`. "Go to Symbol in
 Workspace" (`Ctrl+T`, `Cmd+T` on a Mac) finds a definition by its id.
 "Show Call Hierarchy" (`Shift+Alt+H`) opens a tree of what cites the item at
 the cursor; the button at its top turns it round to what the item cites
@@ -105,8 +105,8 @@ ln -s ../plans/specs specs   # app/ and plans/ are cloned side by side
 
 - **The link must lead to a directory named `specs`**, not to one of another
   name.
-- **`ledger-lsp check .`** in the code's repository reports that repository's
-  files only. `ledger-lsp check specs` reports the specs.
+- **`speckit-ls check .`** in the code's repository reports that repository's
+  files only. `speckit-ls check specs` reports the specs.
 - **Neovim** opens a linked spec by its real path. The bundled config still
   puts it in the code's project if you start Neovim in the code's repository,
   or change to it, first. With option 1 above, copy the bundled config instead
@@ -117,7 +117,7 @@ ln -s ../plans/specs specs   # app/ and plans/ are cloned side by side
   if only the code's folder is open in the editor: changes on disk outside
   that folder may not reach it.
 - **Not in `.gitignore`**: an ignored link is used only if code cites the specs.
-- **On Windows**, Git makes links only with `core.symlinks` on. ledger-lsp's
+- **On Windows**, Git makes links only with `core.symlinks` on. speckit-ls's
   tests of links run on Linux and macOS.
 
 Without a link, a specs repository cloned as `specs/`, inside the code's
@@ -167,8 +167,8 @@ questions to answer. Paste it into an assistant that can read the repository.
 - **Nothing is sent anywhere.** The prompt goes to the clipboard, and in Neovim
   also to the unnamed register, so `p` pastes it.
 - **In Neovim** this needs the bundled config: with option 1 above, copy
-  [`ledger_lsp.lua`](../editors/nvim/lsp/ledger_lsp.lua) instead of the short
+  [`speckit_ls.lua`](../editors/nvim/lsp/speckit_ls.lua) instead of the short
   one. A client of your own opts in as the
   [contract](../specs/006-related-places/contracts/related.md#the-editor) says.
 
-From a terminal, `ledger-lsp related REF --prompt` prints the same text.
+From a terminal, `speckit-ls related REF --prompt` prints the same text.

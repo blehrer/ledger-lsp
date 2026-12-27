@@ -1,10 +1,10 @@
 [package]
-name = "ledger-lsp"
-version = "0.6.0"
+name = "speckit-ls"
+version = "0.7.0"
 edition = "2024"
 description = "Language server for SpecKit entity references"
 license = "MIT"
-repository = "https://github.com/blehrer/ledger-lsp"
+repository = "https://github.com/blehrer/speckit-ls"
 readme = "README.md"
 keywords = ["lsp", "speckit", "markdown", "language-server"]
 categories = ["development-tools"]

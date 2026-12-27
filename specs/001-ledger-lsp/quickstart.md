@@ -1,8 +1,8 @@
-# Quickstart: Ledger LSP
+# Quickstart: speckit-ls
 
 ```sh
 mise install              # rust, node, neovim
-mise run build:server     # target/release/ledger-lsp
+mise run build:server     # target/release/speckit-ls
 mise run test:server      # unit + stdio e2e
 mise run fetch:corpus     # pinned SpecKit repositories into .corpus/
 mise run test:corpus

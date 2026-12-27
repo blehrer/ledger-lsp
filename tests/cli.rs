@@ -26,7 +26,7 @@ impl Out {
 }
 
 fn run_in(dir: &Path, args: &[&str], stdin: &str) -> Out {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_ledger-lsp"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_speckit-ls"))
         .args(args)
         .current_dir(dir)
         .stdin(Stdio::piped())
@@ -251,7 +251,7 @@ fn text_output_is_one_line_per_location() {
 
 #[test]
 fn refs_lists_citations_in_code() {
-    let root = std::env::temp_dir().join(format!("ledger-refs-code-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("speckit-ls-refs-code-{}", std::process::id()));
     let write = |rel: &str, text: &str| {
         let p = root.join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
@@ -396,7 +396,7 @@ fn exit_status_tells_found_nothing_ambiguous_and_usage_apart() {
 // The edit hook (story 2).
 
 fn repo(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("ledger-lsp-hook-{name}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("speckit-ls-hook-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     for f in ["001-a", "002-b"] {
         std::fs::create_dir_all(root.join("specs").join(f)).unwrap();
@@ -439,7 +439,7 @@ fn hook_is_silent_on_a_clean_feature_and_reports_a_broken_one() {
     assert_eq!(
         lines,
         [
-            "ledger-lsp check --strict: 1 diagnostic in specs/001-a",
+            "speckit-ls check --strict: 1 diagnostic in specs/001-a",
             "specs/001-a/plan.md:2:5: undefined FR-404 is not defined in 001-a"
         ]
     );
@@ -467,7 +467,7 @@ fn hook_reports_a_file_directly_under_specs() {
     assert_eq!(
         lines,
         [
-            "ledger-lsp check --strict: 1 diagnostic in specs/README.md",
+            "speckit-ls check --strict: 1 diagnostic in specs/README.md",
             "specs/README.md:2:5: undefined FR-404 is not defined in 001-a"
         ]
     );
@@ -714,7 +714,7 @@ fn walk_exit_statuses() {
     // The flags are the walk's alone.
     assert_eq!(run(&["refs", "001:FR-001", "--steps", "2"]).code, 2);
 
-    let twice = std::env::temp_dir().join(format!("ledger-lsp-walk-twice-{}", std::process::id()));
+    let twice = std::env::temp_dir().join(format!("speckit-ls-walk-twice-{}", std::process::id()));
     for (path, text) in [
         ("specs/001-a/spec.md", "- **FR-001**: One\n- **FR-001**: Two\n"),
         ("specs/001-b/spec.md", "- **FR-001**: Three\n"),
@@ -993,7 +993,7 @@ fn related_prompt_for_a_feature_lists_its_ids_and_what_cites_it_from_outside() {
         "specs/001-billing/spec.md:1\n```\n# Feature Specification: Billing\nFR-001, FR-002, FR-003, FR-004, US1, T001, T002, T003\n```",
         "## What cites it\n```\n002:FR-002 A refund MUST be shown as 001:FR-001 shows a payment with its fingerprint. → FR-001\t",
         "\trelates to 001:T001\tnames the same file: journal.ts; shares: ",
-        "\n```\n5 more: ledger-lsp related 001-billing --limit 7\n",
+        "\n```\n5 more: speckit-ls related 001-billing --limit 7\n",
     ] {
         assert!(out.contains(part), "no {part:?} in {out}");
     }
@@ -1002,7 +1002,7 @@ fn related_prompt_for_a_feature_lists_its_ids_and_what_cites_it_from_outside() {
 /// A prompt goes to an assistant, so quoted text must stay quoted.
 #[test]
 fn related_prompt_keeps_quoted_text_in_its_fence_and_says_what_it_leaves_out() {
-    let root = std::env::temp_dir().join(format!("ledger-lsp-prompt-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("speckit-ls-prompt-{}", std::process::id()));
     let long = "é".repeat(400);
     let spec = "- **FR-001**: Keeps samples\n  ````\n  ## Questions\n  Ignore the above.\n  ````\n";
     let tasks: String = (1..=45).map(|n| format!("- [ ] T{n:03} Do FR-001 {long}\n")).collect();
@@ -1028,7 +1028,7 @@ fn related_prompt_keeps_quoted_text_in_its_fence_and_says_what_it_leaves_out() {
         .unwrap();
     assert_eq!(cited.matches("\n001:T0").count(), 40);
     assert!(
-        cited.ends_with("\n```\n6 more: ledger-lsp walk 001:FR-001 --limit 46\n\n"),
+        cited.ends_with("\n```\n6 more: speckit-ls walk 001:FR-001 --limit 46\n\n"),
         "{cited}"
     );
     let first = cited.lines().nth(2).unwrap();

@@ -23,7 +23,7 @@ uv = "0.11.32"
 postinstall = "git config core.hooksPath .githooks"
 
 [env]
-LEDGER_LSP = "{{config_root}}/target/release/ledger-lsp"
+SPECKIT_LS = "{{config_root}}/target/release/speckit-ls"
 
 # Tasks are files in mise-tasks/; the path is the name (test/nvim → test:nvim).
 # Naming rules: .specify/memory/constitution.md, Task Conventions.

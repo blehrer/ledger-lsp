@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Package a .vsix (bundles editors/vscode/server/ledger-lsp when present; VSCE_TARGET picks the platform)"
+#MISE description="Package a .vsix (bundles editors/vscode/server/speckit-ls when present; VSCE_TARGET picks the platform)"
 #MISE depends=["build:vscode"]
 set -euo pipefail
 cd editors/vscode

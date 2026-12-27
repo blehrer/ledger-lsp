@@ -1,11 +1,11 @@
 # Records the citation walk through a contract (spec 008) in Neovim and as a
 # command: a requirement, the contract that cites it, and what names that file.
-# Needs ledger-lsp on PATH.
+# Needs speckit-ls on PATH.
 # Run from the repository root: vhs docs/media/contract-walk-demo.tape
 Output docs/media/contract-walk-demo.gif
 
 Require nvim
-Require ledger-lsp
+Require speckit-ls
 Set Shell "bash"
 Set FontSize 20
 Set Width 1280
@@ -14,7 +14,7 @@ Set Padding 16
 Set TypingSpeed 50ms
 Set Theme "Catppuccin Mocha"
 
-Env NVIM_APPNAME "nvim.ledger-lsp"
+Env NVIM_APPNAME "nvim.speckit-ls"
 
 # In a copy, so that the workspace is that small project.
 Hide
@@ -44,5 +44,5 @@ Sleep 500ms
 Show
 
 # Both steps at once, without an editor.
-Type "ledger-lsp walk 001:FR-001 --steps 2" Enter
+Type "speckit-ls walk 001:FR-001 --steps 2" Enter
 Sleep 5s

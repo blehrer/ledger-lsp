@@ -95,7 +95,7 @@ for something asked for rarely).
 
 **Decision**: a code action, "What could a change here affect?", on a
 definition's text and on the title of a spec. Picking it runs the
-LSP command `ledger-lsp.prompt`, whose answer is the prompt's text, and the
+LSP command `speckit-ls.prompt`, whose answer is the prompt's text, and the
 client puts it on the clipboard. The server offers the action only to a client
 that says in its initialization options that it can do that.
 

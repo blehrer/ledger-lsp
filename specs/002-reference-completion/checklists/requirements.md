@@ -42,4 +42,4 @@
   partly typed id (`001:` then `FR-`) parses as a data-model entity `FR`. It is
   listed as an edge case; the plan decides whether the grammar changes.
 - The Input line splits "002:" and "FR-" for the same reason, so
-  `ledger-lsp check --strict specs` passes on this spec.
+  `speckit-ls check --strict specs` passes on this spec.

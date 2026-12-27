@@ -5,7 +5,7 @@ These are island grammars in W3C-style EBNF (the notation of the XML spec):
 class, `"..."` is a literal, and `/* */` is a comment.
 
 A SpecKit document is Markdown. Apart from `code.bnf`, the grammars describe only the lines that
-define or reference ledger entities. Every other line matches `other-line`
+define or reference SpecKit entities. Every other line matches `other-line`
 and is ignored. Lines inside a fenced ```` ```mermaid ```` block never match
 anything but `fence-body`.
 
