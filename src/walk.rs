@@ -53,7 +53,7 @@ pub struct Step {
 }
 
 /// A file as the walk sees it: its real definitions, and its outline.
-struct Page<'a> {
+pub(crate) struct Page<'a> {
     path: &'a Path,
     lines: Vec<&'a str>,
     defs: Vec<&'a DefLoc>,
@@ -61,7 +61,7 @@ struct Page<'a> {
 }
 
 impl<'a> Page<'a> {
-    fn new(ws: &'a Workspace, path: &'a Path) -> Option<Self> {
+    pub(crate) fn new(ws: &'a Workspace, path: &'a Path) -> Option<Self> {
         let text = ws.text(path)?;
         let feature = ws.loc(path)?.feature.as_ref();
         // `Workspace::defs` also has headings that turned out to define nothing.
@@ -93,7 +93,7 @@ impl<'a> Page<'a> {
 
     /// The line on which the item that contains `line` starts: its definition,
     /// else the heading above it, else the top of the file.
-    fn item_line(&self, line: u32) -> u32 {
+    pub(crate) fn item_line(&self, line: u32) -> u32 {
         if let Some(d) = self.entity_at(line) {
             return d.def.range.start.line;
         }
@@ -124,13 +124,13 @@ impl<'a> Page<'a> {
 }
 
 /// Builds items, reading each file once per request.
-struct Items<'a> {
-    ws: &'a Workspace,
+pub(crate) struct Items<'a> {
+    pub(crate) ws: &'a Workspace,
     pages: HashMap<&'a Path, Page<'a>>,
 }
 
 impl<'a> Items<'a> {
-    fn new(ws: &'a Workspace) -> Self {
+    pub(crate) fn new(ws: &'a Workspace) -> Self {
         Items {
             ws,
             pages: HashMap::new(),
@@ -143,6 +143,28 @@ impl<'a> Items<'a> {
             self.pages.insert(path, Page::new(self.ws, path)?);
         }
         self.pages.get(path)
+    }
+
+    /// The line on which the item that contains `line` starts. `None` in code.
+    pub(crate) fn item_line(&mut self, path: &Path, line: u32) -> Option<u32> {
+        if matches!(self.ws.loc(path)?.role, FileRole::Code(_)) {
+            return None;
+        }
+        Some(self.page(path)?.item_line(line))
+    }
+
+    /// Whether the item that contains `line` is an entity.
+    pub(crate) fn is_entity(&mut self, path: &Path, line: u32) -> bool {
+        self.page(path).is_some_and(|p| p.entity_at(line).is_some())
+    }
+
+    /// The text of the entity defined on line `start`, without the entities in it.
+    pub(crate) fn lines_of(&mut self, path: &Path, start: u32) -> Vec<&'a str> {
+        let Some(page) = self.page(path) else { return vec![] };
+        let Some(d) = page.entity_at(start) else { return vec![] };
+        let own = page.extent(d);
+        let lines = (own.start.line..=own.end.line).filter(|&l| page.item_line(l) == start);
+        lines.filter_map(|l| page.lines.get(l as usize).copied()).collect()
     }
 
     fn entity(&mut self, d: &DefLoc) -> Option<Item> {
@@ -188,7 +210,7 @@ impl<'a> Items<'a> {
     }
 
     /// The item that contains the citation at `at` (FR-004, FR-005).
-    fn containing(&mut self, path: &Path, at: Range) -> Option<Item> {
+    pub(crate) fn containing(&mut self, path: &Path, at: Range) -> Option<Item> {
         let loc = self.ws.loc(path)?;
         let project = loc.root.parent().unwrap_or(&loc.root);
         let page = self.page(path)?;

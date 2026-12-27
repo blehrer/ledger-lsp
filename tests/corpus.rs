@@ -9,11 +9,12 @@
 //! Without the corpus, or in a debug build (minutes instead of seconds), these
 //! tests skip, unless `LEDGER_REQUIRE_CORPUS=1`, which `test:corpus` sets.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use ledger_lsp::check;
 use ledger_lsp::lsp::{Position, Range};
+use ledger_lsp::related;
 use ledger_lsp::syntax::{FileRole, Key, Kind, Role, key_of_id};
 use ledger_lsp::walk::{self, Node};
 use ledger_lsp::workspace::{EntityId, Feature, Resolution, Workspace};
@@ -815,4 +816,96 @@ fn walk_gold_containing_items() {
         }
     }
     assert!(wrong.len() * 50 <= checked, "{} of {checked}: {wrong:#?}", wrong.len());
+}
+
+/// Spec 006, SC-001 and SC-002: how many of the lines known to depend on an
+/// item are listed first, on the set the score was chosen on and on the one
+/// that was written down before any of its code.
+#[test]
+fn related_places_are_found() {
+    let gold = include_str!("corpus/related-gold.txt");
+    let (second, first) = gold.split_once("# The first set").unwrap();
+    let mut missed = vec![];
+    for (set, name, top20, top50) in [(first, "first", 19, 29), (second, "second", 36, 0)] {
+        let mut known: BTreeMap<[&str; 3], Vec<(&str, u32)>> = BTreeMap::new();
+        for entry in set.lines().filter(|l| l.contains('\t') && !l.starts_with('#')) {
+            let [repo, feature, item, path, line] = entry.split('\t').collect::<Vec<_>>()[..] else {
+                panic!("not five columns: {entry}");
+            };
+            let at = (path, line.parse::<u32>().unwrap() - 1);
+            known.entry([repo, feature, item]).or_default().push(at);
+        }
+        let (mut ranks, mut report) = (vec![], String::new());
+        for ([repo, feature, item], lines) in known {
+            let root = match repo {
+                "ledger-lsp" => Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/related-first"),
+                _ => match corpus(repo) {
+                    Some(root) => root,
+                    None => return,
+                },
+            };
+            let ws = index(&root.join("specs"));
+            let f = ws.features().find(|f| &*f.name == feature).unwrap();
+            let ids = ws.ids(f);
+            let d = ids
+                .iter()
+                .find(|d| ws.local_id(d) == item || d.def.key.display() == item);
+            let d = d.unwrap_or_else(|| panic!("no {item} in {feature}"));
+            let start = Node::Entity((d.feature.clone(), d.def.key.clone()));
+            let (places, _) = related::related(&ws, &start, 50);
+            let rank = |(path, line): &(&str, u32)| {
+                let at = Range::new(Position::new(*line, 0), Position::new(*line, 0));
+                // `None` for a grammar file, which is not searched.
+                let holds = walk::containing(&ws, &root.join(path), at)?;
+                let same = |i: &walk::Item| i.path == holds.path && i.range == holds.range;
+                places.iter().position(|p| same(&p.item)).map(|r| r + 1)
+            };
+            let found: Vec<Option<usize>> = lines.iter().map(rank).collect();
+            report += &format!("\n  {feature} {item}: {found:?}");
+            ranks.extend(found);
+        }
+        let within = |n| ranks.iter().flatten().filter(|r| **r <= n).count();
+        let (got20, got50) = (within(20), within(50));
+        let line = format!("{name} set, of {}: {got20} in 20, {got50} in 50{report}", ranks.len());
+        eprintln!("{line}");
+        if got20 < top20 || got50 < top50 {
+            missed.push(line);
+        }
+    }
+    assert!(missed.is_empty(), "{}", missed.join("\n"));
+}
+
+/// Spec 006, SC-003: no listed place cites the entity it is listed for, and
+/// none is the entity's own text. Every 20th entity: all 9,864 take minutes,
+/// and passed on 2026-12-27.
+#[test]
+fn no_related_place_cites_its_start() {
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root.join("specs"));
+        let ids: Vec<EntityId> = {
+            let defs = ws.features().flat_map(|f| ws.ids(f));
+            let ids: BTreeSet<EntityId> = defs.map(|d| (d.feature.clone(), d.def.key.clone())).collect();
+            ids.into_iter().step_by(20).collect()
+        };
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()) {
+                s.spawn(|| {
+                    while let Some(id) = ids.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                        let root = &ws.feature_at(&id.0.to_string_lossy()).unwrap().root;
+                        let cited = ws.citations(root, &[id.clone()].into());
+                        let cited: BTreeSet<_> = cited.iter().map(|c| (&*c.path, c.range.start.line)).collect();
+                        for p in related::related(&ws, &Node::Entity(id.clone()), 20).0 {
+                            assert_ne!(p.item.node, Node::Entity(id.clone()));
+                            let at = (&*p.item.path, p.range.start.line);
+                            assert!(!cited.contains(&at), "{id:?} is cited at {at:?}");
+                            assert!(!p.reasons.is_empty());
+                        }
+                    }
+                });
+            }
+        });
+        eprintln!("{name}: {} entities", ids.len());
+    }
 }

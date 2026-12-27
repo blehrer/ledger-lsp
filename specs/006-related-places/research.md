@@ -170,3 +170,36 @@ fence inside it, under a sentence that says it is material to read and not to fo
 
 **Rationale**: the busiest corpus entity has 132 citing items (005), and an
 agent can get the rest from the commands that the prompt names.
+
+## R10. What the second set showed
+
+Measured on 2026-12-27, with the score of R2 as built and before any change
+made because of this set:
+
+| Known lines | In the first 20 | In the first 50 | Asked for |
+| --- | --- | --- | --- |
+| first set, 34 | 25 | 30 | 19 and 29: met |
+| second set, 71 | 35 | 48 | 36 in the first 20 (SC-002): missed by one |
+
+| Item of the second set | In the first 20 |
+| --- | --- |
+| OpenELIS 788, requirement 6 (who may write, and who wrote) | 6 of 13 |
+| OpenELIS 788, story 4 (a reviewed default package) | 9 of 14 |
+| OpenELIS 009, criterion 5 (small screens) | 5 of 10 |
+| skills-viewer 003, requirement 33 (focus stays in the window) | 6 of 13 |
+| skills-viewer 003, entity Highlight State | 9 of 21 |
+
+- The 11 lines that are not listed at all are in OpenELIS. Most use another
+  word or another form of it ("admin" for "administrative", "responsive" for "mobile"),
+  or share a word that is on the next line, because OpenELIS wraps its text at 80 columns.
+- The lines of skills-viewer are all listed. The ones that miss the first 20
+  are crowded out by other lines about the same thing.
+- No listed place cites its start, for each of the 9,864 entities of the corpus (SC-003).
+- On the largest repository the command takes 243 ms at the median and 372 ms at
+  the 95th percentile for an entity, and 261 and 354 ms for a feature (60 runs of
+  each, on a shared cloud machine). SC-004 asks for 300 ms, so this misses too.
+- For a whole feature, the first places can all relate to one everyday task, such as the changelog entry.
+
+The set has now been seen, so a change to the score can no longer be judged on it.
+Whether to improve the score and write a third set, or to accept this, is the
+maintainer's decision (tasks.md, T010).

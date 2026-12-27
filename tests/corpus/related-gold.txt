@@ -80,3 +80,41 @@ skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcut
 skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	379
 skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	514
 skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/research.md	41
+#
+# The first set, for SC-001: 34 lines from the trials before the plan. They were
+# collected partly by searching for words, and the score was chosen on them.
+# "ledger-lsp" is this repository at a2e894d; tests/related-first has the files.
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/contracts/grammar/references.bnf	9
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	60
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	79
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	80
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	107
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	120
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	143
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/spec.md	93
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/spec.md	111
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/research.md	132
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/data-model.md	54
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/contracts/completion.md	91
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	106
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	114
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	118
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	122
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	123
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/tasks.md	67
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/tasks.md	81
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/tasks.md	86
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/tasks.md	89
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/data-model.md	38
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/plan.md	49
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/plan.md	86
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/plan.md	103
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/spec.md	135
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/quickstart.md	13
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/plan.md	18
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/plan.md	23
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/tasks.md	297
+speckit-companion	060-spec-context-tracking	FR-013	specs/597-activation-funnel/research.md	23
+speckit-companion	060-spec-context-tracking	FR-013	specs/612-living-spec-review/tasks.md	33
+speckit-companion	060-spec-context-tracking	FR-013	specs/664-viewer-library/tasks.md	53
+speckit-companion	060-spec-context-tracking	FR-013	specs/664-viewer-library/data-model.md	36
