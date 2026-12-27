@@ -54,6 +54,13 @@ traderX 30 ms, spring-react-demo 6 ms. A tool call by an agent takes
 seconds, so a few hundred milliseconds is not what an agent notices; the
 spec's first figure, 100 ms, could not be met with indexing included.
 
+**Update, 2026-12-26 (spec 003)**: definitions are only in `specs/`, so
+`def`, `hover`, `complete` and `ids` index that directory. `refs` also needs
+the citations in code (FR-002, 003:FR-006). Indexing every code file took
+550 ms on speckit-companion, so it reads them all and parses only those whose
+raw text holds the asked id or a range over it, on a second thread beside the
+index of `specs/`.
+
 **Alternatives considered**:
 - A cache on disk, or a background server the CLI talks to: faster, but
   invalidation and lifetime are a feature of their own. Revisit if a
@@ -141,7 +148,7 @@ that changes the server and the CLI together.
 
 **Decision**:
 - An `eval:agents` task (a new target, `agents`, added to the task
-  vocabulary). It is slow and graded by a person, so never part of `check`
+  vocabulary). It is slow and graded by hand, so never part of `check`
   or `test` (constitution, Task Conventions).
 - Tasks live in `bench/agents/`: one file per task with its prompt, the
   repository and revision it runs on, and its answer key. The set is frozen
@@ -174,6 +181,10 @@ that changes the server and the CLI together.
   every model called. Input alone would mostly measure how warm the prompt
   cache was. The parts, and output tokens, are recorded separately.
 - Grading is blind: the sheet shuffles the arms per task and names none.
+- An agent may grade, and a person then checks its close calls and a sample of
+  the rest (maintainer's decision, 2026-12-25). Most keys are lists of files
+  and lines, so little is left to judgement; the check guards against a model
+  favoring answers from its own family.
 - Every comparison is within one run of all its arms, so model, harness and
   date never differ between arms, and no results are merged across runs.
 

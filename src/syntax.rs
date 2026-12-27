@@ -3,6 +3,7 @@
 //! Each `// grammar: <rule>` marker names the production the code next to it
 //! implements. The `grammar_rules` test keeps markers and productions in step.
 
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use crate::lsp::Range;
@@ -52,6 +53,19 @@ impl Key {
         }
     }
 
+    /// The order of ids of one kind: a story's `P`, the numbers, the suffix.
+    /// `None` for an entity name.
+    fn order(&self) -> Option<(bool, Vec<u64>, &str)> {
+        if self.kind == Kind::Entity {
+            return None;
+        }
+        let digits = self.name.strip_prefix('P');
+        let id = digits.unwrap_or(&self.name);
+        let end = id.find(|c: char| c != '.' && !c.is_ascii_digit()).unwrap_or(id.len());
+        let numbers = id[..end].split('.').map(str::parse).collect::<Result<_, _>>().ok()?;
+        Some((digits.is_some(), numbers, &id[end..]))
+    }
+
     /// Canonical spelling, as SpecKit templates write it.
     pub fn display(&self) -> String {
         let n = &self.name;
@@ -96,6 +110,28 @@ pub struct Ref {
     pub role: Role,
 }
 
+/// Two ids written as a range, such as `SC-001 to SC-005`. The ids between
+/// them are cited too; the ends are [`Ref`]s of their own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub from: Key,
+    pub to: Key,
+    pub namespace: Option<(Box<str>, Range)>,
+    /// From the start of the first id to the end of the second.
+    pub range: Range,
+}
+
+impl Span {
+    /// Whether `key` lies between the two ends.
+    pub fn covers(&self, key: &Key) -> bool {
+        key.kind == self.from.kind
+            && matches!(
+                (self.from.order(), key.order(), self.to.order()),
+                (Some(from), Some(key), Some(to)) if from.0 == key.0 && key.0 == to.0 && from < key && key < to
+            )
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileRole {
     Spec,
@@ -111,6 +147,7 @@ pub enum FileRole {
 pub struct Parsed {
     pub defs: Vec<Def>,
     pub refs: Vec<Ref>,
+    pub spans: Vec<Span>,
     pub title: Option<Box<str>>,
     /// Lines inside mermaid fences, as half-open `(start, end)` line spans.
     pub skipped: Vec<(u32, u32)>,
@@ -175,7 +212,7 @@ static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ {0,3}(#{1,6})[
 // grammar: bold-close
 static ITEM_ID: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
-        r"^(?:[ \t]*(?:[-*+]|[0-9]+\.)[ \t]+(?:\[[^\]]\][ \t]+)?(?:\*\*)?",
+        r"^(?:[ \t]*(?:[-*+]|[0-9]+\.)[ \t]+(?P<box>\[[^\]]\][ \t]+)?(?:\*\*)?",
         r"| {0,3}#{2,6}[ \t]+(?:\*\*)?",
         r"|[ \t]*\*\*)",
         r"(?P<id>(?:N?FR|SC)-[0-9]+(?:\.[0-9]+)*[a-z]?|T[0-9]{3,}[a-z]?|CHK[0-9]{3,})\b(?:\*\*)?[ \t]*:?[ \t]*",
@@ -201,6 +238,12 @@ static TASK_MARKER: LazyLock<Regex> =
 static DM_HEADING: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(?:[0-9]+\.[ \t]+)?(?P<prefix>Entity:[ \t]*)?(?P<tick>`)?(?P<name>[^`]+?)`?$").unwrap()
 });
+
+// grammar: range-ref
+// grammar: range-separator
+// grammar: markup
+static RANGE_SEPARATOR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[`*]*(?:[ \t]*(?:-|–|…|\.\.\.?)[ \t]*|[ \t]+(?:to|through)[ \t]+)[`*]*$").unwrap());
 
 /// Strips leading zeros from the digit run of an id, keeping a suffix.
 fn normalize_number(s: &str) -> String {
@@ -264,11 +307,79 @@ fn is_entity_name(s: &str) -> bool {
     s.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// Whether `rest`, a heading's text after an id like `US1`, makes the heading
+/// the story's own, as in `US1 (P1) - Browse albums`. `US1 Validation`,
+/// `US-021-001: Browse` and `US1-US3: Shared` are headings about something else.
+fn is_story_title(rest: &str) -> bool {
+    // grammar: story-note
+    let rest = rest.trim_start();
+    let rest = match rest.strip_prefix('(').and_then(|r| r.split_once(')')) {
+        Some((_, after)) => after.trim_start(),
+        None => rest,
+    };
+    let Some(title) = rest.strip_prefix(['-', '–', '—', ':']) else {
+        return rest.is_empty();
+    };
+    let glued_number = rest.starts_with('-') && title.starts_with(|c: char| c.is_ascii_digit());
+    let title = title.trim_start();
+    !glued_number
+        && REF
+            .captures(title)
+            .is_none_or(|c| c.get(0).unwrap().start() > 0 || c.name("us").is_none())
+}
+
 struct Fence {
     ch: u8,
     len: usize,
     mermaid: bool,
     start: u32,
+}
+
+impl Fence {
+    /// The fence that `line` opens, if it opens one.
+    fn open(line: &str, no: u32) -> Option<Fence> {
+        // grammar: backtick-info
+        let c = FENCE_OPEN
+            .captures(line)
+            .filter(|c| !(c[1].starts_with('`') && line[c.get(1).unwrap().end()..].contains('`')))?;
+        let marker = &c[1];
+        Some(Fence {
+            ch: marker.as_bytes()[0],
+            len: marker.len(),
+            mermaid: c[2].eq_ignore_ascii_case("mermaid"),
+            start: no,
+        })
+    }
+
+    fn is_closed_by(&self, line: &str) -> bool {
+        // grammar: fence-close
+        let t = line.trim_start_matches(' ');
+        let indent = line.len() - t.len();
+        let run = t.bytes().take_while(|&b| b == self.ch).count();
+        indent <= 3 && run >= self.len && t[run..].trim().is_empty()
+    }
+}
+
+/// The tasks that have an item with a checkbox. Another line that starts with
+/// the id of one, such as `- T004, T005 can run in parallel`, only cites it.
+fn checkbox_tasks(text: &str) -> HashSet<Key> {
+    // grammar: task-mention
+    let mut found = HashSet::new();
+    let mut fence: Option<Fence> = None;
+    for (no, line) in (0u32..).zip(text::lines(text)) {
+        if let Some(f) = &fence {
+            if f.is_closed_by(line) {
+                fence = None;
+            }
+        } else if let Some(f) = Fence::open(line, no) {
+            fence = Some(f);
+        } else if let Some(c) = ITEM_ID.captures(line)
+            && c.name("box").is_some()
+        {
+            found.extend(key_of_id(&c["id"]));
+        }
+    }
+    found
 }
 
 // grammar: document
@@ -283,6 +394,10 @@ struct Fence {
 // grammar: definition-text
 pub fn parse(text: &str, role: FileRole) -> Parsed {
     let mut out = Parsed::default();
+    let checked = match role {
+        FileRole::Tasks => checkbox_tasks(text),
+        _ => HashSet::new(),
+    };
     let mut fence: Option<Fence> = None;
     // Level of the open "Key Entities" heading, if any.
     let mut entities_level: Option<usize> = None;
@@ -291,12 +406,8 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
         let no = no as u32;
 
         if let Some(f) = &fence {
-            // grammar: fence-close
             // grammar: fence-body
-            let t = line.trim_start_matches(' ');
-            let indent = line.len() - t.len();
-            let run = t.bytes().take_while(|&b| b == f.ch).count();
-            if indent <= 3 && run >= f.len && t[run..].trim().is_empty() {
+            if f.is_closed_by(line) {
                 if f.mermaid {
                     out.skipped.push((f.start, no));
                 }
@@ -307,18 +418,8 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
             continue;
         }
 
-        // grammar: backtick-info
-        if let Some(c) = FENCE_OPEN
-            .captures(line)
-            .filter(|c| !(c[1].starts_with('`') && line[c.get(1).unwrap().end()..].contains('`')))
-        {
-            let marker = &c[1];
-            fence = Some(Fence {
-                ch: marker.as_bytes()[0],
-                len: marker.len(),
-                mermaid: c[2].eq_ignore_ascii_case("mermaid"),
-                start: no,
-            });
+        if let Some(f) = Fence::open(line, no) {
+            fence = Some(f);
             continue;
         }
 
@@ -348,11 +449,14 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                     // grammar: story-heading
                     // grammar: story-title
                     if (2..=4).contains(&level)
-                        && body.as_str().starts_with("User Story")
                         && let Some(c) = REF.captures(body.as_str())
-                        && let (Some(tag), 0) = (c.name("phrase"), c.get(0).unwrap().start())
+                        && let whole = c.get(0).unwrap()
+                        && whole.start() == 0
+                        && c.name("ns").is_none()
+                        && let Some(tag) = c
+                            .name("phrase")
+                            .or(c.name("us").filter(|_| is_story_title(&body.as_str()[whole.end()..])))
                     {
-                        let whole = c.get(0).unwrap();
                         let (s, e) = (body.start(), body.start() + whole.end());
                         let title = body.as_str()[whole.end()..]
                             .trim_start()
@@ -404,7 +508,9 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
                 let key = key_of_id(id.as_str());
                 let wanted = match (&key, role) {
                     (Some(k), FileRole::Spec) => matches!(k.kind, Kind::Fr | Kind::Nfr | Kind::Sc),
-                    (Some(k), FileRole::Tasks) => k.kind == Kind::Task,
+                    (Some(k), FileRole::Tasks) => {
+                        k.kind == Kind::Task && (c.name("box").is_some() || !checked.contains(k))
+                    }
                     (Some(k), FileRole::Checklist) => k.kind == Kind::Check,
                     _ => false,
                 };
@@ -461,6 +567,89 @@ pub fn parse(text: &str, role: FileRole) -> Parsed {
     out
 }
 
+/// A heading outside every fenced block.
+pub struct Heading {
+    pub line: u32,
+    pub level: usize,
+    pub text: Box<str>,
+}
+
+/// What a Markdown document is divided into: its headings, and how far the
+/// text of each definition reaches (spec 005, research R3).
+#[derive(Default)]
+pub struct Outline {
+    pub headings: Vec<Heading>,
+    /// For each definition line, in the order given, the line after its text.
+    pub ends: Vec<u32>,
+}
+
+/// The outline of `text`, whose definitions start on the lines `defs`, in order.
+pub fn outline(text: &str, defs: &[u32]) -> Outline {
+    static BULLET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[ \t]*(?:[-*+]|[0-9]+\.)[ \t]").unwrap());
+    let lines: Vec<&str> = text::lines(text).collect();
+    let mut headings = Vec::new();
+    let mut fence: Option<Fence> = None;
+    for (no, line) in (0u32..).zip(&lines) {
+        // Most lines are neither, and the expressions are slower to say so.
+        if !line.trim_start_matches(' ').starts_with(['#', '`', '~']) {
+            continue;
+        }
+        if let Some(f) = &fence {
+            if f.is_closed_by(line) {
+                fence = None;
+            }
+        } else if let Some(f) = Fence::open(line, no) {
+            fence = Some(f);
+        } else if let Some(h) = HEADING.captures(line) {
+            headings.push(Heading {
+                line: no,
+                level: h[1].len(),
+                text: h[2].into(),
+            });
+        }
+    }
+    let indent = |line: &str| -> usize {
+        let blank = line.chars().take_while(|c| matches!(c, ' ' | '\t'));
+        blank.map(|c| if c == '\t' { 4 } else { 1 }).sum()
+    };
+    let is_def = |no: u32| defs.binary_search(&no).is_ok();
+    let end_of = |start: u32| -> u32 {
+        // The first heading from here on; the definition's own, or the next.
+        let at = headings.partition_point(|h| h.line < start);
+        let own = headings.get(at).filter(|h| h.line == start);
+        if let Some(own) = own {
+            let next = headings[at + 1..].iter().find(|h| h.level <= own.level);
+            return next.map_or(lines.len() as u32, |h| h.line);
+        }
+        let limit = headings.get(at).map_or(lines.len() as u32, |h| h.line);
+        let first = lines[start as usize];
+        let (base, in_list) = (indent(first), BULLET.is_match(first));
+        let (mut end, mut after_blank) = (start + 1, false);
+        for no in start + 1..limit {
+            let line = lines[no as usize];
+            if line.trim().is_empty() {
+                if !in_list {
+                    break;
+                }
+                after_blank = true;
+                continue;
+            }
+            let ends = match in_list {
+                true => indent(line) <= base && (after_blank || BULLET.is_match(line) || is_def(no)),
+                false => BULLET.is_match(line) || is_def(no),
+            };
+            if ends {
+                break;
+            }
+            after_blank = false;
+            end = no + 1;
+        }
+        end
+    };
+    let ends = defs.iter().map(|&d| end_of(d)).collect();
+    Outline { headings, ends }
+}
+
 /// The references in a code file: `masked` is `text` with everything outside
 /// its comments and strings blanked ([`crate::code::mask`]). A code file
 /// defines nothing (spec 003, FR-009).
@@ -472,12 +661,23 @@ pub fn parse_code(masked: &str, text: &str) -> Parsed {
     out
 }
 
+/// Whether `text` holds a reference to one of `keys`, or a range over one,
+/// anywhere: also in code outside comments and strings, so it can say yes
+/// too often.
+pub fn may_cite(text: &str, keys: &HashSet<Key>) -> bool {
+    let found = parse_code(text, text);
+    let spans = |s: &Span| keys.iter().any(|k| s.covers(k));
+    found.refs.iter().any(|r| keys.contains(&r.key)) || found.spans.iter().any(spans)
+}
+
 /// Finds the references in `line`. `original` is the same line before any
 /// masking, with the same byte offsets; positions count its characters.
 fn scan_refs(out: &mut Parsed, no: u32, line: &str, original: &str, taken: &[(usize, usize)]) {
     if !line.bytes().any(|b| b.is_ascii_uppercase()) {
         return;
     }
+    // The last id on the line, and where it is: a range may start there.
+    let mut last: Option<(Key, Option<&str>, std::ops::Range<usize>)> = None;
     for c in REF.captures_iter(line) {
         let whole = c.get(0).unwrap();
         let Some(key) = key_of(&c) else { continue };
@@ -497,15 +697,29 @@ fn scan_refs(out: &mut Parsed, no: u32, line: &str, original: &str, taken: &[(us
         {
             continue;
         }
+        let ns = c
+            .name("ns")
+            .map(|n| (n.as_str(), text::range(no, original, n.start(), n.end())));
+        if let Some((from, from_ns, at)) = last.replace((key.clone(), ns.map(|n| n.0), whole.range()))
+            && from.kind == key.kind
+            && from_ns == ns.map(|n| n.0)
+            && from.order() < key.order()
+            && RANGE_SEPARATOR.is_match(&line[at.end..whole.start()])
+        {
+            out.spans.push(Span {
+                from,
+                to: key.clone(),
+                namespace: ns.map(|(n, r)| (n.into(), r)),
+                range: text::range(no, original, at.start, whole.end()),
+            });
+        }
         // A qualified reference starts with its namespace, which no definition covers.
         if taken.iter().any(|&(s, e)| s <= whole.start() && whole.start() < e) {
             continue;
         }
         out.refs.push(Ref {
             key,
-            namespace: c
-                .name("ns")
-                .map(|n| (n.as_str().into(), text::range(no, original, n.start(), n.end()))),
+            namespace: ns.map(|(n, r)| (n.into(), r)),
             range: text::range(no, original, whole.start(), whole.end()),
             role: Role::Plain,
         });
@@ -541,6 +755,40 @@ mod tests {
     }
 
     #[test]
+    fn story_id_headings_define_stories() {
+        // speckit-companion 407, openelis 788 and OGC-62.
+        let src = "### US1 (P1) — Completion writes back\n\
+### US2 - Insert a phrase (Priority: P1)\n\
+#### US-021A: View tests\n\
+### US4\n";
+        let p = parse(src, FileRole::Spec);
+        let got: Vec<_> = p.defs.iter().map(|d| (d.key.display(), &*d.text)).collect();
+        assert_eq!(
+            got,
+            [
+                ("US1".into(), "(P1) — Completion writes back"),
+                ("US2".into(), "Insert a phrase (Priority: P1)"),
+                ("US21A".into(), "View tests"),
+                ("US4".into(), "")
+            ]
+        );
+        assert!(p.refs.is_empty());
+        assert_eq!(
+            (p.defs[2].range.start.character, p.defs[2].range.end.character),
+            (5, 12)
+        );
+    }
+
+    #[test]
+    fn headings_that_only_mention_a_story_define_nothing() {
+        let src = "### US1 Validation\n### US-021-001: Larger id\n### US1-US3: Shared\n### US1 – US3\n\
+### About US1: notes\n### 001:US1 - Elsewhere\n# US1: Title level\n";
+        assert!(keys(&parse(src, FileRole::Spec)).is_empty());
+        // Only spec.md defines stories.
+        assert!(keys(&parse("### US1: Quickstart\n", FileRole::Other)).is_empty());
+    }
+
+    #[test]
     fn task_story_markers_are_parent_refs() {
         let p = parse(
             "- [ ] T012 [P] [US1] Create model for FR-001 and US2\n- [x] **T013** [US-2] Done\n",
@@ -558,6 +806,82 @@ mod tests {
             ]
         );
         assert_eq!(&*p.defs[0].text, "Create model for FR-001 and US2");
+    }
+
+    #[test]
+    fn a_line_about_a_checkbox_task_does_not_define_it() {
+        let text = "- [ ] T001 One\n- [x] **T002** Two\n\n- T001, T002 can run in parallel\n**T001-T003** are first\n\
+                    - T003 No checkbox anywhere\n```\n- [ ] T004 In a fence\n```\n- T004 Four\n";
+        let p = parse(text, FileRole::Tasks);
+        let defs: Vec<_> = p.defs.iter().map(|d| (d.key.display(), d.range.start.line)).collect();
+        let want = [("T001", 0), ("T002", 1), ("T003", 5), ("T004", 9)];
+        assert_eq!(defs, want.map(|(k, l)| (k.to_string(), l)));
+        let refs: Vec<_> = p.refs.iter().map(|r| (r.key.display(), r.range.start.line)).collect();
+        let want = [("T001", 3), ("T002", 3), ("T001", 4), ("T003", 4), ("T004", 7)];
+        assert_eq!(refs, want.map(|(k, l)| (k.to_string(), l)));
+        assert_eq!(p.spans.len(), 1, "T001-T003 covers T002");
+    }
+
+    #[test]
+    fn ranges_cover_the_ids_between_their_ends() {
+        let spans = |line: &str| parse(line, FileRole::Other).spans;
+        for line in [
+            "SC-001 to SC-005",
+            "SC-001 through SC-005",
+            "SC-001-SC-005",
+            "SC-001–SC-005",
+            "SC-001 – SC-005",
+            "SC-001..SC-005",
+            "SC-001...SC-005",
+            "SC-001…SC-005",
+            "`SC-001` to `SC-005`",
+            "**SC-001**..**SC-005**",
+        ] {
+            let s = spans(line);
+            assert_eq!(s.len(), 1, "{line}");
+            let covered: Vec<_> = (0..8)
+                .filter(|n| s[0].covers(&Key::new(Kind::Sc, n.to_string())))
+                .collect();
+            assert_eq!(covered, [2, 3, 4], "{line}");
+            assert!(!s[0].covers(&Key::new(Kind::Fr, "3")), "{line}");
+        }
+        for line in [
+            "SC-001 and SC-005",
+            "SC-001, SC-005",
+            "SC-001 → SC-005",
+            "SC-001 to FR-005",
+            "SC-005 to SC-001",
+            "001:SC-001 to 002:SC-005",
+            "SC-001 to the SC-005",
+        ] {
+            assert!(spans(line).is_empty(), "{line}");
+        }
+    }
+
+    #[test]
+    fn ranges_order_suffixes_dots_and_priorities() {
+        let covers = |line: &str, id: &str| parse(line, FileRole::Other).spans[0].covers(&key_of_id(id).unwrap());
+        assert!(covers("FR-024a through FR-024h", "FR-024c"));
+        assert!(!covers("FR-024a through FR-024h", "FR-024"));
+        assert!(covers("T010-T012", "T011b"));
+        assert!(!covers("T010-T012", "T012a"));
+        assert!(covers("FR-1.2 to FR-1.10", "FR-1.9"));
+        assert!(!covers("FR-1.2 to FR-1.10", "FR-1"));
+        assert!(!covers("US1 to US5", "USP3"));
+    }
+
+    #[test]
+    fn ranges_keep_their_namespace_place_and_definition_line() {
+        let p = parse(
+            "- [x] ⚠ see 001:FR-001 to 001:FR-003\n- [ ] T001-T004 x\n",
+            FileRole::Tasks,
+        );
+        let at = |s: &Span| (s.range.start.character, s.range.end.character);
+        assert_eq!(p.spans[0].namespace.as_ref().unwrap().0.as_ref(), "001");
+        assert_eq!(at(&p.spans[0]), (12, 36));
+        // A range counts where its first id is a definition.
+        assert_eq!(keys(&p), ["T001"]);
+        assert_eq!(at(&p.spans[1]), (6, 15));
     }
 
     #[test]

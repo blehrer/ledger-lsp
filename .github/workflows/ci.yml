@@ -59,6 +59,7 @@ jobs:
               - *server
               - 'tests/corpus.rs'
               - 'tests/corpus/**'
+              - 'tests/related-first/**'
               - 'scripts/corpus.sh'
               - 'mise.toml'
               - 'mise-tasks/test/corpus'
@@ -66,6 +67,7 @@ jobs:
             nvim:
               - *server
               - 'tests/fixtures/**'
+              - 'tests/walk/**'
               - 'editors/nvim/**'
               - '.dockerignore'
               - 'mise.toml'
@@ -76,6 +78,7 @@ jobs:
             vscode:
               - *server
               - 'tests/fixtures/**'
+              - 'tests/walk/**'
               - 'editors/vscode/**'
               - 'mise.toml'
               - 'mise-tasks/test/vscode'

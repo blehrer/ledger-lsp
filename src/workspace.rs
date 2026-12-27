@@ -11,7 +11,7 @@ use crate::lsp::{
 use aho_corasick::{AhoCorasick, MatchKind};
 
 use crate::code::{self, Language};
-use crate::syntax::{self, Def, FileRole, Key, Kind, Parsed, Ref, Role};
+use crate::syntax::{self, Def, FileRole, Key, Kind, Parsed, Ref, Role, Span};
 use crate::text;
 
 /// Where a file sits: its `specs/` root and, if inside one, its feature.
@@ -22,7 +22,8 @@ pub struct Loc {
     pub role: FileRole,
 }
 
-struct File {
+/// A parsed document or code file.
+pub(crate) struct File {
     text: Arc<str>,
     /// For a code file, `text` with only its comments and strings left.
     masked: Option<Box<str>>,
@@ -33,6 +34,25 @@ struct File {
 }
 
 impl File {
+    /// `text` as the contents of `path`, if it is a file the index reads.
+    pub(crate) fn parse(path: &Path, text: &str) -> Option<File> {
+        let loc = classify(path)?;
+        let (parsed, masked) = match loc.role {
+            FileRole::Code(language) => {
+                let masked = code::mask(language, text);
+                (syntax::parse_code(&masked, text), Some(masked.into()))
+            }
+            role => (syntax::parse(text, role), None),
+        };
+        Some(File {
+            text: text.into(),
+            masked,
+            loc,
+            parsed,
+            entity_refs: Vec::new(),
+        })
+    }
+
     /// The text references can be in, with the byte offsets of `text`.
     fn citable(&self) -> &str {
         self.masked.as_deref().unwrap_or(&self.text)
@@ -115,6 +135,17 @@ pub struct Symbol {
     pub range: Range,
 }
 
+/// An entity: the directory of the feature that defines it, and its key.
+pub type EntityId = (Arc<Path>, Key);
+
+/// A place that cites an entity.
+pub struct Citation {
+    pub path: PathBuf,
+    pub range: Range,
+    /// It matches more definitions than one, as a bare id in code can.
+    pub ambiguous: bool,
+}
+
 pub enum Resolution<'a> {
     Resolved(Vec<&'a DefLoc>),
     /// The feature (if any) resolved, the entity did not.
@@ -147,7 +178,7 @@ pub fn feature_number(name: &str) -> Option<u64> {
 
 /// Where `path` sits, if it is a file the index reads.
 pub fn classify(path: &Path) -> Option<Loc> {
-    classify_with(path, &mut is_specs_root)
+    classify_with(path, &mut specs_root)
 }
 
 /// Whether `dir` is a `specs/` root that code can cite: one of its
@@ -160,16 +191,67 @@ pub fn is_specs_root(dir: &Path) -> bool {
             .any(|e| entries(&e.path()).any(|f| Path::new(&f.file_name()).extension() == Some("md".as_ref())))
 }
 
-/// [`classify`], with the caller's own (memoized) [`is_specs_root`]. Only
+/// The directory that `specs` stands for. Specs can live in a repository of
+/// their own, with a link to its `specs/` in the source repository. The index
+/// knows them by their real place, so that both repositories name the same
+/// files. A link to a directory of another name stays as it is: only
+/// a directory named `specs` holds features.
+pub fn real_specs(specs: &Path) -> PathBuf {
+    let linked = std::fs::symlink_metadata(specs).is_ok_and(|m| m.is_symlink());
+    let target = linked.then(|| specs.canonicalize().ok()).flatten();
+    target
+        .map(without_verbatim)
+        .filter(|t| t.file_name().is_some_and(|n| n == "specs"))
+        .unwrap_or_else(|| specs.to_path_buf())
+}
+
+/// Windows writes a canonical path as `\\?\C:\x`, which no editor sends.
+fn without_verbatim(path: PathBuf) -> PathBuf {
+    let plain = path.to_str().and_then(|p| p.strip_prefix(r"\\?\"));
+    match plain {
+        Some(p) if p.as_bytes().get(1) == Some(&b':') => p.into(),
+        _ => path,
+    }
+}
+
+/// `path`, by its real place if it is reached through a linked `specs/`.
+pub fn real_path(path: &Path) -> PathBuf {
+    let specs = path.ancestors().filter(|d| d.file_name().is_some_and(|n| n == "specs"));
+    for dir in specs {
+        let real = real_specs(dir);
+        if real != dir {
+            return path
+                .strip_prefix(dir)
+                .map_or_else(|_| path.to_path_buf(), |rest| join(&real, rest));
+        }
+    }
+    path.to_path_buf()
+}
+
+/// `dir/rest`, without the `/` that joining an empty path would add.
+fn join(dir: &Path, rest: &Path) -> PathBuf {
+    if rest.as_os_str().is_empty() {
+        dir.into()
+    } else {
+        dir.join(rest)
+    }
+}
+
+/// The real place of `dir`, if it [is a `specs/` directory](is_specs_root).
+pub fn specs_root(dir: &Path) -> Option<Arc<Path>> {
+    is_specs_root(dir).then(|| real_specs(dir).into())
+}
+
+/// [`classify`], with the caller's own (memoized) [`specs_root`]. Only
 /// code files ask it; a Markdown file's place is in its path alone.
-pub fn classify_with(path: &Path, is_root: &mut impl FnMut(&Path) -> bool) -> Option<Loc> {
+pub fn classify_with(path: &Path, root_at: &mut impl FnMut(&Path) -> Option<Arc<Path>>) -> Option<Loc> {
     let language = Language::of(path);
     if language.is_none() && path.extension().is_none_or(|e| e != "md") {
         return None;
     }
     let mut below: Option<&Path> = None;
     for dir in path.ancestors().skip(1) {
-        if dir.file_name().is_some_and(|n| n == "specs") && (language.is_none() || is_root(dir)) {
+        if dir.file_name().is_some_and(|n| n == "specs") && (language.is_none() || root_at(dir).is_some()) {
             let root: Arc<Path> = dir.into();
             let Some(child) = below else {
                 return Some(Loc {
@@ -194,15 +276,14 @@ pub fn classify_with(path: &Path, is_root: &mut impl FnMut(&Path) -> bool) -> Op
                 role,
             });
         }
-        if language.is_some() {
-            let specs = dir.join("specs");
-            if is_root(&specs) {
-                return Some(Loc {
-                    root: specs.into(),
-                    feature: None,
-                    role: FileRole::Code(language?),
-                });
-            }
+        if let Some(l) = language
+            && let Some(root) = root_at(&dir.join("specs"))
+        {
+            return Some(Loc {
+                root,
+                feature: None,
+                role: FileRole::Code(l),
+            });
         }
         below = Some(dir);
     }
@@ -230,6 +311,11 @@ impl Workspace {
         self.files.keys().map(PathBuf::as_path)
     }
 
+    /// `path` as the index holds it, if it does.
+    pub fn indexed(&self, path: &Path) -> Option<&Path> {
+        self.files.get_key_value(path).map(|(p, _)| p.as_path())
+    }
+
     pub fn text(&self, path: &Path) -> Option<&str> {
         self.files.get(path).map(|f| &*f.text)
     }
@@ -252,29 +338,17 @@ impl Workspace {
     ///
     /// Parsing comes first, so a parser that panics leaves the old entry whole.
     pub fn update(&mut self, path: &Path, text: &str) -> bool {
-        let Some(loc) = classify(path) else { return false };
-        let (parsed, masked) = match loc.role {
-            FileRole::Code(language) => {
-                let masked = code::mask(language, text);
-                (syntax::parse_code(&masked, text), Some(masked.into()))
-            }
-            role => (syntax::parse(text, role), None),
-        };
-        let is_code = masked.is_some();
+        File::parse(path, text).is_some_and(|file| self.insert(path, file))
+    }
+
+    /// Puts a parsed `file` in the index. Returns the same as [`Self::update`].
+    pub(crate) fn insert(&mut self, path: &Path, file: File) -> bool {
+        let is_code = file.masked.is_some();
         let old = self.files.get(path).map_or(&[][..], |f| &f.parsed.defs);
-        let mut changed = old != parsed.defs.as_slice();
+        let mut changed = old != file.parsed.defs.as_slice();
         self.detach(path);
-        let (root, feature) = (loc.root.clone(), loc.feature.clone());
-        self.files.insert(
-            path.to_path_buf(),
-            File {
-                text: text.into(),
-                masked,
-                loc,
-                parsed,
-                entity_refs: Vec::new(),
-            },
-        );
+        let (root, feature) = (file.loc.root.clone(), file.loc.feature.clone());
+        self.files.insert(path.to_path_buf(), file);
         let Some(dir) = feature else { return changed };
         if is_code {
             if let Some(f) = self.features.get_mut(&dir) {
@@ -312,6 +386,13 @@ impl Workspace {
         self.features.get_mut(&dir).unwrap().files.insert(path.to_path_buf());
         self.rebuild_feature(&dir, Some(path));
         changed
+    }
+
+    /// Adds the files of `code`, an index of code files outside every feature.
+    /// They belong to no feature, so there is none to rebuild.
+    pub fn add_code(&mut self, code: Workspace) {
+        debug_assert!(code.features.is_empty() && code.files.values().all(|f| f.loc.feature.is_none()));
+        self.files.extend(code.files);
     }
 
     /// Drops `path` from the index. Returns the same as [`Self::update`].
@@ -572,7 +653,7 @@ impl Workspace {
     }
 
     /// The entities (feature, key) a resolution points at.
-    fn symbols(res: &Resolution, key: &Key) -> BTreeSet<(Arc<Path>, Key)> {
+    pub fn symbols(res: &Resolution, key: &Key) -> BTreeSet<EntityId> {
         match res {
             Resolution::Resolved(d) | Resolution::AmbiguousDefinition(d) => {
                 d.iter().map(|d| (d.feature.clone(), key.clone())).collect()
@@ -584,7 +665,8 @@ impl Workspace {
         }
     }
 
-    fn spec_md(&self, f: &Feature) -> Option<PathBuf> {
+    /// The file that stands for the whole feature: its spec, else its first.
+    pub fn spec_md(&self, f: &Feature) -> Option<PathBuf> {
         f.files
             .iter()
             .find(|p| self.files[*p].loc.role == FileRole::Spec)
@@ -630,35 +712,190 @@ impl Workspace {
         let mut out = Vec::new();
         if include_declaration {
             for (dir, key) in &targets {
-                if let Some(defs) = self.features.get(dir).and_then(|f| f.defs.get(key)) {
-                    out.extend(defs.iter().map(|d| (d.path.clone(), d.def.range)));
-                }
+                out.extend(self.defs_of(dir, key).iter().map(|d| (d.path.clone(), d.def.range)));
             }
         }
-        let kinds: BTreeSet<&Key> = targets.iter().map(|(_, k)| k).collect();
-        let cites = |p, r: &Ref| !Self::symbols(&self.resolve(p, r), &r.key).is_disjoint(&targets);
-        // A bare id outside every feature is looked up in all of them, with
-        // the same answer wherever it is; code is full of them.
-        let mut bare: HashMap<&Key, bool> = HashMap::new();
-        for p in self.paths_in_root(&loc.root) {
-            let home = self.files[p].loc.feature.as_ref();
-            let homeless = home.is_none_or(|d| !self.features.contains_key(d));
-            for r in self.refs(p).filter(|r| kinds.contains(&r.key)) {
-                let found = if homeless && r.namespace.is_none() {
-                    *bare.entry(&r.key).or_insert_with(|| cites(p, r))
-                } else {
-                    cites(p, r)
-                };
-                if found {
-                    out.push((p.to_path_buf(), r.range));
-                }
-            }
-        }
+        let cited = self.citations(&loc.root, &targets).into_iter();
+        out.extend(cited.map(|c| (c.path, c.range)));
         out.sort_by(|a, b| {
             (&a.0, a.1.start.line, a.1.start.character).cmp(&(&b.0, b.1.start.line, b.1.start.character))
         });
         out.dedup();
         out
+    }
+
+    /// Where feature `dir` defines `key`, by path and line.
+    pub fn defs_of(&self, dir: &Path, key: &Key) -> &[DefLoc] {
+        let defs = self.features.get(dir).and_then(|f| f.defs.get(key));
+        defs.map_or(&[], Vec::as_slice)
+    }
+
+    /// Every place under `root` that cites one of `targets`.
+    pub fn citations(&self, root: &Path, targets: &BTreeSet<EntityId>) -> Vec<Citation> {
+        let mut out = Vec::new();
+        let kinds: BTreeSet<&Key> = targets.iter().map(|(_, k)| k).collect();
+        // Whether a reference cites a target, and if so whether ambiguously.
+        let cites = |p, r: &Ref| {
+            let res = self.resolve(p, r);
+            let ambiguous = matches!(res, Resolution::AmbiguousDefinition(_));
+            (!Self::symbols(&res, &r.key).is_disjoint(targets)).then_some(ambiguous)
+        };
+        // A bare id outside every feature is looked up in all of them, with
+        // the same answer wherever it is; code is full of them.
+        let mut bare: HashMap<&Key, Option<bool>> = HashMap::new();
+        for p in self.paths_in_root(root) {
+            let home = self.files[p].loc.feature.as_ref();
+            let homeless = home.is_none_or(|d| !self.features.contains_key(d));
+            let between = self.files[p].parsed.spans.iter().flat_map(|s| {
+                kinds.iter().filter(|k| s.covers(k)).map(|&k| Ref {
+                    key: k.clone(),
+                    namespace: s.namespace.clone(),
+                    range: s.range,
+                    role: Role::Plain,
+                })
+            });
+            let between: Vec<Ref> = between.collect();
+            for r in self.refs(p).chain(&between).filter(|r| kinds.contains(&r.key)) {
+                let found = if homeless && r.namespace.is_none() {
+                    let key = kinds.get(&r.key).unwrap();
+                    *bare.entry(key).or_insert_with(|| cites(p, r))
+                } else {
+                    cites(p, r)
+                };
+                if let Some(ambiguous) = found {
+                    out.push(Citation {
+                        path: p.to_path_buf(),
+                        range: r.range,
+                        ambiguous,
+                    });
+                }
+            }
+        }
+        out
+    }
+
+    /// What `path` cites, in its references and between the ends of its id
+    /// ranges: the place, the definitions, and whether they are ambiguous.
+    pub fn cited_in<'a>(&'a self, path: &Path) -> Vec<(Range, Vec<&'a DefLoc>, bool)> {
+        let Some(file) = self.files.get(path) else {
+            return vec![];
+        };
+        let between = file.parsed.spans.iter().flat_map(|s| {
+            let named = s.namespace.as_ref();
+            let features = match named {
+                Some((ns, _)) => self.features_named(&file.loc.root, ns),
+                None => file.loc.feature.iter().filter_map(|d| self.features.get(d)).collect(),
+            };
+            let keys: BTreeSet<&Key> = features.into_iter().flat_map(Feature::keys).collect();
+            keys.into_iter().filter(|k| s.covers(k)).map(|k| Ref {
+                key: k.clone(),
+                namespace: s.namespace.clone(),
+                range: s.range,
+                role: Role::Plain,
+            })
+        });
+        let between: Vec<Ref> = between.collect();
+        let cited = self.refs(path).chain(&between);
+        cited
+            .filter_map(|r| match self.resolve(path, r) {
+                Resolution::Resolved(d) => Some((r.range, d, false)),
+                Resolution::AmbiguousDefinition(d) => Some((r.range, d, true)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Every place outside `f` that cites an entity of it, with the entity,
+    /// and how many are left out because they match other features too
+    /// (spec 005, FR-013).
+    pub fn citations_into<'a>(&'a self, f: &'a Feature) -> (Vec<(Citation, &'a Key)>, usize) {
+        let (mut out, mut left_out) = (Vec::new(), 0);
+        // Whether `r` cites `f` alone, and if so whether ambiguously.
+        let cites = |p, r: &Ref| match self.resolve(p, r) {
+            Resolution::Resolved(d) => d.iter().all(|d| d.feature == f.dir).then_some(false),
+            Resolution::AmbiguousDefinition(d) => d.iter().all(|d| d.feature == f.dir).then_some(true),
+            _ => None,
+        };
+        // As in `citations`: the same bare id has the same answer everywhere.
+        let mut bare: HashMap<&Key, Option<bool>> = HashMap::new();
+        for p in self.paths_in_root(&f.root) {
+            let file = &self.files[p];
+            let home = file.loc.feature.as_ref();
+            if home == Some(&f.dir) {
+                continue;
+            }
+            let homeless = home.is_none_or(|d| !self.features.contains_key(d));
+            // Only these can cross features. Asking first is what makes this
+            // fast enough: resolving a bare id in code tries every feature.
+            let crosses = |ns: &Option<(Box<str>, Range)>| ns.as_ref().map_or(homeless, |(ns, _)| f.is_named(ns));
+            // A bare range whose ends another feature defines may be that
+            // feature's, whatever this one has between them.
+            let others = || self.features.values().filter(|g| g.root == f.root && g.dir != f.dir);
+            let shared = |s: &&Span| {
+                let ends = |g: &Feature| [&s.from, &s.to].into_iter().any(|k| g.defs.contains_key(k));
+                s.namespace.is_none() && others().any(ends)
+            };
+            let spans = file.parsed.spans.iter().filter(|s| crosses(&s.namespace) && !shared(s));
+            let between = spans.flat_map(|s| {
+                f.keys().filter(|k| s.covers(k)).map(|k| Ref {
+                    key: k.clone(),
+                    namespace: s.namespace.clone(),
+                    range: s.range,
+                    role: Role::Plain,
+                })
+            });
+            let between: Vec<Ref> = between.collect();
+            for r in self.refs(p).chain(&between).filter(|r| crosses(&r.namespace)) {
+                let Some((key, _)) = f.defs.get_key_value(&r.key) else {
+                    continue;
+                };
+                let found = match r.namespace {
+                    None => *bare.entry(key).or_insert_with(|| cites(p, r)),
+                    Some(_) => cites(p, r),
+                };
+                let Some(ambiguous) = found else {
+                    left_out += 1;
+                    continue;
+                };
+                let (path, range) = (p.to_path_buf(), r.range);
+                out.push((Citation { path, range, ambiguous }, key));
+            }
+        }
+        (out, left_out)
+    }
+
+    /// The files of `f`, its code included.
+    pub fn files_of<'a>(&self, f: &'a Feature) -> impl Iterator<Item = &'a Path> {
+        f.files.iter().chain(&f.code).map(PathBuf::as_path)
+    }
+
+    /// How many references in `path` have a namespace that several features share.
+    pub fn shared_namespaces(&self, path: &Path) -> usize {
+        let Some(loc) = self.loc(path) else { return 0 };
+        let named = self.refs(path).filter_map(|r| r.namespace.as_ref());
+        named
+            .filter(|(ns, _)| self.features_named(&loc.root, ns).len() > 1)
+            .count()
+    }
+
+    /// A definition's id as its own feature writes it.
+    pub fn local_id(&self, d: &DefLoc) -> String {
+        spell(&d.def.key, self.features[&d.feature].spelling(d.def.key.kind))
+    }
+
+    /// A definition's id as a reference from another feature writes it.
+    pub fn qualified_id(&self, d: &DefLoc) -> String {
+        let f = &self.features[&d.feature];
+        let id = self.local_id(d);
+        self.namespace_for(f).map_or(id.clone(), |ns| format!("{ns}:{id}"))
+    }
+
+    /// The feature whose directory was written as `dir` in a client's `data`.
+    /// A lossy path names a directory that is not UTF-8 (`data` is JSON).
+    pub fn feature_at(&self, dir: &str) -> Option<&Feature> {
+        self.features
+            .get(Path::new(dir))
+            .or_else(|| self.features.values().find(|f| f.dir.to_string_lossy() == dir))
     }
 
     fn describe(&self, d: &DefLoc, root: &Path) -> String {
@@ -1302,15 +1539,12 @@ impl Workspace {
         found.truncate(MAX_ITEMS);
         found
             .into_iter()
-            .map(|(_, f, d)| {
-                let id = spell(&d.def.key, f.spelling(d.def.key.kind));
-                Symbol {
-                    name: self.namespace_for(f).map_or(id.clone(), |ns| format!("{ns}:{id}")),
-                    kind: d.def.key.kind,
-                    feature: f.name.to_string(),
-                    path: d.path.clone(),
-                    range: d.def.range,
-                }
+            .map(|(_, f, d)| Symbol {
+                name: self.qualified_id(d),
+                kind: d.def.key.kind,
+                feature: f.name.to_string(),
+                path: d.path.clone(),
+                range: d.def.range,
             })
             .collect()
     }
@@ -1319,12 +1553,7 @@ impl Workspace {
     /// text for the definition it inserts (research R8).
     pub fn completion_resolve(&self, mut item: CompletionItem) -> CompletionItem {
         let found = item.data.as_ref().and_then(|d| {
-            let dir = d["feature"].as_str()?;
-            // A lossy path names a directory that is not UTF-8 (`data` is JSON).
-            let f = self
-                .features
-                .get(Path::new(dir))
-                .or_else(|| self.features.values().find(|f| f.dir.to_string_lossy() == dir))?;
+            let f = self.feature_at(d["feature"].as_str()?)?;
             let id = d["id"].as_str()?;
             let key = syntax::key_of_id(id).unwrap_or_else(|| Key::new(Kind::Entity, id));
             let defs: Vec<&DefLoc> = f.defs.get(&key)?.iter().collect();
@@ -1406,6 +1635,39 @@ mod tests {
 
     fn at(line: u32, ch: u32) -> Position {
         Position::new(line, ch)
+    }
+
+    #[test]
+    fn references_include_ranges_that_cover_the_id() {
+        let ws = ws(&[
+            (
+                "/r/specs/001-a/spec.md",
+                "- **FR-001**: a\n- **FR-002**: b\n- **FR-004**: d\n",
+            ),
+            ("/r/specs/001-a/plan.md", "Covers FR-001 to FR-004.\n"),
+            ("/r/specs/002-b/spec.md", "- **FR-002**: other\n"),
+            (
+                "/r/specs/002-b/plan.md",
+                "001:FR-001 to 001:FR-004, and FR-001 to FR-004\n",
+            ),
+        ]);
+        let spec = Path::new("/r/specs/001-a/spec.md");
+        let got: Vec<_> = ws
+            .references(spec, at(1, 5), false)
+            .into_iter()
+            .map(|(p, r)| (p.to_str().unwrap().to_string(), r.start.character, r.end.character))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("/r/specs/001-a/plan.md".to_string(), 7, 23),
+                ("/r/specs/002-b/plan.md".to_string(), 0, 24)
+            ]
+        );
+        // FR-003 is a gap, which a range may have.
+        assert!(ws.diagnostics(Path::new("/r/specs/001-a/plan.md")).is_empty());
+        // Between the ends there is no id to hover on.
+        assert!(ws.hover(Path::new("/r/specs/001-a/plan.md"), at(0, 14)).is_none());
     }
 
     #[test]

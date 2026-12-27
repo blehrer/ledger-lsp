@@ -20,4 +20,4 @@ Story 3 (research R8), in `bench/agents/`:
 | Task set | version, freeze tag (`agent-tasks-<version>`) | The runner refuses tasks that differ from the tag (FR-012) |
 | Arm | name, tools (each pinned by version, and by checksum per processor), plugin that connects them to the harness (if any), rule file (none for `bare`) | `config.json`, `arms/<name>.md` and `plugins/<plugin>/` |
 | Run result | task, arm, attempt, outcome, tokens read and its three parts, output tokens, tool calls, search commands used, turns, wall time, cost, answer, label | In `results.json`, with the set, revision, model, harness and each arm's versions (FR-015). The label is the answer's name on the grading sheet |
-| Grade | label, `correct`, `partial` or `wrong` | `grades.csv`, filled in by a person |
+| Grade | label, `correct`, `partial` or `wrong` | `grades.csv`, filled in by the grader |

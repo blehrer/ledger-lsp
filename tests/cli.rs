@@ -172,6 +172,9 @@ fn def_refs_and_hover_match_the_server() {
         (Some("001-photo-albums"), &["User Story 1", "--in", "001"]),
         (Some("001-photo-albums"), &["FR-999", "--in", "001"]),
         (None, &["003:FR-001"]),
+        // Cited in TypeScript, outside specs/ and in a feature's directory.
+        (None, &["001:T002"]),
+        (Some("001-photo-albums"), &["T002", "--in", "001"]),
     ];
     for (feature, args) in cases {
         let reference = args[0];
@@ -244,6 +247,51 @@ fn text_output_is_one_line_per_location() {
         "{}",
         out.stdout
     );
+}
+
+#[test]
+fn refs_lists_citations_in_code() {
+    let root = std::env::temp_dir().join(format!("ledger-refs-code-{}", std::process::id()));
+    let write = |rel: &str, text: &str| {
+        let p = root.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    write(
+        "specs/001-a/spec.md",
+        "- **FR-001**: a\n- **FR-002**: b\n- **FR-003**: c\n",
+    );
+    write(
+        "specs/002-b/spec.md",
+        "- **FR-001**: other\n\n### Key Entities\n\n- **Album**: x\n",
+    );
+    write(
+        "src/x.ts",
+        "// 001:FR-001 here\n// FR-001 bare\n// FR-001 to FR-003\nconst s = '002:Album';\n",
+    );
+    write("src/other.ts", "// 002:FR-001 only\nconst FR = '001:FR-9';\n");
+    // Its nearest specs/ is its own, so it cites that project's FR-001.
+    write("sub/specs/001-a/spec.md", "- **FR-001**: nested\n");
+    write("sub/y.ts", "// 001:FR-001\n");
+    let locs = |args: &[&str]| cli_locs(&run_in(&root, &[&["refs", "--json"], args].concat(), "").json());
+    // The bare ids match both features, so they are listed for each of them.
+    let one = locs(&["001:FR-001"]);
+    let two = locs(&["001:FR-002"]);
+    let album = locs(&["002:Album"]);
+    let bare_album = locs(&["Album", "--in", "002"]);
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        one,
+        [
+            "specs/001-a/spec.md:1:5",
+            "src/x.ts:1:4",
+            "src/x.ts:2:4",
+            "src/x.ts:3:4"
+        ]
+    );
+    assert_eq!(two, ["specs/001-a/spec.md:2:5", "src/x.ts:3:4"]);
+    assert_eq!(album, ["specs/002-b/spec.md:5:5", "src/x.ts:4:12"]);
+    assert_eq!(bare_album, album);
 }
 
 #[test]
@@ -441,4 +489,444 @@ fn hook_ignores_paths_outside_specs_and_bad_input() {
         assert_eq!((out.code, out.stdout.as_str()), (0, ""), "{input:?}");
     }
     let _ = std::fs::remove_dir_all(&root);
+}
+
+fn walk_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/walk")
+}
+
+fn walk(args: &[&str]) -> Out {
+    let mut all = vec!["walk"];
+    all.extend(args);
+    run_in(&walk_root(), &all, "")
+}
+
+/// `(step, name, from)` of each item of a JSON answer.
+fn walk_items(v: &Value) -> Vec<(u64, String, String)> {
+    let text = |v: &Value| v.as_str().unwrap().to_string();
+    let items = v["items"].as_array().unwrap().iter();
+    items
+        .map(|i| (i["step"].as_u64().unwrap(), text(&i["name"]), text(&i["from"])))
+        .collect()
+}
+
+/// The walk a person makes in an editor: every item asked for its own step,
+/// each new one kept with the step it was found at.
+fn walk_by_hand(c: &mut Client, method: &str, start: Vec<Value>, steps: u64) -> Vec<(u64, String)> {
+    let end = if method == "incoming" { "from" } else { "to" };
+    let key = |i: &Value| match &i["data"] {
+        Value::Null => format!("{} {}", i["uri"], i["range"]),
+        data => data.to_string(),
+    };
+    let mut seen: Vec<String> = start.iter().map(key).collect();
+    let (mut last, mut out) = (start, vec![]);
+    for step in 1..=steps {
+        let mut next: Vec<Value> = vec![];
+        for item in &last {
+            let calls = c.request(&format!("callHierarchy/{method}Calls"), json!({ "item": item }));
+            for call in calls.as_array().unwrap() {
+                let to = call[end].clone();
+                // The definitions of one entity are one item of the command.
+                let again = next.iter().any(|n| key(n) == key(&to) && n["uri"] != to["uri"]);
+                if again || !seen.contains(&key(&to)) {
+                    if !again {
+                        seen.push(key(&to));
+                        out.push((step, to["name"].as_str().unwrap().to_string()));
+                    }
+                    next.push(to);
+                }
+            }
+        }
+        last = next;
+    }
+    out
+}
+
+#[test]
+fn walk_matches_the_server_step_by_step() {
+    let mut c = Client::start(&walk_root());
+    c.settle(Duration::from_millis(200));
+    let mut compared = 0;
+    for (file, needle, arg) in [
+        ("specs/001-billing/spec.md", "FR-001**", "001:FR-001"),
+        ("specs/001-billing/spec.md", "FR-002**", "001:FR-002"),
+        ("specs/001-billing/spec.md", "User Story 1", "001:US1"),
+        ("specs/001-billing/spec.md", "SC-001**", "001:SC-001"),
+        ("specs/001-billing/spec.md", "Payment**", "001:Payment"),
+        ("specs/002-invoices/tasks.md", "T001", "002:T001"),
+        ("specs/001-billing/spec.md", "Feature Spec", "001"),
+        ("specs/003-reports/spec.md", "Feature Spec", "003-reports"),
+    ] {
+        let path = walk_root().join(file);
+        let text = std::fs::read_to_string(&path).unwrap();
+        let line = text.lines().position(|l| l.contains(needle)).unwrap();
+        let at = text.lines().nth(line).unwrap().find(needle).unwrap();
+        let start = c.request(
+            "textDocument/prepareCallHierarchy",
+            Client::at(&path, line as u32, at as u32),
+        );
+        let start = start.as_array().unwrap().clone();
+        for (method, flags) in [("incoming", &[][..]), ("outgoing", &["--cites"][..])] {
+            // A feature's walk leaves out what is inside it at every step,
+            // which an editor cannot know; one step is the same.
+            let steps = if arg.starts_with("00") && !arg.contains(':') {
+                1
+            } else {
+                4
+            };
+            for n in 1..=steps {
+                let n_text = n.to_string();
+                let args = [&[arg, "--json", "--steps", &n_text][..], flags].concat();
+                let out = walk(&args).json();
+                let got: Vec<_> = walk_items(&out).into_iter().map(|(s, name, _)| (s, name)).collect();
+                assert_eq!(got, walk_by_hand(&mut c, method, start.clone(), n), "{args:?}");
+                compared += got.len();
+            }
+        }
+    }
+    assert!(compared > 50, "{compared}");
+    c.shutdown();
+}
+
+#[test]
+fn walk_says_how_each_item_was_reached() {
+    let out = walk(&["001:FR-001", "--steps", "2"]);
+    assert_eq!((out.code, out.stderr.as_str()), (0, ""));
+    let line = "2\t002:T001 Build the list for FR-001\t002:FR-001\tspecs/002-invoices/tasks.md:3:31";
+    assert!(out.stdout.lines().any(|l| l == line), "{}", out.stdout);
+    assert_eq!(
+        out.stdout.lines().next().unwrap(),
+        "1\t001:CHK001 Payments work as FR-001 asks\t001:FR-001\tspecs/001-billing/checklists/release.md:3:31"
+    );
+
+    let v = walk(&["001:FR-001", "--json"]).json();
+    assert_eq!((&v["status"], &v["total"]), (&json!("found"), &json!(6)));
+    assert_eq!(
+        v["items"][4],
+        json!({
+            "step": 1, "name": "002:FR-001 An invoice MUST list the payments of 001:FR-001",
+            "id": "002:FR-001", "kind": "Fr", "feature": "002-invoices", "from": "001:FR-001",
+            "ambiguous": false, "path": "specs/002-invoices/spec.md", "line": 5, "column": 5,
+            "citations": [{ "path": "specs/002-invoices/spec.md", "line": 5, "column": 52 }],
+        })
+    );
+    // What ends a walk has no id, and code has no feature.
+    let code = &v["items"][5];
+    assert_eq!(
+        (&code["name"], &code["kind"]),
+        (&json!("src/sample.ts"), &json!("Code"))
+    );
+    assert!(code.get("id").is_none() && code.get("feature").is_none());
+}
+
+#[test]
+fn walk_ends_in_a_circle_and_lists_each_item_once() {
+    // FR-003 and FR-004 cite each other.
+    let one = walk(&["001:FR-003", "--json", "--steps", "1"]).json();
+    assert_eq!(walk_items(&one).len(), 1);
+    for cites in [&[][..], &["--cites"][..]] {
+        let many = walk(&[&["001:FR-003", "--json", "--steps", "50"][..], cites].concat()).json();
+        assert_eq!(walk_items(&many).len(), 1, "{many}");
+        assert_eq!(many["items"][0]["id"], "001:FR-004");
+    }
+}
+
+#[test]
+fn walk_says_what_the_limit_leaves_out() {
+    let out = walk(&["001:FR-001", "--limit", "2"]);
+    let lines: Vec<_> = out.stdout.lines().collect();
+    assert_eq!((lines.len(), lines[2]), (3, "2 of 6 items shown (--limit)"));
+    let v = walk(&["001:FR-001", "--limit=2", "--json"]).json();
+    assert_eq!((&v["total"], v["items"].as_array().unwrap().len()), (&json!(6), 2));
+    assert_eq!(walk(&["001:FR-001", "--limit", "6"]).stdout.lines().count(), 6);
+}
+
+#[test]
+fn walk_from_a_feature_by_number_name_and_path() {
+    let by_number = walk(&["001"]);
+    assert_eq!(by_number.code, 0);
+    let lines: Vec<_> = by_number.stdout.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            "1\t002:FR-001 An invoice MUST list the payments of 001:FR-001 → FR-001\t001-billing\tspecs/002-invoices/spec.md:5:52",
+            "1\tsrc/sample.ts → FR-001\t001-billing\tsrc/sample.ts:1:26",
+            // The bare FR-002 in the code, which 003 defines too.
+            "1 ambiguous citation left out",
+        ]
+    );
+    for name in ["001-billing", "specs/001-billing/plan.md"] {
+        assert_eq!(walk(&[name]).stdout, by_number.stdout, "{name}");
+    }
+    // In what it cites, a place is the real one, also outside the spec.
+    let cites = walk(&["002", "--cites"]);
+    assert!(
+        cites
+            .stdout
+            .contains("← T002\t002-invoices\tspecs/002-invoices/tasks.md:4:")
+    );
+    // Further steps go on from the items, and never back into the feature.
+    let v = walk(&["003", "--steps", "3", "--json"]).json();
+    let items = walk_items(&v);
+    assert!(
+        items
+            .iter()
+            .any(|(s, n, from)| (*s, &from[..]) == (2, "001:FR-002") && n.starts_with("001:T001"))
+    );
+    assert!(items.iter().all(|(_, n, _)| !n.starts_with("003")), "{items:?}");
+}
+
+#[test]
+fn walk_resolves_a_bare_id_as_the_other_commands_do() {
+    let bare = walk(&["FR-001", "--in", "002"]);
+    assert_eq!(bare.stdout, walk(&["002:FR-001"]).stdout);
+    let inside = run_in(&walk_root().join("specs/002-invoices"), &["walk", "FR-001"], "");
+    assert_eq!(inside.stdout, bare.stdout);
+    // A data-model entity by its name, which code can cite too.
+    assert_eq!(walk(&["Payment", "--in", "001"]).stdout, walk(&["001:Payment"]).stdout);
+}
+
+#[test]
+fn walk_exit_statuses() {
+    let says = |args: &[&str], code: i32, text: &str| {
+        let out = walk(args);
+        assert_eq!(out.code, code, "{args:?}: {} {}", out.stdout, out.stderr);
+        let said = if code == 2 { &out.stderr } else { &out.stdout };
+        assert!(said.contains(text), "{args:?}: {said}");
+    };
+    says(&["001:FR-005"], 1, "nothing cites 001:FR-005");
+    says(&["001:FR-005", "--cites"], 1, "001:FR-005 cites nothing");
+    says(&["001:FR-900"], 1, "FR-900");
+    says(
+        &["FR-001"],
+        1,
+        "needs a feature (--in); defined in 001-billing, 002-invoices, 003-reports",
+    );
+    says(&["009"], 1, "no feature 009");
+    says(&["nonsense"], 2, "nonsense is not a reference or a feature");
+    says(
+        &["001:FR-001", "--steps", "0"],
+        2,
+        "--steps needs a whole number from 1",
+    );
+    says(&["001:FR-001", "--limit"], 2, "--limit needs a whole number from 1");
+    says(&[], 2, "missing argument");
+    // The flags are the walk's alone.
+    assert_eq!(run(&["refs", "001:FR-001", "--steps", "2"]).code, 2);
+
+    let twice = std::env::temp_dir().join(format!("ledger-lsp-walk-twice-{}", std::process::id()));
+    for (path, text) in [
+        ("specs/001-a/spec.md", "- **FR-001**: One\n- **FR-001**: Two\n"),
+        ("specs/001-b/spec.md", "- **FR-001**: Three\n"),
+        ("specs/001-a/plan.md", "Uses FR-001\n"),
+    ] {
+        let path = twice.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    // Two definitions: ambiguous, and the citing items are still given.
+    let out = run_in(&twice, &["walk", "001-a:FR-001", "--json"], "");
+    assert_eq!((out.code, &out.json()["status"]), (3, &json!("ambiguous")));
+    assert_eq!(out.json()["items"][0]["name"], "001-a plan.md (ambiguous)");
+    // Two features with the number: only their names.
+    for arg in ["001", "001:FR-001"] {
+        let out = run_in(&twice, &["walk", arg], "");
+        assert_eq!(out.code, 3, "{arg}");
+        assert!(
+            out.stdout.contains("001-a") && out.stdout.contains("001-b"),
+            "{}",
+            out.stdout
+        );
+    }
+    std::fs::remove_dir_all(twice).unwrap();
+}
+
+fn related(args: &[&str]) -> Out {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/related");
+    run_in(&root, &[&["related"], args].concat(), "")
+}
+
+/// `(id, reasons)` of each place, best first, and what the first one says it
+/// relates to. A reason is `file x`, `word x` or `number x`.
+fn related_places(arg: &str) -> Vec<(String, Vec<String>)> {
+    let v = related(&[arg, "--json"]).json();
+    let reason = |r: &Value| {
+        let (kind, what) = r.as_object().unwrap().iter().next().unwrap();
+        format!("{kind} {}", what.as_str().unwrap())
+    };
+    let place = |i: &Value| {
+        let reasons = i["reasons"].as_array().unwrap().iter().map(reason).collect();
+        (i["id"].as_str().unwrap().to_string(), reasons)
+    };
+    v["items"].as_array().unwrap().iter().map(place).collect()
+}
+
+fn reasons<'a>(places: &'a [(String, Vec<String>)], id: &str) -> &'a [String] {
+    let found = places.iter().find(|(i, _)| i == id);
+    &found.unwrap_or_else(|| panic!("no {id} in {places:?}")).1
+}
+
+#[test]
+fn related_lists_what_shares_words_or_files_and_does_not_cite() {
+    let places = related_places("001:FR-001");
+    // The task that builds it and does not say so, across a wrapped line.
+    assert_eq!(places[0].0, "001:T002");
+    assert_eq!(
+        places[0].1,
+        ["word second", "word Refuse", "number 90", "word fingerprint"]
+    );
+    // The file that the citing task names, in a task of another feature.
+    assert!(reasons(&places, "002:T001").contains(&"file journal.ts".into()));
+    // The same number with another meaning is listed with the number.
+    assert_eq!(reasons(&places, "003:FR-001"), ["number 90", "word seconds"]);
+    // What cites it is not listed, and neither is the start.
+    for cites in ["001:T001", "002:FR-002", "001:FR-001"] {
+        assert!(places.iter().all(|(id, _)| id != cites), "{places:?}");
+    }
+}
+
+#[test]
+fn related_from_a_task_ranks_a_file_that_many_name_lower() {
+    let places = related_places("002:T001");
+    assert_eq!(places[0].0, "001:T001");
+    assert!(places[0].1.contains(&"file journal.ts".into()), "{places:?}");
+    let places = related_places("001:T003");
+    assert_eq!(places[0].0, "002:T002");
+    assert!(places[0].1.contains(&"file money.ts".into()), "{places:?}");
+    assert!(reasons(&places, "002:T004").contains(&"file index.ts".into()));
+}
+
+#[test]
+fn related_from_a_feature_names_the_item_each_place_relates_to() {
+    let v = related(&["001", "--json"]).json();
+    let items = v["items"].as_array().unwrap();
+    assert!(items.iter().all(|i| i["feature"] != "001-billing"), "{v}");
+    let to = |id: &str| &items.iter().find(|i| i["id"] == id).unwrap()["to"];
+    assert_eq!(
+        (to("002:T001"), to("002:T002"), to("003:FR-001")),
+        (&json!("001:T001"), &json!("001:T003"), &json!("001:FR-001"))
+    );
+    assert!(items.iter().all(|i| i["id"] != "002:FR-002"), "cites the feature: {v}");
+}
+
+#[test]
+fn related_says_that_these_are_suggestions() {
+    let out = related(&["001:FR-001", "--limit", "1"]);
+    assert_eq!((out.code, out.stderr.as_str()), (0, ""));
+    let line = "001:T002 Refuse a second card charge when the\t\
+                shares: second, Refuse, 90, fingerprint\t\
+                specs/001-billing/tasks.md:5:3: fingerprint was seen in the last 90 seconds";
+    let total = related_places("001:FR-001").len();
+    assert_eq!(
+        out.stdout.lines().collect::<Vec<_>>(),
+        [
+            "suggestions: these share words or files with 001:FR-001 and do not cite it",
+            line,
+            &format!("1 of {total} items shown (--limit)"),
+        ]
+    );
+    let file = related(&["001"]).stdout;
+    let line = "\trelates to 001:T001\tnames the same file: journal.ts; shares: ";
+    assert!(file.contains(line), "{file}");
+
+    let v = related(&["FR-001", "--in", "001", "--limit=1", "--json"]).json();
+    assert_eq!(
+        v,
+        json!({
+            "status": "found", "suggestions": true, "total": total,
+            "items": [{
+                "name": "001:T002 Refuse a second card charge when the",
+                "id": "001:T002", "kind": "Task", "feature": "001-billing", "to": "001:FR-001",
+                "reasons": [{ "word": "second" }, { "word": "Refuse" }, { "number": "90" }, { "word": "fingerprint" }],
+                "path": "specs/001-billing/tasks.md", "line": 5, "column": 3,
+                "text": "fingerprint was seen in the last 90 seconds",
+            }],
+            "note": format!("1 of {total} items shown (--limit)"),
+        })
+    );
+}
+
+#[test]
+fn related_exit_statuses() {
+    let says = |args: &[&str], code: i32, text: &str| {
+        let out = related(args);
+        assert_eq!(out.code, code, "{args:?}: {} {}", out.stdout, out.stderr);
+        let said = if code == 2 { &out.stderr } else { &out.stdout };
+        assert!(said.contains(text), "{args:?}: {said}");
+    };
+    // Words nothing else has, and everyday words alone.
+    says(&["001:FR-002"], 1, "no related place found for 001:FR-002");
+    says(&["001:FR-003"], 1, "no related place found for 001:FR-003");
+    // One shared word is not enough.
+    says(&["001:FR-004"], 1, "no related place found for 001:FR-004");
+    says(&["001:FR-900"], 1, "FR-900");
+    says(&["FR-001"], 1, "needs a feature (--in); defined in 001-billing");
+    says(&["nonsense"], 2, "nonsense is not a reference or a feature");
+    says(
+        &["001:FR-001", "--limit", "0"],
+        2,
+        "--limit needs a whole number from 1",
+    );
+    says(&["001:FR-001", "--steps", "2"], 2, "--steps");
+    says(&[], 2, "missing argument");
+    says(&["007:FR-001"], 3, "`007-exports`, `007-imports`");
+    let v = related(&["007:FR-001", "--json"]).json();
+    assert_eq!((&v["status"], &v["items"]), (&json!("ambiguous"), &json!([])));
+}
+
+// Specs in a repository of their own.
+
+/// `<name>/app` and, beside it, the specs at `<name>/<specs>`.
+fn apart(name: &str, specs: &str) -> PathBuf {
+    let top = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&top);
+    std::fs::create_dir_all(top.join("app/src")).unwrap();
+    std::fs::create_dir_all(top.join(specs).join("001-a")).unwrap();
+    std::fs::write(top.join("app/src/main.ts"), "// 001:FR-001 and 001:FR-009\n").unwrap();
+    let spec = "- **FR-001**: Stores samples\n\nSee FR-008.\n";
+    std::fs::write(top.join(specs).join("001-a/spec.md"), spec).unwrap();
+    top
+}
+
+const UNDEFINED_IN_CODE: &str = "src/main.ts:1:19: undefined FR-009 is not defined in 001-a\n";
+
+#[test]
+fn check_finds_the_specs_beside_the_directory_it_is_given() {
+    // Windows prints its own separator.
+    let app = apart("specs-beside", "specs").join("app");
+    let out = run_in(&app, &["check", "."], "");
+    assert_eq!(out.stdout.replace('\\', "/"), UNDEFINED_IN_CODE);
+    let out = run_in(&app.join("src"), &["check", ".."], "");
+    assert_eq!(out.stdout.replace('\\', "/"), UNDEFINED_IN_CODE);
+}
+
+#[cfg(unix)]
+#[test]
+fn commands_follow_a_link_named_specs() {
+    let top = apart("specs-linked", "plans/specs");
+    let app = top.join("app");
+    std::os::unix::fs::symlink("../plans/specs", app.join("specs")).unwrap();
+    // A way back must not go round in circles.
+    std::os::unix::fs::symlink("../../app/specs", top.join("plans/specs/specs")).unwrap();
+
+    // The specs' own problems are the business of their repository.
+    assert_eq!(run_in(&app, &["check", "."], "").stdout, UNDEFINED_IN_CODE);
+    let own = "001-a/spec.md:3:5: undefined FR-008 is not defined in 001-a\n";
+    assert_eq!(run_in(&app, &["check", "specs"], "").stdout, own);
+
+    let spec = "specs/001-a/spec.md:1:5: - **FR-001**: Stores samples\n";
+    let code = "src/main.ts:1:4: // 001:FR-001 and 001:FR-009\n";
+    assert_eq!(run_in(&app, &["def", "001:FR-001"], "").stdout, spec);
+    let refs = run_in(&app, &["refs", "001:FR-001"], "").stdout;
+    assert!(refs.contains(spec) && refs.contains(code), "{refs}");
+    let walk = run_in(&app, &["walk", "001:FR-001"], "").stdout;
+    assert!(walk.contains("app/src/main.ts"), "{walk}");
+
+    let event = json!({ "tool_input": { "file_path": app.join("specs/001-a/spec.md") } });
+    let out = run_in(&app, &["hook"], &event.to_string());
+    assert!(
+        out.stdout.contains("specs/001-a/spec.md:3:5: undefined"),
+        "{}",
+        out.stdout
+    );
 }

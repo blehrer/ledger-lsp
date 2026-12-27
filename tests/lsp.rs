@@ -916,3 +916,487 @@ fn ignored_code_files_count_only_while_open() {
     }
     c.shutdown();
 }
+
+// The citation walk (spec 005), on `tests/walk`.
+
+fn walk_file(rel: &str) -> PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/walk")
+        .join(rel)
+}
+
+fn prepare(c: &mut Client, path: &std::path::Path, needle: &str) -> Vec<Value> {
+    let (l, ch) = find(path, needle);
+    let items = c.request("textDocument/prepareCallHierarchy", Client::at(path, l, ch));
+    items.as_array().cloned().unwrap_or_default()
+}
+
+fn walk_step(c: &mut Client, method: &str, item: &Value) -> Vec<Value> {
+    let calls = c.request(
+        &format!("callHierarchy/{method}Calls"),
+        serde_json::json!({ "item": item }),
+    );
+    calls.as_array().expect("a list of calls").clone()
+}
+
+/// The calls one step from the item at `needle`: each other item's name, cut
+/// at its text, and the lines (from 1) of the citations. Checks on the way
+/// what holds for every call (contracts/walk.md).
+fn walked(c: &mut Client, method: &str, item: &Value) -> Vec<(String, Vec<u64>)> {
+    let end = if method == "incoming" { "from" } else { "to" };
+    let calls = walk_step(c, method, item);
+    calls
+        .iter()
+        .map(|call| {
+            let ranges = call["fromRanges"].as_array().unwrap();
+            assert!(!ranges.is_empty(), "no range: {call}");
+            let caller = if method == "incoming" { &call["from"] } else { item };
+            let line = |r: &Value, end: &str| r[end]["line"].as_u64().unwrap();
+            for r in ranges {
+                let whole = &caller["range"];
+                assert!(
+                    line(whole, "start") <= line(r, "start") && line(r, "end") <= line(whole, "end"),
+                    "outside its caller: {call}"
+                );
+            }
+            let name = call[end]["name"].as_str().unwrap();
+            let id = match name.split_once(' ') {
+                Some((id, _)) if id.contains(':') && !name.ends_with("(ambiguous)") => id,
+                _ => name,
+            };
+            (id.to_string(), ranges.iter().map(|r| line(r, "start") + 1).collect())
+        })
+        .collect()
+}
+
+/// `walked` from the first item at `needle`.
+fn walk_from(c: &mut Client, method: &str, rel: &str, needle: &str) -> Vec<(String, Vec<u64>)> {
+    let items = prepare(c, &walk_file(rel), needle);
+    walked(
+        c,
+        method,
+        items.first().unwrap_or_else(|| panic!("no item at {needle}")),
+    )
+}
+
+fn calls(expected: &[(&str, &[u64])]) -> Vec<(String, Vec<u64>)> {
+    expected.iter().map(|(n, l)| (n.to_string(), l.to_vec())).collect()
+}
+
+#[test]
+fn walk_reaches_a_task_in_two_steps_from_a_requirement() {
+    let mut c = Client::start(&walk_file(""));
+    let spec = walk_file("specs/001-billing/spec.md");
+    let start = prepare(&mut c, &spec, "FR-001**");
+    assert_eq!(start[0]["name"], "001:FR-001 The system MUST store every Payment");
+    let one = walk_step(&mut c, "incoming", &start[0]);
+    let invoice = one
+        .iter()
+        .map(|call| &call["from"])
+        .find(|i| i["name"].as_str().unwrap().starts_with("002:FR-001"))
+        .expect("the invoice requirement");
+    let expected = [("002:T001", &[3][..])];
+    assert_eq!(walked(&mut c, "incoming", invoice), calls(&expected));
+    let two = walk_step(&mut c, "incoming", invoice);
+    assert_eq!(two[0]["from"]["name"], "002:T001 Build the list for FR-001");
+    c.shutdown();
+}
+
+#[test]
+fn walk_incoming_from_every_kind_of_entity() {
+    let mut c = Client::start(&walk_file(""));
+    let spec = "specs/001-billing/spec.md";
+    // Requirement: an entity, a story, a heading, a checklist and a code file.
+    assert_eq!(
+        walk_from(&mut c, "incoming", spec, "FR-001**"),
+        calls(&[
+            ("001:CHK001", &[3]),
+            // The `#` line in the fenced block is no heading.
+            ("001 plan.md, Storage", &[9]),
+            ("001:US1", &[7]),
+            ("001:T001", &[5]),
+            ("002:FR-001", &[5]),
+            ("src/sample.ts", &[1]),
+        ])
+    );
+    // A bare id in code matches the FR-002 of two features: last, and marked.
+    assert_eq!(
+        walk_from(&mut c, "incoming", spec, "FR-002**"),
+        calls(&[
+            ("001:Payment", &[5]),
+            ("001:T001", &[5]),
+            ("src/sample.ts (ambiguous)", &[4]),
+        ])
+    );
+    // Success criterion: cited on a requirement's last line, and by a range.
+    assert_eq!(
+        walk_from(&mut c, "incoming", spec, "SC-001**"),
+        calls(&[("001:US1", &[11]), ("001:FR-002", &[22]), ("001:T003", &[7])])
+    );
+    assert_eq!(
+        walk_from(&mut c, "incoming", spec, "SC-002**"),
+        calls(&[("001:T003", &[7])])
+    );
+    // Story: the tasks that carry its marker, and the phase named after it.
+    assert_eq!(
+        walk_from(&mut c, "incoming", spec, "User Story 1"),
+        calls(&[
+            ("001 tasks.md, Phase 3: User Story 1", &[3]),
+            ("001:T001", &[5]),
+            ("001:T002", &[6]),
+        ])
+    );
+    let tasks = "specs/001-billing/tasks.md";
+    assert_eq!(
+        walk_from(&mut c, "incoming", tasks, "T001"),
+        calls(&[("001:T002", &[6])])
+    );
+    assert_eq!(
+        walk_from(&mut c, "incoming", "specs/001-billing/checklists/release.md", "CHK001"),
+        calls(&[("001 tasks.md, Phase 3: User Story 1", &[9])])
+    );
+    // Data-model entity.
+    assert_eq!(
+        walk_from(&mut c, "incoming", "specs/001-billing/data-model.md", "Payment"),
+        calls(&[("001:FR-001", &[19])])
+    );
+    // Nothing cites it; and a requirement that cites itself is not listed.
+    assert_eq!(walk_from(&mut c, "incoming", spec, "FR-005**"), []);
+    assert_eq!(
+        walk_from(&mut c, "incoming", spec, "FR-004**"),
+        calls(&[("001:FR-003", &[24])])
+    );
+    c.shutdown();
+}
+
+#[test]
+fn walk_starts_anywhere_in_an_entity() {
+    let mut c = Client::start(&walk_file(""));
+    let name = |items: &[Value]| -> Vec<String> {
+        let id = |i: &Value| i["name"].as_str().unwrap().split(' ').next().unwrap().to_string();
+        items.iter().map(id).collect()
+    };
+    let tasks = walk_file("specs/001-billing/tasks.md");
+    // On a citation, the entity it names; on plain text, the one around it.
+    assert_eq!(name(&prepare(&mut c, &tasks, "FR-001")), ["001:FR-001"]);
+    assert_eq!(name(&prepare(&mut c, &tasks, "- [ ] T001")), ["001:T001"]);
+    assert_eq!(name(&prepare(&mut c, &tasks, "Store payments")), ["001:T001"]);
+    let spec = walk_file("specs/001-billing/spec.md");
+    assert_eq!(name(&prepare(&mut c, &spec, "a partial refund")), ["001:FR-002"]);
+    assert_eq!(name(&prepare(&mut c, &spec, "The total is")), ["001:US1"]);
+
+    // Two definitions of one entity: the one at the cursor is first.
+    let model = walk_file("specs/001-billing/data-model.md");
+    for (file, needle) in [(&spec, "Payment**"), (&model, "Payment"), (&model, "One transfer")] {
+        let items = prepare(&mut c, file, needle);
+        assert_eq!(name(&items), ["001:Payment", "001:Payment"]);
+        assert_eq!(items[0]["uri"], uri(file), "{needle}");
+        // Both ask the same question.
+        let calls: Vec<_> = items.iter().map(|i| walked(&mut c, "incoming", i)).collect();
+        assert_eq!(calls[0], calls[1]);
+    }
+
+    // No entity, and a reference to nothing.
+    assert_eq!(prepare(&mut c, &model, "Kept for a year"), Vec::<Value>::new());
+    let open = walk_file("specs/002-invoices/spec.md");
+    c.open_text(&open, "- **FR-001**: Cites FR-900\n");
+    let undefined = c.request("textDocument/prepareCallHierarchy", Client::at(&open, 0, 21));
+    assert_eq!(undefined, Value::Null);
+    c.shutdown();
+}
+
+#[test]
+fn walk_outgoing_lists_what_a_text_cites() {
+    let mut c = Client::start(&walk_file(""));
+    let spec = "specs/001-billing/spec.md";
+    let tasks = "specs/001-billing/tasks.md";
+    assert_eq!(
+        walk_from(&mut c, "outgoing", tasks, "T001"),
+        calls(&[("001:US1", &[5]), ("001:FR-001", &[5]), ("001:FR-002", &[5])])
+    );
+    // Every line of the requirement, and the item under it.
+    assert_eq!(
+        walk_from(&mut c, "outgoing", spec, "FR-002**"),
+        calls(&[("001:SC-001", &[22]), ("003:FR-001", &[23])])
+    );
+    // An id range cites what is between its ends.
+    let found = walk_from(&mut c, "outgoing", tasks, "T003");
+    let mut names: Vec<_> = found.iter().map(|(n, _)| n.as_str()).collect();
+    names.sort();
+    assert_eq!(names, ["001:SC-001", "001:SC-002", "001:SC-003", "001:US2"]);
+    // An entity with two texts: each has its own citations.
+    let model = "specs/001-billing/data-model.md";
+    assert_eq!(
+        walk_from(&mut c, "outgoing", model, "Payment"),
+        calls(&[("001:FR-002", &[5])])
+    );
+    assert_eq!(walk_from(&mut c, "outgoing", spec, "Payment**"), []);
+    // To an entity with two definitions: both are listed.
+    assert_eq!(
+        walk_from(&mut c, "outgoing", spec, "FR-001**"),
+        calls(&[("001:Payment", &[19]), ("001:Payment", &[19])])
+    );
+    // Not itself.
+    assert_eq!(
+        walk_from(&mut c, "outgoing", spec, "FR-004**"),
+        calls(&[("001:FR-003", &[25])])
+    );
+    c.shutdown();
+}
+
+#[test]
+fn walk_ends_at_headings_and_code() {
+    let mut c = Client::start(&walk_file(""));
+    let start = prepare(&mut c, &walk_file("specs/001-billing/spec.md"), "FR-001**");
+    let ends: Vec<Value> = walk_step(&mut c, "incoming", &start[0])
+        .iter()
+        .map(|call| call["from"].clone())
+        .filter(|i| i["data"].is_null())
+        .collect();
+    assert_eq!(ends.len(), 2, "a heading and a code file: {ends:?}");
+    for i in &ends {
+        assert_eq!(walk_step(&mut c, "incoming", i), Vec::<Value>::new());
+        assert_eq!(walk_step(&mut c, "outgoing", i), Vec::<Value>::new());
+    }
+    c.shutdown();
+}
+
+#[test]
+fn walk_lists_a_code_file_once() {
+    let root = workspace(
+        "walk-code",
+        &[
+            ("specs/001-a/spec.md", "- **FR-001**: One\n"),
+            ("src/a.ts", "/*\n001:FR-001\n# Not a heading\n001:FR-001\n*/\n"),
+        ],
+    );
+    let mut c = Client::start(&root);
+    let start = prepare(&mut c, &root.join("specs/001-a/spec.md"), "FR-001");
+    assert_eq!(walked(&mut c, "incoming", &start[0]), calls(&[("src/a.ts", &[2, 4])]));
+    c.shutdown();
+}
+
+#[test]
+fn walk_survives_an_edit_between_steps() {
+    let mut c = Client::start(&walk_file(""));
+    let spec = walk_file("specs/001-billing/spec.md");
+    let item = prepare(&mut c, &spec, "FR-002**").remove(0);
+    let text = std::fs::read_to_string(&spec).unwrap();
+    c.open_text(&spec, &format!("\n\n{text}"));
+    let step = |c: &mut Client| walk_step(c, "outgoing", &item);
+    assert_eq!(
+        step(&mut c)[0]["to"]["name"],
+        "001:SC-001 Nine of ten payments take under a minute"
+    );
+    // The entity is gone: the walk ends, without an error.
+    c.change(&spec, 2, "# Feature Specification: Billing\n");
+    assert_eq!(step(&mut c), Vec::<Value>::new());
+    assert_eq!(walk_step(&mut c, "incoming", &item), Vec::<Value>::new());
+    c.shutdown();
+}
+
+#[test]
+fn walk_answers_while_the_first_index_runs() {
+    let mut c = Client::start_indexing(&walk_file(""));
+    let spec = walk_file("specs/001-billing/spec.md");
+    c.open(&spec);
+    // From the open document at least, whether or not the scan is done.
+    let found = walk_from(&mut c, "incoming", "specs/001-billing/spec.md", "FR-001**");
+    assert!(found.contains(&("001:US1".to_string(), vec![7])), "{found:?}");
+    c.shutdown();
+}
+
+/// Story 3: from a feature, by the title of its spec or a namespace.
+#[test]
+fn walk_from_a_feature() {
+    let mut c = Client::start(&walk_file(""));
+    let spec = "specs/003-reports/spec.md";
+    // Each citing item with what it cites, and none from the feature itself.
+    let want = calls(&[
+        ("001:FR-002 The system MUST refund a payment, whatever → FR-001", &[23]),
+        ("002:T002 Print it as 003:FR-002 lays it out → FR-002", &[4]),
+    ]);
+    let full = |c: &mut Client, method: &str, item: &Value| -> Vec<(String, Vec<u64>)> {
+        let end = if method == "incoming" { "from" } else { "to" };
+        let lines = |call: &Value| {
+            let ranges = call["fromRanges"].as_array().unwrap().iter();
+            ranges.map(|r| r["start"]["line"].as_u64().unwrap() + 1).collect()
+        };
+        let calls = walk_step(c, method, item);
+        let name = |call: &Value| call[end]["name"].as_str().unwrap().to_string();
+        calls.iter().map(|call| (name(call), lines(call))).collect()
+    };
+    for (file, needle) in [
+        (spec, "Feature Specification"),
+        ("specs/001-billing/spec.md", "003:"),
+        ("specs/002-invoices/tasks.md", "003:"),
+    ] {
+        let items = prepare(&mut c, &walk_file(file), needle);
+        assert_eq!(items.len(), 1, "{file}");
+        assert_eq!(items[0]["name"], "003-reports Reports");
+        assert_eq!(items[0]["uri"], uri(&walk_file(spec)));
+        assert_eq!(items[0]["selectionRange"]["start"]["line"], 0);
+        assert_eq!(full(&mut c, "incoming", &items[0]), want, "{file}");
+        assert_eq!(full(&mut c, "outgoing", &items[0]), []);
+    }
+
+    // What it cites. FR-002 is cited in spec.md, at its own line.
+    let billing = prepare(&mut c, &walk_file("specs/001-billing/spec.md"), "Feature Spec").remove(0);
+    assert_eq!(
+        full(&mut c, "outgoing", &billing),
+        calls(&[("003:FR-001 A report MUST count what is paid ← FR-002", &[23])])
+    );
+    // T002 is cited in tasks.md, so the place given is the title's.
+    let invoices = prepare(&mut c, &walk_file("specs/002-invoices/spec.md"), "Feature Spec").remove(0);
+    assert_eq!(
+        full(&mut c, "outgoing", &invoices),
+        calls(&[
+            ("001:FR-001 The system MUST store every Payment ← FR-001", &[5]),
+            ("003:FR-002 A report MUST follow the layout of FR-001 ← T002", &[1]),
+        ])
+    );
+    // The code's bare FR-002 is in two features, so it is no one's.
+    assert_eq!(
+        full(&mut c, "incoming", &billing),
+        calls(&[
+            (
+                "002:FR-001 An invoice MUST list the payments of 001:FR-001 → FR-001",
+                &[5]
+            ),
+            ("src/sample.ts → FR-001", &[1]),
+        ])
+    );
+    // Any item goes on as usual, and other headings start nothing.
+    let next = walk_step(&mut c, "incoming", &billing)[0]["from"].clone();
+    assert_eq!(walked(&mut c, "incoming", &next), calls(&[("002:T001", &[3])]));
+    let plan = walk_file("specs/001-billing/plan.md");
+    assert_eq!(prepare(&mut c, &plan, "Implementation Plan"), Vec::<Value>::new());
+    c.shutdown();
+}
+
+/// A bare range in code is no feature's when another defines its ends, even
+/// if only one has an id between them.
+#[test]
+fn walk_from_a_feature_leaves_out_a_range_others_share() {
+    let root = workspace(
+        "walk-range",
+        &[
+            (
+                "specs/001-a/spec.md",
+                "# Spec\n\n- **SC-001**: One\n- **SC-002**: Two\n- **SC-003**: Three\n",
+            ),
+            (
+                "specs/002-b/spec.md",
+                "# Spec\n\n- **SC-001**: One\n- **SC-003**: Three\n",
+            ),
+            ("src/a.ts", "// Checks SC-001 to SC-003\n"),
+            ("src/b.ts", "// Checks 001:SC-001 to 001:SC-003\n"),
+        ],
+    );
+    let mut c = Client::start(&root);
+    let start = prepare(&mut c, &root.join("specs/001-a/spec.md"), "# Spec");
+    let found = walk_step(&mut c, "incoming", &start[0]);
+    let names: Vec<_> = found.iter().map(|f| f["from"]["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["src/b.ts → SC-001, SC-003, SC-002"]);
+    c.shutdown();
+}
+
+#[test]
+fn walk_from_a_namespace_two_features_share() {
+    let root = workspace(
+        "walk-shared",
+        &[
+            (
+                "specs/001-a/spec.md",
+                "# Feature Specification: A\n\n- **FR-001**: One\n",
+            ),
+            ("specs/001-b/spec.md", "Intro\n\n- **FR-001**: Two\n"),
+            (
+                "specs/002-c/plan.md",
+                "# Plan\n\n## Order\n\nAfter 001:FR-001 and 001-b:FR-001.\n",
+            ),
+        ],
+    );
+    let mut c = Client::start(&root);
+    let plan = root.join("specs/002-c/plan.md");
+    let both = prepare(&mut c, &plan, "001:FR-001");
+    let names: Vec<_> = both.iter().map(|i| i["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["001-a A", "001-b"]);
+    // The shared number could mean either: only the full name counts.
+    assert_eq!(walked(&mut c, "incoming", &both[0]), []);
+    let found = walk_step(&mut c, "incoming", &both[1]);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["from"]["name"], "002 plan.md, Order → FR-001");
+    c.shutdown();
+}
+
+/// `<name>/app`, whose `specs` is a link to `<name>/plans/specs`, a repository
+/// of its own.
+#[cfg(unix)]
+fn linked_specs(name: &str) -> (PathBuf, PathBuf) {
+    let top = workspace(
+        name,
+        &[
+            ("app/src/main.ts", "// 001:FR-001 and 001:FR-009\n"),
+            (
+                "plans/specs/001-a/spec.md",
+                "- **FR-001**: Stores samples\n\nSee FR-008.\n",
+            ),
+            ("plans/specs/001-a/tasks.md", "- [ ] T001 Do FR-001\n"),
+        ],
+    );
+    std::os::unix::fs::symlink("../plans/specs", top.join("app/specs")).unwrap();
+    (top.join("app"), top.join("plans"))
+}
+
+#[cfg(unix)]
+#[test]
+fn a_specs_link_joins_code_to_specs_in_another_repository() {
+    let (app, plans) = linked_specs("linked-specs");
+    let code = app.join("src/main.ts");
+    let spec = plans.join("specs/001-a/spec.md");
+    let mut c = Client::start(&app);
+
+    let found = c.definition(&code, 0, 9);
+    assert_eq!(spans(&found, &spec), [(0, 4, 10)], "{found}");
+    // The same document, by its own place and through the link.
+    for named in [&spec, &app.join("specs/001-a/spec.md")] {
+        let refs = c.references(named, 0, 5, false);
+        assert_eq!(refs.as_array().unwrap().len(), 2, "{refs}");
+        assert_eq!(spans(&refs, &code), [(0, 3, 13)]);
+        assert_eq!(spans(&refs, &plans.join("specs/001-a/tasks.md")).len(), 1);
+    }
+    c.settle(Duration::from_millis(200));
+    let undefined = &c.diagnostics[&uri(&code)];
+    assert_eq!(undefined.len(), 1, "{undefined:?}");
+    c.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn diagnostics_follow_the_name_a_linked_document_was_opened_by() {
+    let (app, plans) = linked_specs("linked-diagnostics");
+    let real = uri(&plans.join("specs/001-a/spec.md"));
+    let link = app.join("specs/001-a/spec.md");
+    let mut c = Client::start(&app);
+    assert_eq!(c.wait_diagnostics(&real).len(), 1);
+
+    c.open(&link);
+    assert_eq!(c.wait_diagnostics(&uri(&link)).len(), 1);
+    c.settle(Duration::from_millis(200));
+    assert!(c.diagnostics[&real].is_empty(), "shown twice");
+
+    // The buffer is the document, whichever name a question uses.
+    c.change(&link, 2, "- **FR-001**: Stores samples\n- **FR-008**: New\n");
+    c.settle(Duration::from_millis(200));
+    assert!(c.diagnostics[&uri(&link)].is_empty());
+
+    c.notify(
+        "textDocument/didClose",
+        serde_json::json!({ "textDocument": { "uri": uri(&link) } }),
+    );
+    c.settle(Duration::from_millis(200));
+    assert_eq!(c.diagnostics[&real].len(), 1, "back to what is on disk");
+    assert!(c.diagnostics[&uri(&link)].is_empty());
+    c.shutdown();
+}

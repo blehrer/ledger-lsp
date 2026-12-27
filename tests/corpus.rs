@@ -9,11 +9,15 @@
 //! Without the corpus, or in a debug build (minutes instead of seconds), these
 //! tests skip, unless `LEDGER_REQUIRE_CORPUS=1`, which `test:corpus` sets.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use ledger_lsp::check;
-use ledger_lsp::syntax::{FileRole, Key, Kind, Role};
-use ledger_lsp::workspace::{Feature, Resolution, Workspace};
+use ledger_lsp::lsp::{Position, Range};
+use ledger_lsp::related;
+use ledger_lsp::syntax::{FileRole, Key, Kind, Role, key_of_id};
+use ledger_lsp::walk::{self, Node};
+use ledger_lsp::workspace::{EntityId, Feature, Resolution, Workspace};
 
 fn corpus(name: &str) -> Option<PathBuf> {
     let required = std::env::var_os("LEDGER_REQUIRE_CORPUS").is_some();
@@ -583,6 +587,46 @@ fn queries_match_the_server_on_sampled_references() {
     }
 }
 
+/// `ledger-lsp refs` parses only the code that may cite the id it is asked
+/// about. The citations it finds are those of an index of the whole project.
+#[test]
+fn refs_find_the_code_citations_a_whole_index_finds() {
+    let mut asked = 0;
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let root = root.canonicalize().unwrap();
+        let specs = root.join("specs");
+        let whole = index(&root);
+        let mut cited: Vec<_> = whole
+            .paths()
+            .filter(|p| !p.starts_with(&specs))
+            .flat_map(|p| whole.refs(p).map(|r| r.key.clone()))
+            .collect();
+        cited.sort();
+        cited.dedup();
+        for key in cited.iter().step_by((cited.len() / 8).max(1)) {
+            let mut defs: Vec<_> = whole
+                .paths_in_root(&specs)
+                .flat_map(|p| whole.defs(p).map(move |d| (p, d)))
+                .filter(|(_, d)| d.key == *key)
+                .map(|(p, d)| (p.to_path_buf(), d.range.start))
+                .collect();
+            defs.sort_by(|a, b| a.0.cmp(&b.0));
+            let Some((path, at)) = defs.first() else { continue };
+            let part = ledger_lsp::server::scan_for(&root, &specs, &[key.clone()].into());
+            assert_eq!(
+                part.references(path, *at, true),
+                whole.references(path, *at, true),
+                "{name}: {} of {}",
+                key.display(),
+                path.display()
+            );
+            asked += 1;
+        }
+    }
+    eprintln!("{asked} ids asked");
+}
+
 /// Spec 004 FR-016: every definition is found by the name symbol search gives it.
 #[test]
 fn symbol_search_finds_every_definition_by_its_name() {
@@ -602,5 +646,272 @@ fn symbol_search_finds_every_definition_by_its_name() {
                 );
             }
         }
+    }
+}
+
+/// Every entity of a repository, with its definitions' files.
+fn entities(ws: &Workspace) -> Vec<(EntityId, Vec<(PathBuf, u32)>)> {
+    let mut out = Vec::new();
+    for f in ws.features() {
+        for key in f.keys() {
+            let defs = ws.defs_of(&f.dir, key).iter();
+            let places = defs.map(|d| (d.path.clone(), d.def.range.start.line)).collect();
+            out.push(((f.dir.clone(), key.clone()), places));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Spec 005 SC-001 and SC-002. One step of "what cites it" holds the citations
+/// find-references gives, apart from an entity's citations of itself; and one
+/// entity is listed as citing another exactly when that one is listed as cited.
+#[test]
+fn walk_agrees_with_references_and_with_itself() {
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root);
+        let entities = entities(&ws);
+        assert!(!entities.is_empty(), "{name}: no entities");
+        let (mut incoming, mut outgoing) = (BTreeSet::new(), BTreeSet::new());
+        for (id, places) in &entities {
+            let steps = walk::citing(&ws, id);
+            let mut got: Vec<_> = steps
+                .iter()
+                .flat_map(|s| s.citations.iter().map(|(p, r)| (p.clone(), r.start, r.end)))
+                .collect();
+            got.sort();
+            let own = |p: &Path, line: u32| {
+                let at = walk::start(&ws, p, Position::new(line, 0));
+                at.first().is_some_and(|i| {
+                    i.path == p
+                        && i.node == Node::Entity(id.clone())
+                        && i.range.start.line <= line
+                        && line <= i.range.end.line
+                })
+            };
+            let (path, line) = &places[0];
+            let def = ws.defs_of(&id.0, &id.1).iter().find(|d| d.path == *path).unwrap();
+            let at = Position::new(*line, def.def.range.start.character);
+            let mut want: Vec<_> = ws
+                .references(path, at, false)
+                .into_iter()
+                .filter(|(p, r)| !own(p, r.start.line))
+                .map(|(p, r)| (p, r.start, r.end))
+                .collect();
+            want.sort();
+            if got != want {
+                got.retain(|x| !want.contains(x));
+                panic!(
+                    "{name}: what cites {id:?}: wrongly {got:#?}, or fewer than {}",
+                    want.len()
+                );
+            }
+            for s in steps {
+                if let Node::Entity(from) = s.item.node {
+                    incoming.insert((from, id.clone()));
+                }
+            }
+            for d in ws.defs_of(&id.0, &id.1) {
+                for s in walk::cited(&ws, d) {
+                    let Node::Entity(to) = s.item.node else {
+                        panic!("{name}: {id:?} cites something that is no entity")
+                    };
+                    outgoing.insert((id.clone(), to));
+                }
+            }
+        }
+        let one_way: Vec<_> = incoming.symmetric_difference(&outgoing).take(5).collect();
+        assert!(one_way.is_empty(), "{name}: listed in one direction only: {one_way:#?}");
+        eprintln!("{name}: {} entities, {} pairs", entities.len(), incoming.len());
+    }
+}
+
+/// Spec 005 FR-013: a feature's walk holds the certain citations that the
+/// walks of its entities hold, without those inside it, in both directions.
+#[test]
+fn walk_from_a_feature_agrees_with_its_entities() {
+    let mut cited_from_outside = 0;
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root);
+        let all = entities(&ws);
+        for f in ws.features() {
+            let mut want: BTreeSet<(PathBuf, Position)> = BTreeSet::new();
+            for id in all.iter().map(|(id, _)| id).filter(|(dir, _)| *dir == f.dir) {
+                // A bare id in code can match other features too.
+                let certain = |p: &Path, r: &Range| {
+                    // An id between the ends of a range is cited where that starts.
+                    let mut refs = ws.refs(p).filter(|x| x.range.start == r.start);
+                    refs.any(|x| {
+                        let found = Workspace::symbols(&ws.resolve(p, x), &x.key);
+                        found.iter().all(|(dir, _)| *dir == f.dir)
+                    })
+                };
+                for s in walk::citing(&ws, id) {
+                    let outside = s.citations.into_iter().filter(|(p, _)| !p.starts_with(&f.dir));
+                    let kept = outside.filter(|(p, r)| certain(p, r));
+                    want.extend(kept.map(|(p, r)| (p, r.start)));
+                }
+            }
+            let (steps, _) = walk::citing_feature(&ws, &f.dir);
+            let places = |steps: &[walk::Step]| -> BTreeSet<(PathBuf, Position)> {
+                let all = steps.iter().flat_map(|s| s.citations.iter());
+                all.map(|(p, r)| (p.clone(), r.start)).collect()
+            };
+            assert_eq!(places(&steps), want, "{name}: what cites {}", f.name);
+            cited_from_outside += usize::from(!want.is_empty());
+
+            // Each entity that cites into `f` is in the walk of its own
+            // feature, in the other direction.
+            for s in &steps {
+                let Node::Entity((from, _)) = &s.item.node else {
+                    continue;
+                };
+                let back = places(&walk::cited_by_feature(&ws, from).0);
+                for (p, r) in &s.citations {
+                    assert!(
+                        back.contains(&(p.clone(), r.start)),
+                        "{name}: {} to {}",
+                        s.item.name,
+                        f.name
+                    );
+                }
+            }
+        }
+    }
+    eprintln!("{cited_from_outside} features cited from outside");
+}
+
+/// Spec 005 SC-004: a citation belongs to the item a reader says it does.
+#[test]
+fn walk_gold_containing_items() {
+    let (mut checked, mut wrong) = (0usize, Vec::new());
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root);
+        for entry in include_str!("corpus/walk-gold.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+        {
+            let [repo, path, line, col, want] = entry.split('\t').collect::<Vec<_>>()[..] else {
+                panic!("not five columns: {entry}");
+            };
+            if repo != name {
+                continue;
+            }
+            checked += 1;
+            let at = Position::new(line.parse::<u32>().unwrap() - 1, col.parse::<u32>().unwrap() - 1);
+            let path = root.join(path);
+            assert!(ws.refs(&path).any(|r| r.range.start == at), "no citation at {entry}");
+            let item = walk::containing(&ws, &path, Range::new(at, at)).unwrap();
+            let got = match &item.node {
+                Node::Entity((_, key)) => key.display(),
+                _ => format!("#{}", item.selection.start.line + 1),
+            };
+            // Ids compare by value: `T01704` is the task `T1704`.
+            if key_of_id(want).map_or(want.to_string(), |k| k.display()) != got {
+                wrong.push(format!("{entry}: got {got}"));
+            }
+        }
+    }
+    assert!(wrong.len() * 50 <= checked, "{} of {checked}: {wrong:#?}", wrong.len());
+}
+
+/// Spec 006, SC-001 and SC-002: how many of the lines known to depend on an
+/// item are listed first. The score was chosen on the first two sets and then
+/// judged on the third, which SC-002 asks 35 of (research R11). The numbers for
+/// the second and third are what they gave, so that the score gets no worse.
+#[test]
+fn related_places_are_found() {
+    let gold = include_str!("corpus/related-gold.txt");
+    let (third, seen) = gold.split_once("# The second set").unwrap();
+    let (second, first) = seen.split_once("# The first set").unwrap();
+    let mut missed = vec![];
+    for (set, name, top20, top50) in [
+        (first, "first", 19, 29),
+        (second, "second", 45, 57),
+        (third, "third", 39, 57),
+    ] {
+        let mut known: BTreeMap<[&str; 3], Vec<(&str, u32)>> = BTreeMap::new();
+        for entry in set.lines().filter(|l| l.contains('\t') && !l.starts_with('#')) {
+            let [repo, feature, item, path, line] = entry.split('\t').collect::<Vec<_>>()[..] else {
+                panic!("not five columns: {entry}");
+            };
+            let at = (path, line.parse::<u32>().unwrap() - 1);
+            known.entry([repo, feature, item]).or_default().push(at);
+        }
+        let (mut ranks, mut report) = (vec![], String::new());
+        for ([repo, feature, item], lines) in known {
+            let root = match repo {
+                "ledger-lsp" => Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/related-first"),
+                _ => match corpus(repo) {
+                    Some(root) => root,
+                    None => return,
+                },
+            };
+            let ws = index(&root.join("specs"));
+            let f = ws.features().find(|f| &*f.name == feature).unwrap();
+            let ids = ws.ids(f);
+            let d = ids
+                .iter()
+                .find(|d| ws.local_id(d) == item || d.def.key.display() == item);
+            let d = d.unwrap_or_else(|| panic!("no {item} in {feature}"));
+            let start = Node::Entity((d.feature.clone(), d.def.key.clone()));
+            let (places, _) = related::related(&ws, &start, 50);
+            let rank = |(path, line): &(&str, u32)| {
+                let at = Range::new(Position::new(*line, 0), Position::new(*line, 0));
+                // `None` for a grammar file, which is not searched.
+                let holds = walk::containing(&ws, &root.join(path), at)?;
+                let same = |i: &walk::Item| i.path == holds.path && i.range == holds.range;
+                places.iter().position(|p| same(&p.item)).map(|r| r + 1)
+            };
+            let found: Vec<Option<usize>> = lines.iter().map(rank).collect();
+            report += &format!("\n  {feature} {item}: {found:?}");
+            ranks.extend(found);
+        }
+        let within = |n| ranks.iter().flatten().filter(|r| **r <= n).count();
+        let (got20, got50) = (within(20), within(50));
+        let line = format!("{name} set, of {}: {got20} in 20, {got50} in 50{report}", ranks.len());
+        eprintln!("{line}");
+        if got20 < top20 || got50 < top50 {
+            missed.push(line);
+        }
+    }
+    assert!(missed.is_empty(), "{}", missed.join("\n"));
+}
+
+/// Spec 006, SC-003: no listed place cites the entity it is listed for, and
+/// none is the entity's own text. Every 20th entity: all 9,864 take minutes,
+/// and passed on 2026-12-27.
+#[test]
+fn no_related_place_cites_its_start() {
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root.join("specs"));
+        let ids: Vec<EntityId> = {
+            let defs = ws.features().flat_map(|f| ws.ids(f));
+            let ids: BTreeSet<EntityId> = defs.map(|d| (d.feature.clone(), d.def.key.clone())).collect();
+            ids.into_iter().step_by(20).collect()
+        };
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()) {
+                s.spawn(|| {
+                    while let Some(id) = ids.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                        let root = &ws.feature_at(&id.0.to_string_lossy()).unwrap().root;
+                        let cited = ws.citations(root, &[id.clone()].into());
+                        let cited: BTreeSet<_> = cited.iter().map(|c| (&*c.path, c.range.start.line)).collect();
+                        for p in related::related(&ws, &Node::Entity(id.clone()), 20).0 {
+                            assert_ne!(p.item.node, Node::Entity(id.clone()));
+                            let at = (&*p.item.path, p.range.start.line);
+                            assert!(!cited.contains(&at), "{id:?} is cited at {at:?}");
+                            assert!(!p.reasons.is_empty());
+                        }
+                    }
+                });
+            }
+        });
+        eprintln!("{name}: {} entities", ids.len());
     }
 }

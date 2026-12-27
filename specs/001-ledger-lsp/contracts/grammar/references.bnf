@@ -32,6 +32,14 @@ digit           ::= [0-9]
 /* defined in the same feature; qualified, they must be one identifier.      */
 entity-name     ::= [A-Z] [A-Za-z0-9_]*
 
+/* Two ascending ids of one kind, with the same namespace or both without,   */
+/* also cite every id between them (US1 to US3 cites US2). Only the two ends */
+/* are references that must resolve: what lies between may have gaps.        */
+range-ref       ::= reference range-separator reference
+range-separator ::= markup* (ws* ("-" | "–" | "…" | ".." | "...") ws*
+                    | ws+ ("to" | "through") ws+) markup*
+markup          ::= "`" | "*"
+
 /* An id directly followed by "-" and a digit is the prefix of a larger id  */
 /* (US-021-001, FR-001-legacy) and is not a reference.                       */
 id-context      ::= [^-] | "-" [^0-9]

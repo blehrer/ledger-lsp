@@ -6,9 +6,14 @@ spec-document     ::= title-line? (story-heading | requirement-item
 title-line        ::= "# Feature Specification:" ws* feature-name eol
 feature-name      ::= [^\n]*
 
-/* "### User Story 1 - Browse albums (Priority: P1)" defines US1.            */
-story-heading     ::= indent ("##" | "###" | "####") ws+ "User Story" ws+
-                      story-tag ws* story-title? eol
+/* "### User Story 1 - Browse albums (Priority: P1)" defines US1, as do      */
+/* "### US1 - Browse albums" and "### US1 (P1) — Browse albums". After an id  */
+/* the title must follow a separator and not begin with another story-id:    */
+/* "### US1 Validation" and "### US1-US3: Shared" define nothing.             */
+story-heading     ::= indent ("##" | "###" | "####") ws+
+                      (story-phrase | story-id (ws* story-note)?)
+                      ws* story-title? eol
+story-note        ::= "(" [^)\n]* ")"
 story-title       ::= ("-" | "–" | "—" | ":") ws* [^\n]*
 
 /* "- **FR-001**: System MUST ..." defines FR-001, as do a heading           */

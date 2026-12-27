@@ -74,6 +74,74 @@ p.context = { includeDeclaration = false }
 local refs = request('textDocument/references', p) or {}
 check('references of FR-002 span five files', #refs == 5, refs)
 
+-- The citation walk (spec 005), with Neovim's own command and quickfix list.
+-- A step leaves the cursor on the citation; `^` moves it to the item that
+-- cites, so the next step goes on from there.
+local function incoming()
+  vim.fn.setqflist({}, 'r', { title = 'none', items = {} })
+  vim.lsp.buf.incoming_calls()
+  vim.wait(5000, function() return vim.fn.getqflist({ title = 0 }).title == 'LSP call hierarchy' end, 20)
+  vim.cmd.cclose()
+  local names = {}
+  for _, item in ipairs(vim.fn.getqflist()) do names[#names + 1] = item.text end
+  return names
+end
+vim.cmd.edit(repo .. '/tests/walk/specs/001-billing/spec.md')
+vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+find('FR-001**')
+local step
+local function citing(name)
+  for i, n in ipairs(step) do
+    if vim.startswith(n, name .. ' ') then return i end
+  end
+end
+-- The first index of this second workspace may still be running.
+vim.wait(10000, function()
+  step = incoming()
+  return citing('002:FR-001') ~= nil
+end, 100)
+check('what cites 001:FR-001 includes 002:FR-001', citing('002:FR-001') ~= nil, step)
+if citing('002:FR-001') then
+  vim.cmd('silent cc ' .. citing('002:FR-001'))
+  vim.cmd.normal({ '^', bang = true })
+  vim.wait(5000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+  step = incoming()
+  check('a second step reaches 002:T001', vim.deep_equal(step, { '002:T001 Build the list for FR-001' }), step)
+end
+-- From a whole feature: the title of its spec.
+vim.cmd.edit(repo .. '/tests/walk/specs/003-reports/spec.md')
+vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+step = incoming()
+check('what cites feature 003 is in the other two', #step == 2
+  and vim.startswith(step[1], '001:FR-002 ') and vim.endswith(step[1], '→ FR-001')
+  and vim.startswith(step[2], '002:T002 ') and vim.endswith(step[2], '→ FR-002'), step)
+
+-- Specs in a repository of their own, behind a link named specs.
+local top = vim.uv.fs_realpath(vim.fn.fnamemodify(vim.fn.tempname(), ':h')) .. '/apart'
+vim.fn.mkdir(top .. '/app/src', 'p')
+vim.fn.mkdir(top .. '/app/.git', 'p')
+vim.fn.mkdir(top .. '/plans/specs/001-a', 'p')
+vim.fn.writefile({ '- **FR-001**: Stores samples' }, top .. '/plans/specs/001-a/spec.md')
+vim.fn.writefile({ '// 001:FR-001' }, top .. '/app/src/main.ts')
+vim.uv.fs_symlink('../plans/specs', top .. '/app/specs')
+vim.cmd.cd(top .. '/app')
+vim.cmd.edit('specs/001-a/spec.md')
+vim.wait(10000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' }) > 0 end, 50)
+local linked = vim.lsp.get_clients({ bufnr = 0, name = 'ledger_lsp' })[1]
+check('a linked spec belongs to the project in the working directory',
+  linked and linked.root_dir == top .. '/app', linked and linked.root_dir)
+find('FR-001')
+local cited = vim.tbl_extend('force', at(), { context = { includeDeclaration = false } })
+local apart = {}
+vim.wait(10000, function()
+  apart = request('textDocument/references', cited) or {}
+  return #apart > 0
+end, 100)
+check('references from a linked spec include the code',
+  #apart == 1 and vim.uri_to_fname(apart[1].uri) == top .. '/app/src/main.ts', apart)
+vim.cmd.cd(repo)
+
 -- Completion: typed keys only run in Neovim's main loop, which this script
 -- holds, so a second Neovim with the same config does the typing over RPC.
 local child = vim.fn.jobstart({ vim.v.progpath, '--embed', '--headless', '-u', repo .. '/editors/nvim/test/init.lua' }, { rpc = true })

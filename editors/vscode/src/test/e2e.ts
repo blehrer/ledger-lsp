@@ -62,6 +62,31 @@ export async function run(): Promise<void> {
     JSON.stringify(symbols));
   console.log('ok   symbol');
 
+  // The citation walk (spec 005): what cites a requirement, then what cites
+  // that. The names are the only thing asked for on the way.
+  const [start] = await vscode.commands.executeCommand<vscode.CallHierarchyItem[]>(
+    'vscode.prepareCallHierarchy', spec.uri, positionOf(spec, 'FR-002'));
+  const citing = async (item: vscode.CallHierarchyItem, name: string) => {
+    const calls = await vscode.commands.executeCommand<vscode.CallHierarchyIncomingCall[]>(
+      'vscode.provideIncomingCalls', item);
+    const call = calls.find((c) => c.from.name.startsWith(name));
+    assert.ok(call, `${name} not in ${JSON.stringify(calls.map((c) => c.from.name))}`);
+    return call.from;
+  };
+  const task = await citing(start, '001:T002 ');
+  await citing(task, 'code/sample.ts');
+  console.log('ok   citation walk of two steps');
+
+  // From a whole feature: the title of its spec.
+  const [feature] = await vscode.commands.executeCommand<vscode.CallHierarchyItem[]>(
+    'vscode.prepareCallHierarchy', spec.uri, new vscode.Position(0, 0));
+  assert.ok(feature.name.startsWith('001-photo-albums'), feature.name);
+  const outside = await vscode.commands.executeCommand<vscode.CallHierarchyIncomingCall[]>(
+    'vscode.provideIncomingCalls', feature);
+  const names = outside.map((c) => c.from.name);
+  assert.ok(names.length > 0 && names.every((n) => n.includes('→') && !n.startsWith('001')), JSON.stringify(names));
+  console.log('ok   citation walk from a feature');
+
   // Completion through the editor's own suggest widget: type a prefix,
   // open the widget, accept the first item. The edit is never saved.
   const sharing = await vscode.workspace.openTextDocument(path.join(repo, 'tests/fixtures/specs/002-sharing/spec.md'));

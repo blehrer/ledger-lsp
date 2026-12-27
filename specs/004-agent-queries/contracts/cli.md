@@ -32,7 +32,7 @@ Each query answers what the server answers for an unsaved document in
 | Command | Server request | Answer |
 | --- | --- | --- |
 | `def` | `textDocument/definition` | the definition's locations, each with its first line |
-| `refs` | `textDocument/references`, declaration included | every citing location, with its line's text |
+| `refs` | `textDocument/references`, declaration included | every citing location, in Markdown and in the code files of spec 003, with its line's text |
 | `hover` | `textDocument/hover` | the hover text, as Markdown |
 | `complete` | `textDocument/completion` | items in `sortText` order: label, then the feature and the definition's first line |
 | `ids` | none | each id `FEATURE` defines, in id order, with its kind, its definition's first line and location |

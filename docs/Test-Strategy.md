@@ -59,7 +59,7 @@ input can reach) or the dead code described above.
 ## Evals
 
 The [agent benchmark](../bench/agents/README.md) is separate: it measures coding
-agents with and without ledger-lsp, runs by hand and is graded by a person.
+agents with and without ledger-lsp, runs by hand and is graded against answer keys.
 
 The corpus eval is the eval: deterministic checks only, with no model judge,
 and the committed snapshot is the control arm. A change to recognition

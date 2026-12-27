@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use tokio::sync::Mutex;
@@ -10,18 +11,19 @@ use tower_lsp_server::jsonrpc::{Error, ErrorCode, Result};
 use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 
 use crate::lsp::*;
-use crate::syntax::{FileRole, Kind};
-use crate::workspace::{Loc, Workspace, classify, classify_with, is_specs_root};
+use crate::syntax::{self, FileRole, Key, Kind};
+use crate::walk::{self, Item, Node, Step};
+use crate::workspace::{File, Loc, Workspace, classify, classify_with, real_path, specs_root};
 
 /// What handlers share. Cloned into the task that runs the first scan.
 #[derive(Clone)]
 pub struct Backend {
     client: Client,
     state: Arc<RwLock<State>>,
-    /// What was last published per file, so unchanged sets are not resent.
+    /// What was last published per document, so unchanged sets are not resent.
     /// Held while diagnostics are computed and sent, so that of two edits the
     /// later one's diagnostics always arrive last.
-    published: Arc<Mutex<HashMap<PathBuf, Vec<Diagnostic>>>>,
+    published: Arc<Mutex<HashMap<Uri, Vec<Diagnostic>>>>,
 }
 
 #[derive(Default)]
@@ -29,6 +31,9 @@ struct State {
     ws: Workspace,
     roots: Vec<PathBuf>,
     open: HashSet<PathBuf>,
+    /// How the client names an open document that it reached through a linked
+    /// `specs/`. The index knows the document by its real path.
+    linked: HashMap<PathBuf, Uri>,
     watch_dynamic: bool,
     /// The client shows `CompletionItem.labelDetails`.
     label_details: bool,
@@ -47,6 +52,8 @@ struct Changed {
     /// A definition or a feature changed, so every file under the same
     /// `specs/` root is re-checked, not only `paths`.
     defs: bool,
+    /// A name of a document that the client no longer uses.
+    closed: Option<Uri>,
 }
 
 impl State {
@@ -83,7 +90,7 @@ impl State {
 fn reload(ws: &mut Workspace, roots: &[PathBuf], p: &Path) -> bool {
     // Markdown under a `specs/` directory is indexed wherever it is.
     let wanted = |text: &str| match classify(p) {
-        Some(loc) if is_code(&loc) => is_stored(&loc, text) && walks_to(roots, p),
+        Some(loc) if is_code(&loc) => is_stored(&loc, text) && walks_to(roots, &loc.root, p),
         loc => loc.is_some(),
     };
     match std::fs::read_to_string(p) {
@@ -134,7 +141,7 @@ fn internal_error(method: &str) -> Error {
 }
 
 fn path_of(uri: &Uri) -> Option<PathBuf> {
-    uri.to_file_path().map(|p| p.into_owned())
+    uri.to_file_path().map(|p| real_path(&p))
 }
 
 fn location(p: &Path, range: Range) -> Option<Location> {
@@ -145,8 +152,54 @@ fn locations(found: Vec<(PathBuf, Range)>) -> Vec<Location> {
     found.into_iter().filter_map(|(p, r)| location(&p, r)).collect()
 }
 
-/// The files under `root` that the index may read, honoring `.gitignore`. With
-/// `target`, only the way to that file.
+fn symbol_kind(kind: Kind) -> SymbolKind {
+    match kind {
+        Kind::Entity => SymbolKind::CLASS,
+        _ => SymbolKind::KEY,
+    }
+}
+
+/// An item of the citation walk (specs/005-citation-walk/contracts/walk.md).
+/// `data` names the entity, so that an edit before the next step does not
+/// lose it; without it the walk ends.
+fn hierarchy_item(i: Item) -> Option<CallHierarchyItem> {
+    let (kind, data) = match &i.node {
+        Node::Entity((feature, key)) => {
+            let data = serde_json::json!({ "feature": feature.to_string_lossy(), "id": key.display() });
+            (symbol_kind(key.kind), Some(data))
+        }
+        Node::Feature(dir) => {
+            let data = serde_json::json!({ "feature": dir.to_string_lossy() });
+            (SymbolKind::MODULE, Some(data))
+        }
+        Node::Section => (SymbolKind::STRING, None),
+        Node::Code => (SymbolKind::FILE, None),
+    };
+    Some(CallHierarchyItem {
+        name: i.name,
+        kind,
+        tags: None,
+        detail: Some(i.detail),
+        uri: Uri::from_file_path(&i.path)?,
+        range: i.range,
+        selection_range: i.selection,
+        data,
+    })
+}
+
+/// The entity that an item sent by [`hierarchy_item`] stands for.
+fn node_of(ws: &Workspace, item: &CallHierarchyItem) -> Option<Node> {
+    let data = item.data.as_ref()?;
+    let feature = ws.feature_at(data["feature"].as_str()?)?;
+    let Some(id) = data["id"].as_str() else {
+        return Some(Node::Feature(feature.dir.clone()));
+    };
+    let key = feature.keys().find(|k| k.display() == id)?;
+    Some(Node::Entity((feature.dir.clone(), key.clone())))
+}
+
+/// The files under `root` that the index may read, honoring `.gitignore`, and
+/// the links named `specs`. With `target`, only the way to that file.
 fn walk(root: &Path, target: Option<&Path>) -> impl Iterator<Item = PathBuf> {
     let target = target.map(Path::to_path_buf);
     ignore::WalkBuilder::new(root)
@@ -157,16 +210,26 @@ fn walk(root: &Path, target: Option<&Path>) -> impl Iterator<Item = PathBuf> {
         })
         .build()
         .flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .filter(|e| {
+            e.file_type()
+                .is_some_and(|t| t.is_file() || t.is_symlink() && e.file_name() == "specs")
+        })
         .map(ignore::DirEntry::into_path)
 }
 
 /// Whether the scan of `roots` reaches `p`, which ignore files can prevent.
-fn walks_to(roots: &[PathBuf], p: &Path) -> bool {
-    roots
+/// `specs` is the directory that `p` cites, which the scan also reads when it
+/// is outside every root.
+fn walks_to(roots: &[PathBuf], specs: &Path, p: &Path) -> bool {
+    let mut around = roots
         .iter()
+        .map(PathBuf::as_path)
         .filter(|r| p.starts_with(r))
-        .any(|r| walk(r, Some(p)).next().is_some())
+        .peekable();
+    let outside = around.peek().is_none() && p.starts_with(specs);
+    around
+        .chain(outside.then_some(specs))
+        .any(|r| walk(r, Some(p)).any(|found| found == p))
 }
 
 /// Indexes the SpecKit documents under `root` and the code files that cite
@@ -174,37 +237,124 @@ fn walks_to(roots: &[PathBuf], p: &Path) -> bool {
 /// returned messages name each one.
 ///
 /// If `root` is a part of a project (`packages/web`), the `specs/` directory
-/// its code cites is above it, and is indexed too.
+/// its code cites is above it, and is indexed too. So is one that a link
+/// named `specs` leads to.
 pub fn scan(ws: &mut Workspace, root: &Path) -> Vec<String> {
+    scan_once(ws, root, &mut BTreeSet::from([root.into()]))
+}
+
+/// [`scan`], for a `root` that is in `seen`: links can lead back to it.
+fn scan_once(ws: &mut Workspace, root: &Path, seen: &mut BTreeSet<Arc<Path>>) -> Vec<String> {
     let mut failed = Vec::new();
     let mut outside: BTreeSet<Arc<Path>> = BTreeSet::new();
     // Each directory is asked once, however many files are under it.
-    let mut known: HashMap<PathBuf, bool> = HashMap::new();
-    let mut is_root = |dir: &Path| {
-        if let Some(&known) = known.get(dir) {
-            return known;
+    let mut known: HashMap<PathBuf, Option<Arc<Path>>> = HashMap::new();
+    let mut root_at = |dir: &Path| {
+        if let Some(known) = known.get(dir) {
+            return known.clone();
         }
-        let found = is_specs_root(dir);
-        known.insert(dir.to_path_buf(), found);
+        let found = specs_root(dir);
+        known.insert(dir.to_path_buf(), found.clone());
         found
     };
+    let mut found: Vec<(PathBuf, Loc)> = Vec::new();
     for p in walk(root, None) {
-        if let Some(loc) = classify_with(&p, &mut is_root)
-            && let Ok(text) = std::fs::read_to_string(&p)
-            && is_stored(&loc, &text)
-        {
-            if let Err(panic) = guard(|| ws.update(&p, &text)) {
-                failed.push(format!("ledger-lsp skipped {}: {panic}", p.display()));
+        if p.file_name().is_some_and(|n| n == "specs") {
+            if let Some(real) = root_at(&p)
+                && (*real == *p || !real.starts_with(root))
+            {
+                outside.insert(real);
             }
-            if is_code(&loc) && !loc.root.starts_with(root) && !root.starts_with(&loc.root) {
-                outside.insert(loc.root);
+            continue;
+        }
+        if let Some(loc) = classify_with(&p, &mut root_at) {
+            found.push((p, loc));
+        }
+    }
+    for ((p, loc), file) in found.iter().zip(parse_all(&found)) {
+        match file {
+            Ok(None) => continue,
+            Ok(Some(file)) => {
+                ws.insert(p, file);
             }
+            Err(panic) => failed.push(format!("ledger-lsp skipped {}: {panic}", p.display())),
+        }
+        if is_code(loc) && !loc.root.starts_with(root) && !root.starts_with(&loc.root) {
+            outside.insert(loc.root.clone());
         }
     }
     for specs in outside {
-        failed.extend(scan(ws, &specs));
+        if seen.insert(specs.clone()) {
+            failed.extend(scan_once(ws, &specs, seen));
+        }
     }
     failed
+}
+
+/// Reads and parses `files` on every core, in their order: `None` for one that
+/// is not read or not stored, and the message of a parse that panics.
+fn parse_all(files: &[(PathBuf, Loc)]) -> Vec<std::result::Result<Option<File>, String>> {
+    let parse = |(p, loc): &(PathBuf, Loc)| {
+        let text = std::fs::read_to_string(p).ok().filter(|t| is_stored(loc, t));
+        text.map_or(Ok(None), |text| guard(|| File::parse(p, &text)))
+    };
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut done = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            let Some(file) = files.get(i) else { return done };
+            done.push((i, parse(file)));
+        }
+    };
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let mut parsed = std::thread::scope(|s| {
+        let each: Vec<_> = (0..threads.min(files.len())).map(|_| s.spawn(work)).collect();
+        let joined = each
+            .into_iter()
+            .map(|t| t.join().expect("a parse that panics is caught"));
+        joined.flatten().collect::<Vec<_>>()
+    });
+    parsed.sort_unstable_by_key(|(i, _)| *i);
+    parsed.into_iter().map(|(_, file)| file).collect()
+}
+
+/// An index of `specs`, a directory under `project`, and of the code files
+/// outside it that may cite `key`. Those define nothing and only this key is
+/// asked for, so the rest are not worth parsing. The two parts share nothing
+/// until they are joined, so each has a thread.
+pub fn scan_for(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Workspace {
+    std::thread::scope(|s| {
+        let code = s.spawn(|| scan_citing_code(project, specs, keys));
+        let mut ws = Workspace::new();
+        scan(&mut ws, specs);
+        ws.add_code(code.join().expect("a file whose parse panics is left out"));
+        ws
+    })
+}
+
+pub fn scan_citing_code(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Workspace {
+    let mut ws = Workspace::new();
+    let mut known: HashMap<PathBuf, Option<Arc<Path>>> = HashMap::new();
+    let mut root_at = |dir: &Path| {
+        known
+            .entry(dir.to_path_buf())
+            .or_insert_with(|| specs_root(dir))
+            .clone()
+    };
+    for p in walk(project, None).filter(|p| !p.starts_with(specs)) {
+        if let Some(loc) = classify_with(&p, &mut root_at)
+            && is_code(&loc)
+            && *loc.root == *specs
+            && let Ok(text) = std::fs::read_to_string(&p)
+            && is_stored(&loc, &text)
+            && syntax::may_cite(&text, keys)
+            && let Err(panic) = guard(|| ws.update(&p, &text))
+        {
+            eprintln!("ledger-lsp skipped {}: {panic}", p.display());
+        }
+    }
+    ws
 }
 
 impl Backend {
@@ -240,8 +390,9 @@ impl Backend {
         }
     }
 
-    /// The diagnostics of every file `changed` can have affected.
-    fn diagnose(&self, changed: &Changed) -> Vec<(PathBuf, Vec<Diagnostic>)> {
+    /// The diagnostics of every file `changed` can have affected, under the
+    /// name the client has for it.
+    fn diagnose(&self, changed: &Changed) -> Vec<(Uri, Vec<Diagnostic>)> {
         let st = read(&self.state);
         if !st.scanned {
             return vec![];
@@ -256,10 +407,19 @@ impl Backend {
             paths.extend(roots.iter().flat_map(|r| st.ws.paths_in_root(r)));
         }
         // A file that left the index has no diagnostics.
-        paths
-            .into_iter()
-            .map(|p| (p.to_path_buf(), st.ws.diagnostics(p)))
-            .collect()
+        let mut sets: Vec<_> = changed.closed.iter().map(|uri| (uri.clone(), vec![])).collect();
+        for p in paths {
+            let named = st.linked.get(p).cloned();
+            let real = Uri::from_file_path(p);
+            // One document must not show its problems under two names.
+            if let (Some(_), Some(real)) = (&named, &real) {
+                sets.push((real.clone(), vec![]));
+            }
+            if let Some(uri) = named.or(real) {
+                sets.push((uri, st.ws.diagnostics(p)));
+            }
+        }
+        sets
     }
 
     /// Publishes the diagnostics that differ from what was last published.
@@ -271,17 +431,15 @@ impl Backend {
         else {
             return;
         };
-        for (p, d) in sets {
-            if published.get(&p).map_or(d.is_empty(), |old| *old == d) {
+        for (uri, d) in sets {
+            if published.get(&uri).map_or(d.is_empty(), |old| *old == d) {
                 continue;
             }
-            if let Some(uri) = Uri::from_file_path(&p) {
-                self.client.publish_diagnostics(uri, d.clone(), None).await;
-            }
+            self.client.publish_diagnostics(uri.clone(), d.clone(), None).await;
             if d.is_empty() {
-                published.remove(&p);
+                published.remove(&uri);
             } else {
-                published.insert(p, d);
+                published.insert(uri, d);
             }
         }
     }
@@ -326,7 +484,11 @@ impl Backend {
         self.client
             .log_message(MessageType::INFO, format!("ledger-lsp indexed {indexed} files"))
             .await;
-        self.publish(Changed { paths, defs: false }).await;
+        self.publish(Changed {
+            paths,
+            ..Default::default()
+        })
+        .await;
     }
 }
 
@@ -369,6 +531,7 @@ impl LanguageServer for Backend {
                 definition_provider: Some(OneOf::Left(true)),
                 references_provider: Some(OneOf::Left(true)),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
+                call_hierarchy_provider: Some(true.into()),
                 workspace_symbol_provider: Some(OneOf::Left(true)),
                 completion_provider: Some(CompletionOptions {
                     trigger_characters: Some(
@@ -417,8 +580,16 @@ impl LanguageServer for Backend {
         };
         self.apply("textDocument/didOpen", |st| {
             st.open.insert(p.clone());
+            let uri = params.text_document.uri;
+            if uri.to_file_path().is_some_and(|named| *named != *p) {
+                st.linked.insert(p.clone(), uri);
+            }
             let defs = st.ws.update(&p, &params.text_document.text);
-            Changed { paths: vec![p], defs }
+            Changed {
+                paths: vec![p],
+                defs,
+                ..Default::default()
+            }
         })
         .await;
     }
@@ -432,7 +603,11 @@ impl LanguageServer for Backend {
         };
         self.apply("textDocument/didChange", |st| {
             let defs = st.ws.update(&p, &change.text);
-            Changed { paths: vec![p], defs }
+            Changed {
+                paths: vec![p],
+                defs,
+                ..Default::default()
+            }
         })
         .await;
     }
@@ -446,7 +621,11 @@ impl LanguageServer for Backend {
             st.touch(&p);
             // Fall back to what is on disk.
             let defs = reload(&mut st.ws, &st.roots, &p);
-            Changed { paths: vec![p], defs }
+            Changed {
+                closed: st.linked.remove(&p),
+                paths: vec![p],
+                defs,
+            }
         })
         .await;
     }
@@ -510,16 +689,85 @@ impl LanguageServer for Backend {
         .await
     }
 
+    async fn prepare_call_hierarchy(
+        &self,
+        params: CallHierarchyPrepareParams,
+    ) -> Result<Option<Vec<CallHierarchyItem>>> {
+        let pp = params.text_document_position_params;
+        let Some(p) = path_of(&pp.text_document.uri) else {
+            return Ok(None);
+        };
+        self.answer("textDocument/prepareCallHierarchy", |st| {
+            let items = walk::start(&st.ws, &p, pp.position).into_iter();
+            let items: Vec<_> = items.filter_map(hierarchy_item).collect();
+            (!items.is_empty()).then_some(items)
+        })
+        .await
+    }
+
+    async fn incoming_calls(
+        &self,
+        params: CallHierarchyIncomingCallsParams,
+    ) -> Result<Option<Vec<CallHierarchyIncomingCall>>> {
+        self.answer("callHierarchy/incomingCalls", |st| {
+            let steps = node_of(&st.ws, &params.item).map(|start| match start {
+                Node::Entity(id) => walk::citing(&st.ws, &id),
+                Node::Feature(dir) => walk::citing_feature(&st.ws, &dir).0,
+                Node::Section | Node::Code => vec![],
+            });
+            let call = |s: Step| {
+                Some(CallHierarchyIncomingCall {
+                    from: hierarchy_item(s.item)?,
+                    from_ranges: s.citations.into_iter().map(|(_, r)| r).collect(),
+                })
+            };
+            Some(steps.into_iter().flatten().filter_map(call).collect())
+        })
+        .await
+    }
+
+    async fn outgoing_calls(
+        &self,
+        params: CallHierarchyOutgoingCallsParams,
+    ) -> Result<Option<Vec<CallHierarchyOutgoingCall>>> {
+        self.answer("callHierarchy/outgoingCalls", |st| {
+            let title = params.item.selection_range;
+            let file = path_of(&params.item.uri)?;
+            let steps = node_of(&st.ws, &params.item).and_then(|start| match start {
+                Node::Entity(id) => {
+                    let d = walk::definition(&st.ws, &id, &file, title.start.line)?;
+                    Some(walk::cited(&st.ws, d))
+                }
+                Node::Feature(dir) => Some(walk::cited_by_feature(&st.ws, &dir).0),
+                Node::Section | Node::Code => None,
+            });
+            // A client reads the ranges in the start's file. A citation in
+            // another file of a feature is given as the feature's title.
+            let ranges = |s: Vec<(PathBuf, Range)>| {
+                let place = |(p, r)| if p == file { r } else { title };
+                let mut ranges: Vec<Range> = s.into_iter().map(place).collect();
+                ranges.sort_by_key(|r| (r.start.line, r.start.character));
+                ranges.dedup();
+                ranges
+            };
+            let call = |s: Step| {
+                Some(CallHierarchyOutgoingCall {
+                    to: hierarchy_item(s.item)?,
+                    from_ranges: ranges(s.citations),
+                })
+            };
+            Some(steps.into_iter().flatten().filter_map(call).collect())
+        })
+        .await
+    }
+
     async fn symbol(&self, params: WorkspaceSymbolParams) -> Result<Option<WorkspaceSymbolResponse>> {
         self.answer("workspace/symbol", |st| {
             let symbols = st.ws.find_symbols(&params.query).into_iter().filter_map(|s| {
                 #[allow(deprecated)] // `deprecated` has no default to fall back on
                 Some(SymbolInformation {
                     name: s.name,
-                    kind: match s.kind {
-                        Kind::Entity => SymbolKind::CLASS,
-                        _ => SymbolKind::KEY,
-                    },
+                    kind: symbol_kind(s.kind),
                     tags: None,
                     deprecated: None,
                     location: location(&s.path, s.range)?,

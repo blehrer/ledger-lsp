@@ -5,13 +5,13 @@ defs Fr 210
 defs Nfr 192
 defs Sc 142
 defs Story 8
-defs Task 260
+defs Task 253
 refs Entity 45
 refs Fr 160
 refs Nfr 83
 refs Sc 2
 refs Story 66
-refs Task 10
+refs Task 17
 diagnostics undefined 11
 
 specs/001-baseline-uncontainerized-parity/conformance/account-service.md:12:4: undefined US9 is not defined in 001-baseline-uncontainerized-parity

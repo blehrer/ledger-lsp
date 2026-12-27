@@ -42,11 +42,11 @@ if touches "$changed" "$server|^specs/"; then
   run build:server
   run lint:specs
 fi
-if touches "$changed" "$server|^tests/corpus|^scripts/corpus\.sh$|^mise\.toml$|^mise-tasks/(test|fetch)/corpus$"; then
+if touches "$changed" "$server|^tests/corpus|^tests/related-first/|^scripts/corpus\.sh$|^mise\.toml$|^mise-tasks/(test|fetch)/corpus$"; then
   run fetch:corpus
   run test:corpus
 fi
-if touches "$changed" "$server|^tests/fixtures/|^editors/nvim/|^mise\.toml$|^mise-tasks/(test/nvim|build/server)$" && have nvim; then
+if touches "$changed" "$server|^tests/fixtures/|^tests/walk/|^editors/nvim/|^mise\.toml$|^mise-tasks/(test/nvim|build/server)$" && have nvim; then
   run build:server
   run test:nvim
 fi

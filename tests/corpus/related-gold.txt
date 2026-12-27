@@ -1,0 +1,201 @@
+# Lines that depend on an item and do not cite it (spec 006, research R8).
+#
+# The third set, for SC-002: written on 2026-12-27, after the second set missed
+# it by one line and before the score was changed. The spec, plan, research,
+# data model, tasks and quickstart of three features not used before were read,
+# with traderx's requirement, contract and system files, and a line is here when
+# a change to the item would mean reading that line again. Nothing was searched
+# for by word, and no tool ranked these lines. The set is not complete. It was
+# run once, when the score was final.
+#
+# At most one line for each item or section that holds it, because the list
+# shows an item once. A line is found when the list has the item that holds it.
+#   repository  feature  item  path  line
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/spec.md	87
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/spec.md	111
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/spec.md	156
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/spec.md	173
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	61
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	41
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	67
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	71
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	76
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	81
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/plan.md	115
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/data-model.md	91
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/research.md	144
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/quickstart.md	147
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	54
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	160
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	161
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	165
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	175
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	183
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	185
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	101
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	111
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	130
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	157
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	206
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/plan.md	70
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/data-model.md	213
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/research.md	161
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/research.md	236
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/quickstart.md	118
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/quickstart.md	242
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/spec.md	38
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/spec.md	155
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/spec.md	165
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/tasks.md	27
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/tasks.md	38
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/tasks.md	44
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/plan.md	126
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/plan.md	130
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/plan.md	145
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/data-model.md	87
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/research.md	19
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/research.md	34
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/quickstart.md	27
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/quickstart.md	58
+openelis	372-vector-surveillance-reporting	FR-002	specs/roadmaps/vector-surveillance-reporting-roadmap.md	52
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/spec.md	39
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/spec.md	133
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/spec.md	175
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/tasks.md	72
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/plan.md	15
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/plan.md	45
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/data-model.md	55
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/research.md	9
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/spec.md	18
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/spec.md	19
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/spec.md	34
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/spec.md	70
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/tasks.md	10
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/data-model.md	23
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/data-model.md	41
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/requirements/functional-delta.md	14
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/requirements/functional-delta.md	25
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/requirements/nonfunctional-delta.md	27
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/contracts/contract-delta.md	34
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/system/architecture.md	52
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/system/convergence-rationale.md	17
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/tests/conformance/README.md	24
+#
+# The second set, for SC-002: written on 2026-12-27, before any code of the
+# feature. The three features' spec, plan, research, data model and tasks were
+# read, and a line is here when a change to the item would mean reading that line
+# again. Nothing was searched for by word, and no tool ranked these lines. Other
+# files, such as contracts, were not all read, so the set is not complete.
+#
+# At most one line for each item or section that holds it, because the list
+# shows an item once. A line is found when the list has the item that holds it.
+#   repository  feature  item  path  line
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/spec.md	71
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/spec.md	145
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	20
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	22
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	38
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	39
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/tasks.md	83
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	31
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	102
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	108
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	117
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/plan.md	155
+openelis	788-ogc-788-macro-library	FR-006	specs/788-ogc-788-macro-library/data-model.md	14
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/spec.md	118
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/spec.md	120
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/tasks.md	13
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/tasks.md	77
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/tasks.md	79
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/plan.md	56
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/plan.md	72
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/plan.md	83
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/plan.md	110
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/data-model.md	51
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/data-model.md	67
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/research.md	18
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/research.md	38
+openelis	788-ogc-788-macro-library	US4	specs/788-ogc-788-macro-library/research.md	45
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/spec.md	231
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/tasks.md	368
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/tasks.md	549
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/tasks.md	557
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/tasks.md	566
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/plan.md	89
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/data-model.md	231
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/quickstart.md	205
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/research.md	312
+openelis	009-carbon-sidenav	SC-005	specs/009-carbon-sidenav/research.md	347
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	92
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	163
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	172
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	176
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/spec.md	230
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/tasks.md	114
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/tasks.md	123
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/tasks.md	128
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/tasks.md	141
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/data-model.md	341
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/data-model.md	441
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/research.md	136
+skills-viewer	003-keyboard-shortcuts	FR-033	specs/003-keyboard-shortcuts/research.md	312
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	71
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	103
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	132
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	133
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	134
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	135
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	136
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	140
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/spec.md	229
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	47
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	211
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	212
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	216
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	217
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/tasks.md	230
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/plan.md	112
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	33
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	274
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	379
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/data-model.md	514
+skills-viewer	003-keyboard-shortcuts	Highlight State	specs/003-keyboard-shortcuts/research.md	41
+#
+# The first set, for SC-001: 34 lines from the trials before the plan. They were
+# collected partly by searching for words, and the score was chosen on them.
+# "ledger-lsp" is this repository at a2e894d; tests/related-first has the files.
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/contracts/grammar/references.bnf	9
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	60
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	79
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	80
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	107
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	120
+ledger-lsp	001-ledger-lsp	FR-009	specs/001-ledger-lsp/spec.md	143
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/spec.md	93
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/spec.md	111
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/research.md	132
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/data-model.md	54
+ledger-lsp	001-ledger-lsp	FR-009	specs/002-reference-completion/contracts/completion.md	91
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	106
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	114
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	118
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	122
+speckit-companion	597-activation-funnel	FR-013	specs/597-activation-funnel/tasks.md	123
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/tasks.md	67
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/tasks.md	81
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/tasks.md	86
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/tasks.md	89
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/data-model.md	38
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/plan.md	49
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/plan.md	86
+speckit-companion	597-activation-funnel	FR-007	specs/597-activation-funnel/plan.md	103
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/spec.md	135
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/quickstart.md	13
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/plan.md	18
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/plan.md	23
+speckit-companion	060-spec-context-tracking	FR-013	specs/060-spec-context-tracking/tasks.md	297
+speckit-companion	060-spec-context-tracking	FR-013	specs/597-activation-funnel/research.md	23
+speckit-companion	060-spec-context-tracking	FR-013	specs/612-living-spec-review/tasks.md	33
+speckit-companion	060-spec-context-tracking	FR-013	specs/664-viewer-library/tasks.md	53
+speckit-companion	060-spec-context-tracking	FR-013	specs/664-viewer-library/data-model.md	36

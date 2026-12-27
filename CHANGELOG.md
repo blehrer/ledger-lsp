@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.6.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.5.2...ledger-lsp-v0.6.0) (2026-12-26)
+
+
+### Features
+
+* walk from a whole feature, and `ledger-lsp walk` for several steps ([#41](https://github.com/blehrer/ledger-lsp/issues/41)) ([abd0687](https://github.com/blehrer/ledger-lsp/commit/abd06873edea0a0b0a012663363003294a833d44))
+* walk what cites an item, and what it cites, step by step ([#40](https://github.com/blehrer/ledger-lsp/issues/40)) ([c4d2725](https://github.com/blehrer/ledger-lsp/commit/c4d2725ad80f89f8d21b54cd0601b0bae3217d46))
+
+## [0.5.2](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.5.1...ledger-lsp-v0.5.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* read a line about a checkbox task as a citation, not a definition ([#39](https://github.com/blehrer/ledger-lsp/issues/39)) ([fba15ca](https://github.com/blehrer/ledger-lsp/commit/fba15caa6dc4d48998a4bd100822bc8b7131d96c))
+
+## [0.5.1](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.5.0...ledger-lsp-v0.5.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* find story-id headings, ranges and code citations ([#36](https://github.com/blehrer/ledger-lsp/issues/36)) ([80e2c02](https://github.com/blehrer/ledger-lsp/commit/80e2c02cbb68ba39ab0769ee692014c81edbe155))
+
 ## [0.5.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.4.0...ledger-lsp-v0.5.0) (2026-12-26)
 
 

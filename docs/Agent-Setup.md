@@ -11,7 +11,8 @@ Install the binary as in [Editor Setup](Editor-Setup.md) and put it on `PATH`.
 ## Queries
 
 Run from the repository root or any directory inside it. The root is the
-nearest directory above that holds `specs/`.
+nearest directory above that holds `specs/`, which can be
+[a link to another repository](Editor-Setup.md#specs-in-a-repository-of-their-own).
 
 ```text
 ledger-lsp def      REF    [--in FEATURE] [--json]   where REF is defined, with the line
@@ -19,6 +20,10 @@ ledger-lsp refs     REF    [--in FEATURE] [--json]   every place that cites it, 
 ledger-lsp hover    REF    [--in FEATURE] [--json]   the editor's hover text
 ledger-lsp complete PREFIX [--in FEATURE] [--json]   what a partly typed reference completes to
 ledger-lsp ids      FEATURE               [--json]   every id the feature defines, in id order
+ledger-lsp walk     REF|FEATURE [--cites] [--steps N] [--limit N] [--in FEATURE] [--json]
+                                                     what cites it, what cites that, and so on
+ledger-lsp related  REF|FEATURE [--limit N] [--in FEATURE] [--json]
+                                                     what may depend on it and does not cite it
 ```
 
 - `REF` is written as in a document: `001:FR-003`, `002-sharing:Album`, or a
@@ -29,6 +34,9 @@ ledger-lsp ids      FEATURE               [--json]   every id the feature define
   the id.
 - Each answer is what the server answers for a document in that feature
   holding the reference, so it is what an editor user sees.
+- `refs` also lists citations in TypeScript comments and strings anywhere in
+  the project. There a bare `FR-003` cites every feature that defines it, so
+  it is listed for each of them; a qualified `001:FR-003` only for its own.
 
 Text output is one line per location, `path:line:col: line text`, with
 paths relative to the root, like `ledger-lsp check`:
@@ -59,8 +67,50 @@ nothing. The full shape is in the [contract](../specs/004-agent-queries/contract
 | 3 | ambiguous: defined more than once, or a namespace that names two features |
 | 2 | usage error, or no `specs/` above the working directory |
 
+### Before a change: `walk`
+
+`refs` lists places. `walk` lists the items that hold them, a requirement, a
+task, a heading or a code file, and goes on from each to what cites it:
+
+```console
+$ ledger-lsp walk 001:FR-001 --steps 2 | grep invoices
+1	002:FR-001 An invoice MUST list the payments of 001:FR-001	001:FR-001	specs/002-invoices/spec.md:5:52
+2	002:T001 Build the list for FR-001	002:FR-001	specs/002-invoices/tasks.md:3:31
+```
+
+Each line has the step, the item, what it was reached from, and where the
+citation is. `--cites` goes the other way, to what the item cites. A feature's
+number or name starts from all of it and lists only what is outside it; expect
+nothing where features do not cite each other with a namespace. The command
+says when it leaves something out. An empty walk means that nothing *cites*
+the item, not that nothing depends on it. The shapes are in the
+[contract](../specs/005-citation-walk/contracts/walk.md).
+
+### What nobody cited: `related`
+
+Much of what a change reaches never cites it. `related` lists the items that
+share words, numbers or file names with an item and do not cite it, best first,
+with the reason:
+
+```console
+$ ledger-lsp related 003:FR-002 --limit 2 | cut -f1,2
+suggestions: these share words or files with 003:FR-002 and do not cite it
+003 data-model.md, Language	shares: Java, Script, SQL, XML, Terraform
+003 spec.md, Feature Specification: Entity References in Code and Config Files	shares: Kotlin, Java, YAML, template, Script
+2 of 670 items shown (--limit)
+```
+
+These are suggestions to read and judge, not citations: on lines we knew to
+depend on an item, a little over half were in the first 20, and other places on
+the list are unrelated. A feature's number or name starts from all of it and
+says which of its items each place relates to. The shapes are in the
+[contract](../specs/006-related-places/contracts/related.md).
+
+![related places of a requirement and of a feature](media/related-demo.gif)
+
 Each command indexes the repository and exits: about 110 ms on a
 760-file `specs/`, measured in [Benchmark Method](Benchmark-Method.md).
+`related` also reads every document again, and takes about 180 ms there.
 
 ## The edit hook (Claude Code)
 

@@ -116,7 +116,7 @@ SpecKit markdown with no further setup.
 - **FR-002**: The server MUST recognize local references (`FR-001`, `US1`, `User Story 1`) and qualified references (`NNN:FR-001`, `NNN-slug:FR-001`, `NNN:Album`) anywhere in an indexed document, as `references.bnf` defines.
 - **FR-003**: The server MUST resolve a local reference within the feature that contains the document, and a qualified reference within the feature its namespace names, in the same `specs/` root.
 - **FR-004**: The server MUST answer `textDocument/definition` with every definition the reference resolves to, and with the feature's `spec.md` when the cursor is on a namespace.
-- **FR-005**: The server MUST answer `textDocument/references` with every reference that resolves to the entity under the cursor, from a reference or a definition, honoring `includeDeclaration`.
+- **FR-005**: The server MUST answer `textDocument/references` with every reference that resolves to the entity under the cursor, from a reference or a definition, honoring `includeDeclaration`. A range such as `US1 to US5`, as `references.bnf` defines it, counts as a reference to every id between its ends, and MUST NOT be reported for an id it passes over that is not defined.
 - **FR-006**: The server MUST answer `textDocument/hover` with the entity's kind, id, defining text, feature and location, and with the candidates of an ambiguous reference.
 - **FR-007**: The server MUST publish an `undefined` diagnostic for a reference whose feature resolves and whose entity does not.
 - **FR-008**: The server MUST publish an `undefined-parent` diagnostic for a qualified reference whose namespace names no feature, and for a task whose story marker names no user story.
