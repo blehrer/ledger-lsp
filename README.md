@@ -3,7 +3,8 @@
 A language server for [Spec Kit](https://github.com/github/spec-kit) entity
 references: definitions, references, hover, diagnostics and completion for `FR-001`,
 `SC-002`, `US1`, `T012`, `CHK003` and key entities, within a feature or
-namespaced under another one (`002:FR-003`, `002-sharing:FR-003`).
+namespaced under another one (`002:FR-003`, `002-sharing:FR-003`), and for
+paths to [contract files](docs/Reference-Syntax.md#contracts).
 
 ![ledger-lsp in Neovim](docs/media/nvim-demo.gif)
 

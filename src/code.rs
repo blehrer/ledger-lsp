@@ -59,7 +59,7 @@ impl Language {
 static CITES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"(?-u)\b(?:(?:N?FR|SC)-[0-9]|US-?P?[0-9]|User Story[ \t]+P?[0-9]",
-        r"|T[0-9]{3}|CHK[0-9]{3}|[0-9]{3,}(?:-[a-z0-9]+)*:[A-Z])",
+        r"|T[0-9]{3}|CHK[0-9]{3}|[0-9]{3,}(?:-[a-z0-9]+)*:[A-Z]|contracts/)",
     ))
     .unwrap()
 });
@@ -69,11 +69,19 @@ pub fn may_cite(text: &str) -> bool {
     CITES.is_match(text.as_bytes())
 }
 
-/// A copy of `text` with every byte outside its citation regions replaced by
-/// a space. Lengths and line breaks are those of `text`. A file that isn't
-/// valid in its language keeps the regions its grammar recovers.
+/// A code file with only its citation regions left.
+pub struct Masked {
+    /// The file's text with every byte outside the regions replaced by a
+    /// space. Lengths and line breaks are those of the file.
+    pub text: String,
+    /// The regions that are strings, in order.
+    pub strings: Vec<Range<usize>>,
+}
+
+/// Leaves only the citation regions of `text`. A file that isn't valid in its
+/// language keeps the regions its grammar recovers.
 // grammar: code-file
-pub fn mask(language: Language, text: &str) -> String {
+pub fn mask(language: Language, text: &str) -> Masked {
     let mut parser = Parser::new();
     parser
         .set_language(&language.grammar())
@@ -85,16 +93,34 @@ pub fn mask(language: Language, text: &str) -> String {
         .map(|b| if matches!(b, b'\n' | b'\r') { b } else { b' ' })
         .collect();
     let blank = masked.clone();
-    regions(tree.root_node(), &language.kinds(), &mut |range, cited| {
-        let from = if cited { text.as_bytes() } else { &blank };
-        masked[range.clone()].copy_from_slice(&from[range]);
+    let mut strings = Vec::new();
+    regions(tree.root_node(), &language.kinds(), &mut |range, region| {
+        let from = if region == Region::Interpolation {
+            &blank
+        } else {
+            text.as_bytes()
+        };
+        masked[range.clone()].copy_from_slice(&from[range.clone()]);
+        if region == Region::String {
+            strings.push(range);
+        }
     });
-    String::from_utf8(masked).expect("nodes begin and end between characters")
+    Masked {
+        text: String::from_utf8(masked).expect("nodes begin and end between characters"),
+        strings,
+    }
 }
 
-/// Calls `mark` with each region under `root`, and then, with `false`, with
-/// each interpolation inside it.
-fn regions(root: Node, kinds: &Kinds, mark: &mut impl FnMut(Range<usize>, bool)) {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Region {
+    Comment,
+    String,
+    /// Code inside a string, reported after the string.
+    Interpolation,
+}
+
+/// Calls `mark` with each region under `root`, in order.
+fn regions(root: Node, kinds: &Kinds, mark: &mut impl FnMut(Range<usize>, Region)) {
     let mut cursor = root.walk();
     // The depth of the string the cursor is in, if any.
     let mut string: Option<u32> = None;
@@ -105,17 +131,17 @@ fn regions(root: Node, kinds: &Kinds, mark: &mut impl FnMut(Range<usize>, bool))
             // grammar: interpolation
             let interpolation = kinds.interpolations.contains(&kind);
             if interpolation {
-                mark(node.byte_range(), false);
+                mark(node.byte_range(), Region::Interpolation);
             }
             !interpolation
         // grammar: citation-region
         // grammar: comment-region
         } else if kinds.comments.contains(&kind) {
-            mark(node.byte_range(), true);
+            mark(node.byte_range(), Region::Comment);
             false
         // grammar: string-region
         } else if kinds.strings.contains(&kind) {
-            mark(node.byte_range(), true);
+            mark(node.byte_range(), Region::String);
             string = Some(cursor.depth());
             true
         } else {

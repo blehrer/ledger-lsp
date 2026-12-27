@@ -6,7 +6,7 @@
 //! answers are the server's (research R2).
 
 use std::collections::HashSet;
-use std::io::Read;
+use std::io::{BufRead, Read};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -15,10 +15,10 @@ use serde_json::{Value, json};
 
 use crate::prompt;
 use crate::related::{self, Place, Reason};
-use crate::syntax::{self, FileRole, Key, Kind, Ref};
+use crate::syntax::{self, ContractPath, FileRole, Key, Kind, Place as Written, Ref};
 use crate::text;
 use crate::walk::{self, Node, Reached};
-use crate::workspace::{EntityId, Feature, Resolution, Workspace, real_specs};
+use crate::workspace::{EntityId, Feature, Resolution, Workspace, normalized, real_path, real_specs};
 
 /// Name of the unsaved query document; never written to disk.
 const QUERY_DOC: &str = ".query.md";
@@ -265,11 +265,21 @@ fn find_root(dir: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// Indexes a `specs/` directory, where everything a query can name is defined.
-fn index(specs: &Path) -> Workspace {
+/// Indexes `specs`, the `specs/` directory of `root` by its real place, where
+/// everything a query can name is defined.
+fn index(root: &Path, specs: &Path) -> Workspace {
     let mut ws = Workspace::new();
     crate::server::scan(&mut ws, specs);
+    add_contracts(&mut ws, root, specs);
     ws
+}
+
+/// Adds the contracts beside a link named `specs`, which its real place does
+/// not lead to.
+fn add_contracts(ws: &mut Workspace, root: &Path, specs: &Path) {
+    if !specs.starts_with(root) {
+        crate::server::scan_contracts(ws, root);
+    }
 }
 
 /// Finds the feature `name` names: a namespace as a reference writes it, or
@@ -355,10 +365,16 @@ fn query(cmd: &str, args: &[String]) -> Result<(Answer, bool), String> {
         // A bare word is an entity name, which code cites as `001:Album`.
         let parsed = syntax::parse(&a.arg, FileRole::Other).refs;
         let key = parsed.first().map(|r| r.key.clone());
-        let key = key.unwrap_or_else(|| Key::new(Kind::Entity, a.arg.as_str()));
-        crate::server::scan_for(&root, &specs, &[key].into())
+        let keys = [key.unwrap_or_else(|| Key::new(Kind::Entity, a.arg.as_str()))].into();
+        // Every path to a contract ends with its file's name.
+        let file = Path::new(&a.arg).file_name().and_then(|n| n.to_str());
+        let file = file.filter(|_| a.arg.contains(['/', '.']));
+        let wanted = |text: &str| file.is_some_and(|f| text.contains(f)) || syntax::may_cite(text, &keys);
+        let mut ws = crate::server::scan_for(&root, &specs, wanted);
+        add_contracts(&mut ws, &root, &specs);
+        ws
     } else {
-        index(&specs)
+        index(&root, &specs)
     };
     let mut answer = Answer {
         cmd: cmd.to_string(),
@@ -394,7 +410,85 @@ fn query(cmd: &str, args: &[String]) -> Result<(Answer, bool), String> {
     }
 
     let feature_dir = home(&ws, &specs, &cwd, a.feature.as_ref())?;
+    if matches!(cmd, "def" | "refs" | "hover") && !is_id(&a.arg) {
+        let contracts = contracts_named(&mut ws, &specs, &cwd, feature_dir.as_deref(), &a.arg);
+        if !contracts.is_empty() {
+            return Ok((about_contracts(&ws, &root, answer, &contracts, &a.arg), a.json));
+        }
+    }
     Ok((ask(&mut ws, &root, feature_dir.as_deref(), cmd, &a.arg)?, a.json))
+}
+
+/// Whether `arg` is an id, with or without a namespace, and nothing else.
+fn is_id(arg: &str) -> bool {
+    let refs = syntax::parse(arg, FileRole::Other).refs;
+    let end = text::utf16_col(arg, arg.len());
+    refs.first()
+        .is_some_and(|r| r.range.start.character == 0 && r.range.end.character == end)
+}
+
+/// The contracts that the path `arg` leads to: from the working directory, or
+/// else as a document of the feature `home` finds it (008:FR-006).
+fn contracts_named(ws: &mut Workspace, specs: &Path, cwd: &Path, home: Option<&Path>, arg: &str) -> Vec<PathBuf> {
+    let here = real_path(&normalized(&cwd.join(arg)));
+    if ws.contract_files().any(|(p, _)| p == here) {
+        return vec![here];
+    }
+    let doc = home.unwrap_or(specs).join(QUERY_DOC);
+    ws.update(&doc, "");
+    let path = ContractPath {
+        path: arg.into(),
+        range: Range::default(),
+        place: Written::Text,
+    };
+    let found = ws.contracts(&doc, &path).into_iter().map(Path::to_path_buf).collect();
+    ws.remove(&doc);
+    found
+}
+
+/// Fills `answer`, to `def`, `refs` or `hover`, for the contracts that `arg` names.
+fn about_contracts(ws: &Workspace, root: &Path, mut answer: Answer, contracts: &[PathBuf], arg: &str) -> Answer {
+    let paths: Vec<&Path> = contracts.iter().map(PathBuf::as_path).collect();
+    let mut contract = |p: &Path| {
+        let mut i = item(ws, root, p, Range::default());
+        if i.text.is_empty() {
+            i.text = first_line(p).unwrap_or_default();
+        }
+        i.kind = Some("Contract".into());
+        i.id = Some(i.path.clone());
+        answer.items.push(i);
+    };
+    if answer.cmd != "hover" {
+        paths.iter().for_each(|p| contract(p));
+    }
+    if answer.cmd == "refs" {
+        let cited = ws.contract_references(&paths, false);
+        if cited.is_empty() {
+            answer.note = Some(format!("nothing cites {arg}"));
+        }
+        answer.items.extend(cited.iter().map(|(p, r)| item(ws, root, p, *r)));
+    }
+    if answer.cmd == "hover" {
+        answer.hover = Some(ws.describe_contracts(&paths, arg));
+    }
+    if paths.len() > 1 {
+        answer.status = Status::Ambiguous;
+        if answer.cmd != "hover" {
+            answer.note = Some(ws.describe_contracts(&paths, arg));
+        }
+    }
+    answer
+}
+
+/// The first line of a file that the index does not hold, if it is text.
+fn first_line(path: &Path) -> Option<String> {
+    let file = std::fs::File::open(path).ok()?;
+    let mut line = Vec::new();
+    std::io::BufReader::new(file.take(200))
+        .read_until(b'\n', &mut line)
+        .ok()?;
+    let line = String::from_utf8_lossy(&line);
+    (!line.contains(['\0', char::REPLACEMENT_CHARACTER])).then(|| line.trim().to_string())
 }
 
 /// Answers `def`, `refs`, `hover` or `complete` for `arg` in `feature_dir`
@@ -507,6 +601,9 @@ fn whole_reference(ws: &Workspace, doc: &Path, arg: &str) -> Option<Ref> {
 }
 
 fn not_a(what: &str, arg: &str, in_feature: bool) -> String {
+    if arg.contains('/') {
+        return format!("{arg} is not a {what}, and leads to no contract");
+    }
     let hint = match in_feature {
         true => "",
         false => " (a bare entity name needs --in)",
@@ -609,8 +706,8 @@ fn walk(args: &[String]) -> Result<(WalkAnswer, bool), String> {
     let parsed = syntax::parse(&a.arg, FileRole::Other).refs;
     let known = parsed.first().filter(|_| !cites && steps == 1);
     let mut ws = match known {
-        Some(r) => crate::server::scan_for(&root, &specs, &[r.key.clone()].into()),
-        None => index(&specs),
+        Some(r) => crate::server::scan_for(&root, &specs, |text| syntax::may_cite(text, &[r.key.clone()].into())),
+        None => index(&root, &specs),
     };
     let home = home(&ws, &specs, &cwd, a.feature.as_ref())?;
     let (start, status, why) = match start_of(&mut ws, &specs, &cwd, home.as_deref(), &a.arg)? {
@@ -630,7 +727,9 @@ fn walk(args: &[String]) -> Result<(WalkAnswer, bool), String> {
                 _ => None,
             }));
         }
-        ws.add_code(crate::server::scan_citing_code(&root, &specs, &keys));
+        ws.add_code(crate::server::scan_citing_code(&root, &specs, |text| {
+            syntax::may_cite(text, &keys)
+        }));
     }
 
     let (reached, left_out) = walk::walk(&ws, &start, cites, steps);
@@ -845,7 +944,7 @@ fn related(args: &[String]) -> Result<(RelatedAnswer, bool), String> {
     }
     let (cwd, root) = place()?;
     let specs = real_specs(&root.join("specs"));
-    let mut ws = index(&specs);
+    let mut ws = index(&root, &specs);
     let home = home(&ws, &specs, &cwd, a.feature.as_ref())?;
     let mut answer = RelatedAnswer {
         status: Status::Found,
@@ -869,7 +968,10 @@ fn related(args: &[String]) -> Result<(RelatedAnswer, bool), String> {
     };
     if a.prompt {
         // What cites it can be code, which the list alone does not need.
-        ws.add_code(crate::server::scan_citing_code(&root, &specs, &keys_of(&ws, &start)));
+        let keys = keys_of(&ws, &start);
+        ws.add_code(crate::server::scan_citing_code(&root, &specs, |text| {
+            syntax::may_cite(text, &keys)
+        }));
         answer.prompt = Some(prompt::prompt(&ws, &root, &start, a.limit));
         return Ok((answer, a.json));
     }

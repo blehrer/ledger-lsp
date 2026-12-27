@@ -5,7 +5,7 @@ rely on.
 
 ## Grammar
 
-To be added to 001's `references.bnf`, in the pull request that implements it:
+In 001's `references.bnf`:
 
 ```ebnf
 /* A path that names a contract (spec 008). It is a reference only if it     */
@@ -14,14 +14,18 @@ To be added to 001's `references.bnf`, in the pull request that implements it:
 contract-ref    ::= contract-path | contract-link
 contract-path   ::= (path-part "/")* "contracts" ("/" path-part)+
 path-part       ::= [A-Za-z0-9_.@~+-]+
-contract-link   ::= "[" [^\]\n]* "]" "(" ws* "<"? link-target link-section? ">"? [^)\n]* ")"
-link-target     ::= [^)#>\n]+
+contract-link   ::= "[" [^\]\n]* "]" "(" ws* ("<" link-target link-section? ">"
+                    | link-target link-section?) link-title? ")"
+link-target     ::= [^)#<>\n]+
 link-section    ::= "#" [^)>\n]*
+link-title      ::= ws+ [^)\n]*
+/* A path is maximal: no character of path-part or "/" touches it. Letters   */
+/* are those of any script, and closing full stops are not part of it. One   */
+/* that begins with "/" is a path only in Markdown, and not after "*", where */
+/* it is the end of a pattern. "//" after ":" begins a web address.          */
+path-context    ::= [^:*]
 ```
 
-- `path-part` holds letters of any script, as `\w` does. A path is maximal: no
-  character of `path-part`, `/` or `*` touches it. Closing full stops are not
-  part of it. A path may begin with `/` in Markdown.
 - `reference` itself does not change, so ranges, namespaces and completion
   never see a path.
 
@@ -51,10 +55,13 @@ On an id inside a link's text, every request answers for the id.
 ```markdown
 **specs/001-storage/contracts/api.yaml** (contract of 001-storage)
 
-openapi: 3.0.3
-info:
-  title: Storage API
+    openapi: 3.0.3
+    info:
+      title: Storage API
 ```
+
+The lines of a file that is not Markdown are a code block, so that an editor
+keeps them apart.
 
 An ambiguous path lists each file and says `ambiguous`.
 
