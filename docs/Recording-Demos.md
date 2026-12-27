@@ -11,6 +11,7 @@ from a script, its tape:
 | `related-demo.gif` | [`docs/media/related-demo.tape`](media/related-demo.tape) | no |
 | `prompt-demo.gif` | [`docs/media/prompt-demo.tape`](media/prompt-demo.tape) | no |
 | `specs-link-demo.gif` | [`docs/media/specs-link-demo.tape`](media/specs-link-demo.tape) | no |
+| `contracts-demo.gif` | [`docs/media/contracts-demo.tape`](media/contracts-demo.tape) | no |
 | `cli-demo.gif` | [`docs/media/cli-demo.tape`](media/cli-demo.tape) | no |
 
 On an x86_64 Linux host with Docker, `mise run test:nvim --container` records

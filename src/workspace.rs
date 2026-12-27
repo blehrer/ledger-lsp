@@ -1,7 +1,7 @@
 //! The workspace index: `specs/` roots, features, and reference resolution.
 
-use std::collections::{BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use crate::lsp::{
@@ -11,7 +11,7 @@ use crate::lsp::{
 use aho_corasick::{AhoCorasick, MatchKind};
 
 use crate::code::{self, Language};
-use crate::syntax::{self, Def, FileRole, Key, Kind, Parsed, Ref, Role, Span};
+use crate::syntax::{self, ContractPath, Def, FileRole, Key, Kind, Parsed, Place, Ref, Role, Span};
 use crate::text;
 
 /// Where a file sits: its `specs/` root and, if inside one, its feature.
@@ -40,9 +40,15 @@ impl File {
         let (parsed, masked) = match loc.role {
             FileRole::Code(language) => {
                 let masked = code::mask(language, text);
-                (syntax::parse_code(&masked, text), Some(masked.into()))
+                let mut parsed = syntax::parse_code(&masked.text, text);
+                parsed.paths = syntax::contract_paths_in_code(&masked, text);
+                (parsed, Some(masked.text.into()))
             }
-            role => (syntax::parse(text, role), None),
+            role => {
+                let mut parsed = syntax::parse(text, role);
+                parsed.paths = syntax::contract_paths(text, &parsed, in_contracts(path));
+                (parsed, None)
+            }
         };
         Some(File {
             text: text.into(),
@@ -161,12 +167,25 @@ pub enum Hit<'a> {
     Ref(&'a Ref),
     Namespace(&'a Ref),
     Def(&'a Def),
+    /// A path, and the contracts it leads to: one, or several if ambiguous.
+    Contract(&'a ContractPath, Vec<&'a Path>),
+}
+
+/// A file in a `contracts/` folder of a feature, or in the one beside a
+/// `specs/` root (spec 008). Its path is its identity.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Contract {
+    pub root: Arc<Path>,
+    pub feature: Option<Arc<Path>>,
+    /// The top of the repository that holds it.
+    pub top: PathBuf,
 }
 
 #[derive(Default)]
 pub struct Workspace {
     files: HashMap<PathBuf, File>,
     features: HashMap<Arc<Path>, Feature>,
+    contracts: BTreeMap<PathBuf, Contract>,
 }
 
 /// Number of a feature directory name: three or more leading digits, then `-` or the end.
@@ -290,6 +309,101 @@ pub fn classify_with(path: &Path, root_at: &mut impl FnMut(&Path) -> Option<Arc<
     None
 }
 
+/// Whether a folder named `contracts` is above `path`.
+fn in_contracts(path: &Path) -> bool {
+    path.parent()
+        .is_some_and(|d| d.components().any(|c| c.as_os_str() == "contracts"))
+}
+
+/// Where `path` sits, if a file there is a contract. `root_at` is as in
+/// [`classify_with`].
+pub fn contract_with(path: &Path, root_at: &mut impl FnMut(&Path) -> Option<Arc<Path>>) -> Option<Contract> {
+    if !in_contracts(path) {
+        return None;
+    }
+    let mut below: Option<&Path> = None;
+    for dir in path.ancestors().skip(1) {
+        let top = dir.parent()?;
+        if dir.file_name()? == "specs"
+            && let Some(feature) = below
+            && in_contracts(path.strip_prefix(feature).ok()?)
+            && let Some(root) = root_at(dir)
+        {
+            return Some(Contract {
+                root,
+                feature: Some(feature.into()),
+                top: top.into(),
+            });
+        }
+        if dir.file_name()? == "contracts"
+            && let Some(root) = root_at(&top.join("specs"))
+        {
+            return Some(Contract {
+                root,
+                feature: None,
+                top: top.into(),
+            });
+        }
+        below = Some(dir);
+    }
+    None
+}
+
+/// `path` without `.` and `..`, by its text alone.
+pub(crate) fn normalized(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// How a contract begins: the first heading of a Markdown file, or the first
+/// lines of another as a code block. `None` if it is empty or not text.
+fn beginning(path: &Path) -> Option<String> {
+    use std::io::Read;
+    /// How much of the file is read, and what is shown of it.
+    const BYTES: u64 = 4096;
+    const LINES: usize = 5;
+    const WIDTH: usize = 200;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(BYTES)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    let text = match std::str::from_utf8(&bytes) {
+        Ok(text) => text,
+        // The limit can fall inside a character.
+        Err(e) if e.error_len().is_none() => std::str::from_utf8(&bytes[..e.valid_up_to()]).ok()?,
+        Err(_) => return None,
+    };
+    let kind = path.extension().and_then(|e| e.to_str()).unwrap_or_default();
+    if kind == "md" {
+        let first = syntax::outline(text, &[]).headings.into_iter().next();
+        return first.map(|h| h.text.into());
+    }
+    if text.contains('\0') || text.trim().is_empty() {
+        return None;
+    }
+    let lines = text::lines(text).take(LINES);
+    let lines: Vec<String> = lines.map(|l| l.chars().take(WIDTH).collect()).collect();
+    let lines = lines.join("\n");
+    let fence = "`".repeat(3.max(1 + longest_run(&lines, '`')));
+    Some(format!("{fence}{kind}\n{}\n{fence}", lines.trim_end()))
+}
+
+/// The length of the longest run of `c` in `text`.
+fn longest_run(text: &str, c: char) -> usize {
+    text.split(|x| x != c).map(str::len).max().unwrap_or(0)
+}
+
 fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
@@ -393,6 +507,129 @@ impl Workspace {
     pub fn add_code(&mut self, code: Workspace) {
         debug_assert!(code.features.is_empty() && code.files.values().all(|f| f.loc.feature.is_none()));
         self.files.extend(code.files);
+    }
+
+    /// Notes that there is a contract at `path`, or with `None` that there is
+    /// not. Only its place is kept, never its text.
+    pub fn set_contract(&mut self, path: &Path, contract: Option<Contract>) {
+        match contract {
+            Some(c) => self.contracts.insert(path.to_path_buf(), c),
+            None => self.contracts.remove(path),
+        };
+    }
+
+    /// Every contract, by path.
+    pub fn contract_files(&self) -> impl Iterator<Item = (&Path, &Contract)> {
+        self.contracts.iter().map(|(p, c)| (p.as_path(), c))
+    }
+
+    /// Every path in `path` that may name a contract.
+    pub fn contract_paths(&self, path: &Path) -> &[ContractPath] {
+        self.files.get(path).map_or(&[], |f| &f.parsed.paths)
+    }
+
+    /// The contracts that `p`, written in `from`, leads to (008:FR-003): none
+    /// if it is plain text, and several if it is ambiguous.
+    pub fn contracts(&self, from: &Path, p: &ContractPath) -> Vec<&Path> {
+        let (Some(loc), Some(beside)) = (self.loc(from), from.parent()) else {
+            return vec![];
+        };
+        let written = Path::new(&*p.path);
+        let in_code = matches!(loc.role, FileRole::Code(_));
+        let top = loc.root.parent().unwrap_or(&loc.root);
+        // Code can reach its `specs/` through a link, and then the top of its
+        // own repository comes first.
+        let linked = from.ancestors().skip(1).filter(|_| in_code && !from.starts_with(top));
+        let mut places: Vec<PathBuf> = Vec::new();
+        if let Some(rest) = p.path.strip_prefix('/') {
+            places.push(top.join(rest));
+        } else {
+            places.push(beside.join(written));
+            if !p.path.starts_with("../") {
+                places.extend(loc.feature.iter().map(|f| f.join(written)));
+                places.push(loc.root.join(written));
+                places.extend(linked.clone().map(|d| d.join(written)));
+                places.push(top.join(written));
+            }
+        }
+        // The first place that has the file wins, also over a contract
+        // further on. The disk is asked only when there is one.
+        let mut passed: Vec<PathBuf> = Vec::new();
+        for place in places {
+            let mut place = normalized(&place);
+            // `../specs/001-a/contracts/x` through the link.
+            if let Some(rest) = linked.clone().find_map(|d| place.strip_prefix(d.join("specs")).ok()) {
+                place = loc.root.join(rest);
+            }
+            if let Some((found, _)) = self.contracts.get_key_value(&place) {
+                return match passed.iter().any(|p| p.is_file()) {
+                    true => vec![],
+                    false => vec![found],
+                };
+            }
+            passed.push(place);
+        }
+        let one_place = p.path.starts_with('/') || p.path.starts_with("../");
+        if one_place || loc.feature.is_some() || p.place == Place::String {
+            return vec![];
+        }
+        let features = self.features.values().filter(|f| f.root == loc.root);
+        let named = features.filter_map(|f| self.contracts.get_key_value(&normalized(&f.dir.join(written))));
+        let mut found: Vec<&Path> = named.map(|(p, _)| p.as_path()).collect();
+        if !found.is_empty() && passed.iter().any(|p| p.is_file()) {
+            return vec![];
+        }
+        found.sort();
+        found
+    }
+
+    /// Every path that means one of `targets`, however it is written. A file
+    /// of another `specs/` root can name one too.
+    pub fn contract_citations(&self, targets: &BTreeSet<&Path>) -> Vec<Citation> {
+        let mut out = Vec::new();
+        let names: BTreeSet<_> = targets.iter().filter_map(|t| t.file_name()).collect();
+        for (path, file) in &self.files {
+            for p in &file.parsed.paths {
+                if !Path::new(&*p.path).file_name().is_some_and(|n| names.contains(n)) {
+                    continue;
+                }
+                let found = self.contracts(path, p);
+                if found.iter().any(|c| targets.contains(c)) {
+                    out.push(Citation {
+                        path: path.clone(),
+                        range: p.range,
+                        ambiguous: found.len() > 1,
+                    });
+                }
+            }
+        }
+        out.sort_by(|a, b| (&a.path, a.range.start).cmp(&(&b.path, b.range.start)));
+        out
+    }
+
+    /// Hover text for contracts, from what the index and the disk hold.
+    pub fn describe_contracts(&self, paths: &[&Path], written: &str) -> String {
+        let describe = |p: &&Path| {
+            let contract = &self.contracts[*p];
+            let shown = p.strip_prefix(&contract.top).unwrap_or(p);
+            let parts: Vec<_> = shown.components().map(|c| c.as_os_str().to_string_lossy()).collect();
+            let mut s = format!("**{}**", parts.join("/"));
+            let feature = contract.feature.as_ref().and_then(|f| f.file_name());
+            if let Some(name) = feature {
+                s.push_str(&format!(" (contract of {})", name.to_string_lossy()));
+            }
+            s
+        };
+        match paths {
+            [one] => match beginning(one) {
+                Some(text) => format!("{}\n\n{text}", describe(one)),
+                None => describe(one),
+            },
+            _ => {
+                let each: Vec<String> = paths.iter().map(|p| format!("- {}", describe(p))).collect();
+                format!("`{written}` is ambiguous:\n\n{}", each.join("\n"))
+            }
+        }
     }
 
     /// Drops `path` from the index. Returns the same as [`Self::update`].
@@ -589,7 +826,17 @@ impl Workspace {
                 _ => Hit::Ref(r),
             });
         }
-        self.defs(path).find(|d| text::contains(&d.range, pos)).map(Hit::Def)
+        if let Some(d) = self.defs(path).find(|d| text::contains(&d.range, pos)) {
+            return Some(Hit::Def(d));
+        }
+        let mut paths = self
+            .contract_paths(path)
+            .iter()
+            .filter(|p| text::contains(&p.range, pos));
+        paths.find_map(|p| {
+            let found = self.contracts(path, p);
+            (!found.is_empty()).then_some(Hit::Contract(p, found))
+        })
     }
 
     pub fn features_named<'a>(&'a self, root: &Path, ns: &str) -> Vec<&'a Feature> {
@@ -692,6 +939,7 @@ impl Workspace {
                     .collect()
             }
             Some(Hit::Def(d)) => vec![(path.to_path_buf(), d.range)],
+            Some(Hit::Contract(_, found)) => at_first_line(&found),
             None => vec![],
         }
     }
@@ -704,6 +952,7 @@ impl Workspace {
                 Some(f) => [(f.clone(), d.key.clone())].into(),
                 None => BTreeSet::new(),
             },
+            Some(Hit::Contract(_, found)) => return self.contract_references(&found, include_declaration),
             _ => BTreeSet::new(),
         };
         if targets.is_empty() {
@@ -721,6 +970,19 @@ impl Workspace {
             (&a.0, a.1.start.line, a.1.start.character).cmp(&(&b.0, b.1.start.line, b.1.start.character))
         });
         out.dedup();
+        out
+    }
+
+    /// The places that mean one of `contracts`, with the files themselves
+    /// first if `include_declaration`.
+    pub fn contract_references(&self, contracts: &[&Path], include_declaration: bool) -> Vec<(PathBuf, Range)> {
+        let mut out = if include_declaration {
+            at_first_line(contracts)
+        } else {
+            vec![]
+        };
+        let cited = self.contract_citations(&contracts.iter().copied().collect());
+        out.extend(cited.into_iter().map(|c| (c.path, c.range)));
         out
     }
 
@@ -954,6 +1216,7 @@ impl Workspace {
                 let me = defs.iter().find(|x| x.path == path && x.def.range == d.range)?;
                 return Some((self.describe(me, &loc.root), d.range));
             }
+            Hit::Contract(p, found) => return Some((self.describe_contracts(&found, &p.path), p.range)),
         };
         let id = r.key.display();
         let text = match res {
@@ -1058,6 +1321,11 @@ impl Workspace {
         }
         out
     }
+}
+
+/// Each file as a place: its first line.
+fn at_first_line(files: &[&Path]) -> Vec<(PathBuf, Range)> {
+    files.iter().map(|f| (f.to_path_buf(), Range::default())).collect()
 }
 
 // Completion (feature 002). The prefix rules are the EBNF in

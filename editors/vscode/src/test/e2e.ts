@@ -56,6 +56,13 @@ export async function run(): Promise<void> {
   assert.strictEqual(refs.length, 6, JSON.stringify(refs.map((r) => r.uri.fsPath)));
   console.log('ok   references');
 
+  // A path to a contract (spec 008).
+  const plan = await vscode.workspace.openTextDocument(path.join(specs, 'plan.md'));
+  const contract = await vscode.commands.executeCommand<vscode.Location[]>(
+    'vscode.executeDefinitionProvider', plan.uri, positionOf(plan, 'the contract]'));
+  assert.deepStrictEqual(contract.map((l) => l.uri.fsPath), [path.join(specs, 'contracts', 'albums.ts')]);
+  console.log('ok   definition of a contract');
+
   const symbols = await vscode.commands.executeCommand<vscode.SymbolInformation[]>(
     'vscode.executeWorkspaceSymbolProvider', '001:FR-002');
   assert.ok(symbols.some((s) => s.name === '001:FR-002' && s.location.uri.fsPath === spec.uri.fsPath),

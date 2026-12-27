@@ -38,6 +38,12 @@ speckit-ls related  REF|FEATURE [--limit N] [--prompt] [--in FEATURE] [--json]
   the project. There a bare `FR-003` cites every feature that defines it, so
   it is listed for each of them; a qualified `001:FR-003` only for its own.
 
+- For `def`, `refs` and `hover`, `REF` can also be
+  [the path of a contract](Reference-Syntax.md#contracts): from the working
+  directory, or as a document of the `--in` feature would write it.
+  `refs contracts/api.yaml` lists every plan, task and code comment that names
+  the file, however it writes the path. If nothing does, it says so with exit 0.
+
 Text output is one line per location, `path:line:col: line text`, with
 paths relative to the root, like `speckit-ls check`:
 

@@ -39,7 +39,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         return text;
       },
     },
-    synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/*.md') },
+    synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('{**/*.md,**/contracts/**}') },
   };
   client = new LanguageClient('speckit-ls', 'speckit-ls', serverOptions, clientOptions);
   await client.start();

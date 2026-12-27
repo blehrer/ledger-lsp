@@ -152,6 +152,17 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
         *broken.entry(scope(p)).or_default() += ws.diagnostics(p).len();
     }
 
+    // Every path that leads to one contract, and that contract (spec 008).
+    let mut contracts: Vec<(PathBuf, Position, PathBuf)> = Vec::new();
+    for p in ws.paths() {
+        for c in ws.contract_paths(p) {
+            if let [to] = ws.contracts(p, c)[..] {
+                contracts.push((p.to_path_buf(), c.range.start, to.to_path_buf()));
+            }
+        }
+    }
+    contracts.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
+
     let mut ops: BTreeMap<&'static str, Op> = BTreeMap::new();
     let mut index_ms = Vec::new();
     for run in 0..o.runs {
@@ -267,6 +278,15 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             }
         }
 
+        for _ in 0..o.samples.min(contracts.len() * 10) {
+            let (p, at, _) = &contracts[rng.next(contracts.len())];
+            let (ms, v) = timed(&mut c, |c| c.references(p, at.line, at.character, true));
+            // With declarations, at least the contract and this path.
+            let few = v.as_array().is_none_or(|a| a.len() < 2);
+            ops.entry("references contract").or_default().errors += usize::from(few);
+            lat.entry("references contract").or_default().push(ms);
+        }
+
         // Diagnostics: edit a document so its diagnostics change, and time
         // until the server publishes them.
         // Only files inside a feature report an undefined local id.
@@ -326,6 +346,21 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                 let ok = out.status.success() || (["walk", "related"].contains(&cmd) && out.status.code() == Some(1));
                 ops.entry(op).or_default().errors += usize::from(!ok);
             }
+        }
+        for _ in 0..o.samples.min(30).min(contracts.len() * 10) {
+            let (_, _, contract) = &contracts[rng.next(contracts.len())];
+            // A command answers for the `specs/` of its working directory.
+            if !contract.starts_with(root.join("specs")) {
+                continue;
+            }
+            let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_speckit-ls"));
+            command.current_dir(root).arg("refs").arg(contract);
+            let t = Instant::now();
+            let out = command.output().expect("run speckit-ls");
+            lat.entry("query refs contract")
+                .or_default()
+                .push(t.elapsed().as_secs_f64() * 1e3);
+            ops.entry("query refs contract").or_default().errors += usize::from(!out.status.success());
         }
         // The edit hook as a process, on the files of the same references.
         for (p, ..) in picks.iter().take(o.samples.min(30)) {

@@ -40,6 +40,29 @@ nearest `specs/` directory above it, which can be
 resolves only if one feature defines it, so write `002:FR-001`. Code defines
 no entities.
 
+### Contracts
+
+A path to a contract is a reference too. A contract is any file, of any type,
+in a `contracts/` folder: a feature's, or the one beside `specs/`.
+
+| Form | Example |
+| --- | --- |
+| A path through `contracts/` | `contracts/api.yaml`, `specs/001-storage/contracts/api.yaml`, `../001-storage/contracts/api.yaml` |
+| A Markdown link to one | `[the API](contracts/api.yaml#orders)`; beside the contract also `[the API](./api.yaml)` |
+
+The path is looked for beside the document, in its feature, at the top of
+`specs/`, then at the top of the repository, and the first place that has the
+file wins. A document or a code comment outside every feature then looks in all
+of them, and is ambiguous if several have the file. A string in code does not.
+
+Definition opens the contract, hover shows its feature and how it begins, and
+references list every path that means the same file. A path that leads to no
+contract is plain text, and is not reported. A bare `api.yaml`, the folder alone
+and patterns such as `contracts/*.yaml` are plain text too. A section or a line
+after the path is ignored.
+
+### Values and exceptions
+
 Ids compare by value: `FR-1`, `FR-01` and `FR-001` are one id.
 Not references: anything inside a ```` ```mermaid ```` fence, the prefix of a
 larger id (`US-021-001`), and colon keys (`cdm:position:22214:IBM`).

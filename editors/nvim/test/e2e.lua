@@ -86,6 +86,15 @@ check('the code action copies the prompt for FR-002',
   vim.startswith(prompt, 'What could a change to 001:FR-002 affect?\n')
   and prompt:find('## What cites it', 1, true) ~= nil and prompt:find('## Questions', 1, true) ~= nil, prompt)
 
+-- A path to a contract (spec 008).
+vim.cmd.edit(specs .. 'plan.md')
+vim.wait(2000, function() return #vim.lsp.get_clients({ bufnr = 0, name = 'speckit_ls' }) > 0 end, 50)
+find('the contract]')
+local contract = request('textDocument/definition', at())
+local opened = contract and (contract[1] or contract)
+check('definition of a contract path opens the contract',
+  opened and opened.uri:match('001%-photo%-albums/contracts/albums%.ts$') ~= nil, contract)
+
 -- The citation walk (spec 005), with Neovim's own command and quickfix list.
 -- A step leaves the cursor on the citation; `^` moves it to the item that
 -- cites, so the next step goes on from there.

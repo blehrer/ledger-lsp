@@ -29,7 +29,7 @@ before relying on a detail.
 | `workspaceSymbolProvider` | Yes: definitions in every feature, by id (`FR-003`, `001:FR-003`), by any part of an entity's name, or by feature (`001`); at most 200 ([spec 004](../specs/004-agent-queries/spec.md), FR-016) |
 | `codeActionProvider`, `executeCommandProvider` | Only for a client that sends `copyPrompt` in its initialization options: "What could a change here affect?" copies a prompt ([spec 006](../specs/006-related-places/spec.md)) |
 | Diagnostics | Pushed with `textDocument/publishDiagnostics`, which needs no capability |
-| `workspace/didChangeWatchedFiles` | Registered after `initialized`, when the client supports it |
+| `workspace/didChangeWatchedFiles` | Registered after `initialized`, when the client supports it, for Markdown and for `contracts/` folders |
 | `completionProvider` | Yes: references, triggered by `:`, `-` and digits; documentation on `completionItem/resolve` ([spec 002](../specs/002-reference-completion/spec.md)) |
 
 ## The other server capabilities

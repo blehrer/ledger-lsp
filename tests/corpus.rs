@@ -613,7 +613,9 @@ fn refs_find_the_code_citations_a_whole_index_finds() {
                 .collect();
             defs.sort_by(|a, b| a.0.cmp(&b.0));
             let Some((path, at)) = defs.first() else { continue };
-            let part = speckit_ls::server::scan_for(&root, &specs, &[key.clone()].into());
+            let part = speckit_ls::server::scan_for(&root, &specs, |text| {
+                speckit_ls::syntax::may_cite(text, &[key.clone()].into())
+            });
             assert_eq!(
                 part.references(path, *at, true),
                 whole.references(path, *at, true),
@@ -914,4 +916,46 @@ fn no_related_place_cites_its_start() {
         });
         eprintln!("{name}: {} entities", ids.len());
     }
+}
+
+/// Spec 008 SC-001: the paths that lead to a contract are the ones that a
+/// separate script found, and they lead to the same contracts.
+#[test]
+fn gold_contract_paths() {
+    let gold = include_str!("corpus/contracts-gold.txt").lines();
+    let gold: Vec<Vec<&str>> = gold
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| l.split('\t').collect())
+        .collect();
+    let mut wrong = Vec::new();
+    for name in repos() {
+        let Some(root) = corpus(&name) else { continue };
+        let ws = index(&root);
+        let rel = |p: &Path| p.strip_prefix(&root).unwrap().display().to_string().replace('\\', "/");
+        let mut found = Vec::new();
+        for p in ws.paths() {
+            for c in ws.contract_paths(p) {
+                let to: Vec<String> = ws.contracts(p, c).into_iter().map(rel).collect();
+                if !to.is_empty() {
+                    let line = c.range.start.line + 1;
+                    found.push(format!("{name}\t{}\t{line}\t{}\t{}", rel(p), c.path, to.join(" ")));
+                }
+            }
+        }
+        let mut wanted: Vec<String> = gold.iter().filter(|g| g[0] == name).map(|g| g.join("\t")).collect();
+        assert!(!wanted.is_empty(), "no gold line for {name}");
+        for f in found {
+            match wanted.iter().position(|w| *w == f) {
+                Some(i) => drop(wanted.swap_remove(i)),
+                None => wrong.push(format!("+ {f}")),
+            }
+        }
+        wrong.extend(wanted.into_iter().map(|w| format!("- {w}")));
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} differ from the gold file:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
 }
