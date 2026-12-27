@@ -22,7 +22,8 @@ pub struct Loc {
     pub role: FileRole,
 }
 
-struct File {
+/// A parsed document or code file.
+pub(crate) struct File {
     text: Arc<str>,
     /// For a code file, `text` with only its comments and strings left.
     masked: Option<Box<str>>,
@@ -33,6 +34,25 @@ struct File {
 }
 
 impl File {
+    /// `text` as the contents of `path`, if it is a file the index reads.
+    pub(crate) fn parse(path: &Path, text: &str) -> Option<File> {
+        let loc = classify(path)?;
+        let (parsed, masked) = match loc.role {
+            FileRole::Code(language) => {
+                let masked = code::mask(language, text);
+                (syntax::parse_code(&masked, text), Some(masked.into()))
+            }
+            role => (syntax::parse(text, role), None),
+        };
+        Some(File {
+            text: text.into(),
+            masked,
+            loc,
+            parsed,
+            entity_refs: Vec::new(),
+        })
+    }
+
     /// The text references can be in, with the byte offsets of `text`.
     fn citable(&self) -> &str {
         self.masked.as_deref().unwrap_or(&self.text)
@@ -318,29 +338,17 @@ impl Workspace {
     ///
     /// Parsing comes first, so a parser that panics leaves the old entry whole.
     pub fn update(&mut self, path: &Path, text: &str) -> bool {
-        let Some(loc) = classify(path) else { return false };
-        let (parsed, masked) = match loc.role {
-            FileRole::Code(language) => {
-                let masked = code::mask(language, text);
-                (syntax::parse_code(&masked, text), Some(masked.into()))
-            }
-            role => (syntax::parse(text, role), None),
-        };
-        let is_code = masked.is_some();
+        File::parse(path, text).is_some_and(|file| self.insert(path, file))
+    }
+
+    /// Puts a parsed `file` in the index. Returns the same as [`Self::update`].
+    pub(crate) fn insert(&mut self, path: &Path, file: File) -> bool {
+        let is_code = file.masked.is_some();
         let old = self.files.get(path).map_or(&[][..], |f| &f.parsed.defs);
-        let mut changed = old != parsed.defs.as_slice();
+        let mut changed = old != file.parsed.defs.as_slice();
         self.detach(path);
-        let (root, feature) = (loc.root.clone(), loc.feature.clone());
-        self.files.insert(
-            path.to_path_buf(),
-            File {
-                text: text.into(),
-                masked,
-                loc,
-                parsed,
-                entity_refs: Vec::new(),
-            },
-        );
+        let (root, feature) = (file.loc.root.clone(), file.loc.feature.clone());
+        self.files.insert(path.to_path_buf(), file);
         let Some(dir) = feature else { return changed };
         if is_code {
             if let Some(f) = self.features.get_mut(&dir) {

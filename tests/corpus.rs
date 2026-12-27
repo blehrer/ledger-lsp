@@ -819,17 +819,20 @@ fn walk_gold_containing_items() {
 }
 
 /// Spec 006, SC-001 and SC-002: how many of the lines known to depend on an
-/// item are listed first. The second set was written down before any of the
-/// code and gave 35 of 71, one short of SC-002 (research R10). It has been seen
-/// since, so its numbers here only keep the score from getting worse.
+/// item are listed first. The score was chosen on the first two sets and then
+/// judged on the third, which SC-002 asks 35 of (research R11). The numbers for
+/// the second and third are what they gave, so that the score gets no worse.
 #[test]
 fn related_places_are_found() {
     let gold = include_str!("corpus/related-gold.txt");
-    // The third set waits for the final score.
-    let (_third, seen) = gold.split_once("# The second set").unwrap();
+    let (third, seen) = gold.split_once("# The second set").unwrap();
     let (second, first) = seen.split_once("# The first set").unwrap();
     let mut missed = vec![];
-    for (set, name, top20, top50) in [(first, "first", 19, 29), (second, "second", 45, 57)] {
+    for (set, name, top20, top50) in [
+        (first, "first", 19, 29),
+        (second, "second", 45, 57),
+        (third, "third", 39, 57),
+    ] {
         let mut known: BTreeMap<[&str; 3], Vec<(&str, u32)>> = BTreeMap::new();
         for entry in set.lines().filter(|l| l.contains('\t') && !l.starts_with('#')) {
             let [repo, feature, item, path, line] = entry.split('\t').collect::<Vec<_>>()[..] else {

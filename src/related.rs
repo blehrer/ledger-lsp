@@ -33,9 +33,12 @@ const SHORT: usize = 25;
 /// How many reasons a place gives.
 const REASONS: usize = 5;
 
-/// Words that say nothing about what a line is about.
-const EVERYDAY: &str = "the a an and or of to in for on is it its be by as at with that this from must may not no when \
-     then any each all one if so never has have are was which same only";
+/// Words that say nothing about what a line is about, as they are compared.
+static EVERYDAY: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+    let words = "the a an and or of to in for on is it its be by as at with that this from must may not no when then \
+                 any each all one if so never has have are was which same only";
+    words.split_whitespace().map(stem).collect()
+});
 
 /// Every feature has these files, so naming one is not a link.
 const COMMON_FILES: [&str; 10] = [
@@ -356,7 +359,9 @@ struct Asked {
     outside: Option<Arc<Path>>,
     words: Terms,
     files: Terms,
-    /// Items that are the start or cite it, by file and first line.
+    /// The entities' own text, by file and first line.
+    starts: HashSet<At>,
+    /// The same, and the items that cite them.
     known: HashSet<At>,
     /// Lines of sections that cite it.
     citing: HashSet<At>,
@@ -375,12 +380,17 @@ impl Asked {
             }
             Node::Section | Node::Code => return None,
         };
+        let defs = entities.iter().flat_map(|(dir, key)| ws.defs_of(dir, key));
+        let starts: HashSet<At> = defs
+            .map(|d| (d.path.as_path().into(), d.def.range.start.line))
+            .collect();
         let mut asked = Asked {
             entities,
             outside,
             words: Terms::default(),
             files: Terms::default(),
-            known: HashSet::new(),
+            known: starts.clone(),
+            starts,
             citing: HashSet::new(),
         };
         let citing = asked.citations(ws)?;
@@ -424,12 +434,9 @@ impl Asked {
         let ws = items.ws;
         let (dir, key) = self.entities[i].clone();
         for d in ws.defs_of(&dir, &key) {
-            let start = d.def.range.start.line;
-            let path: Arc<Path> = d.path.as_path().into();
-            for line in items.lines_of(&path, start) {
+            for line in items.lines_of(&d.path, d.def.range.start.line) {
                 self.want(line, i, 1.0);
             }
-            self.known.insert((path, start));
         }
         citing.sort();
         citing.dedup();
@@ -438,7 +445,8 @@ impl Asked {
             let Some(at) = items.item_line(&path, line) else {
                 continue;
             };
-            if self.known.contains(&(path.clone(), at)) && self.is_start(ws, &path, at) {
+            // One of the entities speaks for itself.
+            if self.starts.contains(&(path.clone(), at)) {
                 continue;
             }
             if items.is_entity(&path, line) {
@@ -447,21 +455,14 @@ impl Asked {
                 }
                 self.known.insert((path.clone(), at));
             }
-            let text = ws.text(&path).and_then(|t| text::lines(t).nth(line as usize));
-            self.want(text.unwrap_or(""), i, CITING_WORD);
+            self.want(items.line(&path, line), i, CITING_WORD);
             self.citing.insert((path, line));
         }
     }
 
-    /// Whether the item on line `at` of `path` is one of the entities.
-    fn is_start(&self, ws: &Workspace, path: &Path, at: u32) -> bool {
-        let defs = self.entities.iter().flat_map(|(dir, key)| ws.defs_of(dir, key));
-        defs.into_iter().any(|d| d.path == path && d.def.range.start.line == at)
-    }
-
     fn want(&mut self, line: &str, entity: usize, weight: f64) {
         words(line, |_, word| {
-            if !EVERYDAY.split_whitespace().any(|e| stem(e) == word) {
+            if !EVERYDAY.contains(word) {
                 self.words.want(word, entity, weight);
             }
         });
@@ -529,7 +530,12 @@ pub fn related(ws: &Workspace, start: &Node, limit: usize) -> (Vec<Place>, usize
     };
 
     // Each block's best entity, and of each item the best block.
-    let home: Vec<Option<&Arc<Path>>> = paths.iter().map(|p| ws.loc(p)?.feature.as_ref()).collect();
+    // The entities all belong to one feature.
+    let own = |p: &&Path| {
+        ws.loc(p)
+            .is_some_and(|l| l.feature.as_ref() == Some(&asked.entities[0].0))
+    };
+    let own: Vec<bool> = paths.iter().map(own).collect();
     let at = |set: &HashSet<At>| -> HashSet<(usize, u32)> {
         let doc = |p: &Path| paths.binary_search(&p).ok();
         set.iter().filter_map(|(p, no)| Some((doc(p)?, *no))).collect()
@@ -555,23 +561,28 @@ pub fn related(ws: &Workspace, start: &Node, limit: usize) -> (Vec<Place>, usize
                 *file |= term >= first;
             }
         }
+        let mut found: Option<Best> = None;
         for entity in touched.drain(..) {
             let (mut score, shared, file) = std::mem::take(&mut of[entity]);
             if shared < 2 && !file {
                 continue;
             }
-            if home[block.doc].is_some_and(|f| *f == asked.entities[entity].0) {
+            if own[block.doc] {
                 score *= OWN_FEATURE;
             }
-            let found = Best {
+            let this = Best {
                 score,
                 entity,
                 block: b,
             };
-            let slot = best.entry((block.doc, block.item)).or_insert(found);
-            if found.before(slot).is_lt() {
-                *slot = found;
+            if found.is_none_or(|f| this.before(&f).is_lt()) {
+                found = Some(this);
             }
+        }
+        let Some(found) = found else { continue };
+        let slot = best.entry((block.doc, block.item)).or_insert(found);
+        if found.before(slot).is_lt() {
+            *slot = found;
         }
     }
     let mut best: Vec<Best> = best.into_values().collect();

@@ -59,6 +59,7 @@ jobs:
               - *server
               - 'tests/corpus.rs'
               - 'tests/corpus/**'
+              - 'tests/related-first/**'
               - 'scripts/corpus.sh'
               - 'mise.toml'
               - 'mise-tasks/test/corpus'

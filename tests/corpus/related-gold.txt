@@ -5,8 +5,8 @@
 # data model, tasks and quickstart of three features not used before were read,
 # with traderx's requirement, contract and system files, and a line is here when
 # a change to the item would mean reading that line again. Nothing was searched
-# for by word, and no tool ranked these lines. The set is not complete. It is
-# run once, when the score is final.
+# for by word, and no tool ranked these lines. The set is not complete. It was
+# run once, when the score was final.
 #
 # At most one line for each item or section that holds it, because the list
 # shows an item once. A line is found when the list has the item that holds it.

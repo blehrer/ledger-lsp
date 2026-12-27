@@ -291,17 +291,23 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                 ("refs", "query refs", &[]),
                 ("walk", "query walk", &[]),
                 ("walk", "query walk 3 steps", &["--steps", "3"]),
+                ("related", "query related", &[]),
+                ("related", "query related feature", &[]),
             ] {
                 let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"));
-                command.current_dir(root).arg(cmd).arg(written).args(more);
-                if let Some(f) = feature {
-                    command.arg("--in").arg(f);
-                }
+                command.current_dir(root).arg(cmd).args(more);
+                match feature {
+                    Some(f) if op == "query related feature" => command.arg(f),
+                    None if op == "query related feature" => continue,
+                    Some(f) => command.arg(written).arg("--in").arg(f),
+                    None => command.arg(written),
+                };
                 let t = Instant::now();
                 let out = command.output().expect("run ledger-lsp");
                 lat.entry(op).or_default().push(t.elapsed().as_secs_f64() * 1e3);
-                // A walk from what nothing cites from outside itself finds nothing.
-                let ok = out.status.success() || (cmd == "walk" && out.status.code() == Some(1));
+                // A walk from what nothing cites from outside itself finds
+                // nothing, and some items share nothing with others.
+                let ok = out.status.success() || (["walk", "related"].contains(&cmd) && out.status.code() == Some(1));
                 ops.entry(op).or_default().errors += usize::from(!ok);
             }
         }

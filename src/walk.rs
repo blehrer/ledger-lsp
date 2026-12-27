@@ -158,6 +158,12 @@ impl<'a> Items<'a> {
         self.page(path).is_some_and(|p| p.entity_at(line).is_some())
     }
 
+    /// The text of line `no`.
+    pub(crate) fn line(&mut self, path: &Path, no: u32) -> &'a str {
+        let line = self.page(path).and_then(|p| p.lines.get(no as usize));
+        line.copied().unwrap_or("")
+    }
+
     /// The text of the entity defined on line `start`, without the entities in it.
     pub(crate) fn lines_of(&mut self, path: &Path, start: u32) -> Vec<&'a str> {
         let Some(page) = self.page(path) else { return vec![] };

@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use tokio::sync::Mutex;
@@ -12,7 +13,7 @@ use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 use crate::lsp::*;
 use crate::syntax::{self, FileRole, Key, Kind};
 use crate::walk::{self, Item, Node, Step};
-use crate::workspace::{Loc, Workspace, classify, classify_with, real_path, specs_root};
+use crate::workspace::{File, Loc, Workspace, classify, classify_with, real_path, specs_root};
 
 /// What handlers share. Cloned into the task that runs the first scan.
 #[derive(Clone)]
@@ -256,6 +257,7 @@ fn scan_once(ws: &mut Workspace, root: &Path, seen: &mut BTreeSet<Arc<Path>>) ->
         known.insert(dir.to_path_buf(), found.clone());
         found
     };
+    let mut found: Vec<(PathBuf, Loc)> = Vec::new();
     for p in walk(root, None) {
         if p.file_name().is_some_and(|n| n == "specs") {
             if let Some(real) = root_at(&p)
@@ -265,16 +267,20 @@ fn scan_once(ws: &mut Workspace, root: &Path, seen: &mut BTreeSet<Arc<Path>>) ->
             }
             continue;
         }
-        if let Some(loc) = classify_with(&p, &mut root_at)
-            && let Ok(text) = std::fs::read_to_string(&p)
-            && is_stored(&loc, &text)
-        {
-            if let Err(panic) = guard(|| ws.update(&p, &text)) {
-                failed.push(format!("ledger-lsp skipped {}: {panic}", p.display()));
+        if let Some(loc) = classify_with(&p, &mut root_at) {
+            found.push((p, loc));
+        }
+    }
+    for ((p, loc), file) in found.iter().zip(parse_all(&found)) {
+        match file {
+            Ok(None) => continue,
+            Ok(Some(file)) => {
+                ws.insert(p, file);
             }
-            if is_code(&loc) && !loc.root.starts_with(root) && !root.starts_with(&loc.root) {
-                outside.insert(loc.root);
-            }
+            Err(panic) => failed.push(format!("ledger-lsp skipped {}: {panic}", p.display())),
+        }
+        if is_code(loc) && !loc.root.starts_with(root) && !root.starts_with(&loc.root) {
+            outside.insert(loc.root.clone());
         }
     }
     for specs in outside {
@@ -283,6 +289,34 @@ fn scan_once(ws: &mut Workspace, root: &Path, seen: &mut BTreeSet<Arc<Path>>) ->
         }
     }
     failed
+}
+
+/// Reads and parses `files` on every core, in their order: `None` for one that
+/// is not read or not stored, and the message of a parse that panics.
+fn parse_all(files: &[(PathBuf, Loc)]) -> Vec<std::result::Result<Option<File>, String>> {
+    let parse = |(p, loc): &(PathBuf, Loc)| {
+        let text = std::fs::read_to_string(p).ok().filter(|t| is_stored(loc, t));
+        text.map_or(Ok(None), |text| guard(|| File::parse(p, &text)))
+    };
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut done = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            let Some(file) = files.get(i) else { return done };
+            done.push((i, parse(file)));
+        }
+    };
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let mut parsed = std::thread::scope(|s| {
+        let each: Vec<_> = (0..threads.min(files.len())).map(|_| s.spawn(work)).collect();
+        let joined = each
+            .into_iter()
+            .map(|t| t.join().expect("a parse that panics is caught"));
+        joined.flatten().collect::<Vec<_>>()
+    });
+    parsed.sort_unstable_by_key(|(i, _)| *i);
+    parsed.into_iter().map(|(_, file)| file).collect()
 }
 
 /// An index of `specs`, a directory under `project`, and of the code files
