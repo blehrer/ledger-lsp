@@ -90,7 +90,7 @@ to 20 grammar crates plus a vendored Go-template grammar for Helm (R5).
 | Delivery Constraints | **Amendment**: "`tower-lsp`" becomes "`tower-lsp-server`" in the migration commit, and the constitution goes from 1.8.0 to 1.9.0, with the reason in the commit (R1). It is still a single static binary. |
 | Task Conventions | No new task. `fetch:corpus`, `test:corpus` and `bench` change behavior, not names. |
 | Secrets and CI Permissions | No new secret or permission. The corpus job caches a larger `.corpus/`. |
-| Documentation Conventions | Neovim docs and tests keep `${NVIM_APPNAME:-nvim}` and `NVIM_APPNAME=nvim.ledger-lsp`. |
+| Documentation Conventions | Neovim docs and tests keep `${NVIM_APPNAME:-nvim}` and `NVIM_APPNAME=nvim.speckit-ls`. |
 
 **Gate**: passes, with the Delivery Constraints amendment made in the
 migration commit.
@@ -149,7 +149,7 @@ tests/
 └── common/client.rs         # import path
 scripts/corpus.sh            # whole checkouts
 benches/lsp.rs               # FR-014 rows
-editors/nvim/lsp/ledger_lsp.lua    # filetypes, root_dir for code
+editors/nvim/lsp/speckit_ls.lua    # filetypes, root_dir for code
 editors/nvim/test/e2e.lua          # hover in a .py fixture; no attach without specs/
 editors/vscode/src/extension.ts    # pattern selectors, watcher
 editors/vscode/src/test/           # hover in .ts, attach to .kt

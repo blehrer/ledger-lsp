@@ -28,7 +28,7 @@ development also keeps agreed ones in a `contracts/` folder at the top of a
 repository, whether the repository owns them or holds a copy.
 
 People already cite these files, by path: `contracts/openapi.yaml` in a plan,
-a task or a code comment. Today ledger-lsp sees only text there. This feature
+a task or a code comment. Today speckit-ls sees only text there. This feature
 reads those paths as references. It adds nothing new to write.
 
 ### User Story 1 - See who relies on a contract (Priority: P1)
@@ -101,7 +101,7 @@ steps and reach a task that names the contract.
 - A file name without its folder, such as `openapi.yaml`: plain text. Many features have a file of that name.
 - A `contracts/` folder that belongs to something else, such as a package of source code: only a folder in a feature, or at the top of the repository, counts.
 - A contract that is a Markdown file with requirements or tasks in it: what it defines or cites today stays the same.
-- A copy of another repository's contract: it is a contract like any other. Which version it copies is written in words, as Spec Kit's guide suggests, and ledger-lsp does not check it.
+- A copy of another repository's contract: it is a contract like any other. Which version it copies is written in words, as Spec Kit's guide suggests, and speckit-ls does not check it.
 - A path in a code string, such as a test that writes its own `contracts/api.yaml`: only a reference if it leads to a contract by where the file is, never by searching every feature.
 - Folders inside `contracts/`: files in them are contracts too.
 - A source repository whose `specs/` is a link to another repository's: code looks in the `contracts/` folder beside the link first, then in the one beside the real `specs/`. A document in the specs looks only in its own repository.
@@ -118,7 +118,7 @@ steps and reach a task that names the contract.
 - **FR-006**: The command-line queries of definition, references, hover and the walk MUST accept a contract's path, relative to the working directory or as FR-003 finds it.
 - **FR-007**: A contract MUST be an item of the citation walk, in place of its headings (005:FR-005): a citation in its text belongs to the contract, and what cites the contract is the next step (005:FR-007). An entity that a contract's text defines stays its own item.
 - **FR-009**: Contracts MUST NOT be checked for being valid, and no meaning MUST be read from their format.
-- **FR-010**: ledger-lsp MUST NOT read other repositories or use a network for this.
+- **FR-010**: speckit-ls MUST NOT read other repositories or use a network for this.
 - **FR-011**: A contract that is added, renamed or removed MUST be noticed as a changed document is (001:FR-011).
 - **FR-012**: The benchmarks MUST report p50 and p95 latency for references on a contract.
 

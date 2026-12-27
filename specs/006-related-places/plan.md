@@ -4,7 +4,7 @@
 
 ## Summary
 
-`ledger-lsp related` lists items that may depend on an entity or a feature
+`speckit-ls related` lists items that may depend on an entity or a feature
 without citing it, best first, each with its reason. The score is plain word
 matching plus shared file names, tuned on the first trial's 34 known lines
 (research R2 to R4). The same command writes the prompt for the person's own
@@ -93,7 +93,7 @@ tests/
 ├── corpus/related-gold.txt # new: known lines of both sets
 └── related/                # new: a small specs/ root made for this
 benches/lsp.rs              # related rows
-editors/nvim/lsp/ledger_lsp.lua, editors/vscode/src/extension.ts   # copy the prompt
+editors/nvim/lsp/speckit_ls.lua, editors/vscode/src/extension.ts   # copy the prompt
 docs/Agent-Setup.md, docs/Editor-Setup.md, docs/LSP-Capabilities.md
 ```
 

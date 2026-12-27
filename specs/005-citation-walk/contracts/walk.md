@@ -62,10 +62,10 @@ title's range, with the citing entity or file in the name.
 
 `fromRanges` is never empty, in either direction.
 
-## `ledger-lsp walk`
+## `speckit-ls walk`
 
 ```text
-ledger-lsp walk REF|FEATURE [--cites] [--steps N] [--limit N] [--in FEATURE] [--json]
+speckit-ls walk REF|FEATURE [--cites] [--steps N] [--limit N] [--in FEATURE] [--json]
 ```
 
 - `REF`, `--in` and the root are as in 004's contract. `FEATURE` is a

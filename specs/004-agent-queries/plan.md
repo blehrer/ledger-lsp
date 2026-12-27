@@ -1,4 +1,4 @@
-# Implementation Plan: ledger-lsp for Agents
+# Implementation Plan: speckit-ls for Agents
 
 **Branch**: `claude/spec-004-agent-queries-179775429413649` | **Date**: 2026-12-20 | **Spec**: [spec.md](./spec.md)
 
@@ -9,7 +9,7 @@ Agents get the server's lookups as subcommands of the one binary:
 like `check` does, puts the reference in an unsaved document of the right
 feature, and asks the same `Workspace` methods the server asks, so answers
 match the editor's by construction (research R2). An edit check runs as a
-Claude Code `PostToolUse` hook: `ledger-lsp hook` reads the edited path and
+Claude Code `PostToolUse` hook: `speckit-ls hook` reads the edited path and
 hands the strict check's diagnostics for that feature back to the agent as
 added context (R6). Story 3, the benchmark, is planned in outline (R8) and
 tasked after the thin slice. See [research.md](./research.md) for the

@@ -138,7 +138,7 @@ the list, and confirm each has its label and the evidence behind it.
 - Numbering decisions is a habit projects can adopt. SpecKit's templates don't ask for it, and this feature doesn't change them.
 - A trial on one feature of another project found ten assumptions: two tested, one declared, four only claimed, and three that later features had overturned. That is one feature read by one reader.
 - Whether two promises conflict is for the person's agent to judge, through the prompt of feature 006. Tests with word lists could not do it.
-- **Out of scope**: reading assumptions out of prose elsewhere in a document; ledger-lsp calling an LLM; decisions, assumptions and promises in other repositories. The last needs a name for each repository and a shared list of promises, and gets its own spec once this one has been used.
+- **Out of scope**: reading assumptions out of prose elsewhere in a document; speckit-ls calling an LLM; decisions, assumptions and promises in other repositories. The last needs a name for each repository and a shared list of promises, and gets its own spec once this one has been used.
 
 ### Dependencies
 

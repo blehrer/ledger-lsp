@@ -1,8 +1,8 @@
-# Records `ledger-lsp related` (spec 006) on this repository's own specs.
+# Records `speckit-ls related` (spec 006) on this repository's own specs.
 # Run from the repository root: vhs docs/media/related-demo.tape
 Output docs/media/related-demo.gif
 
-Require ledger-lsp
+Require speckit-ls
 Set Shell "bash"
 Set FontSize 18
 Set Width 1400
@@ -17,9 +17,9 @@ Type `show() { awk -F'\t' 'NF<3 { print; next } { r=$2; if (r ~ /^relates/) r=r 
 Show
 
 # What may depend on a requirement and does not cite it.
-Type "ledger-lsp related 003:FR-002 --limit 8 | show" Enter
+Type "speckit-ls related 003:FR-002 --limit 8 | show" Enter
 Sleep 7s
 
 # What in the other features may depend on feature 004, and on which item.
-Type "ledger-lsp related 004 --limit 8 | show" Enter
+Type "speckit-ls related 004 --limit 8 | show" Enter
 Sleep 8s

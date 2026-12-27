@@ -1,4 +1,4 @@
-# Data Model: ledger-lsp for Agents
+# Data Model: speckit-ls for Agents
 
 No new stored data: every query reads feature 001's in-memory index, built
 fresh on each run (research R3). These are the shapes a query passes

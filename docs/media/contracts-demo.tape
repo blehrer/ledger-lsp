@@ -1,11 +1,11 @@
 # Records paths to a contract (spec 008) in Neovim and as a command: hover,
 # everything that names the file however it is written, and the file itself.
-# Needs ledger-lsp on PATH.
+# Needs speckit-ls on PATH.
 # Run from the repository root: vhs docs/media/contracts-demo.tape
 Output docs/media/contracts-demo.gif
 
 Require nvim
-Require ledger-lsp
+Require speckit-ls
 Set Shell "bash"
 Set FontSize 20
 Set Width 1280
@@ -14,7 +14,7 @@ Set Padding 16
 Set TypingSpeed 50ms
 Set Theme "Catppuccin Mocha"
 
-Env NVIM_APPNAME "nvim.ledger-lsp"
+Env NVIM_APPNAME "nvim.speckit-ls"
 
 # In a copy, so that the workspace is that small project.
 Hide
@@ -47,5 +47,5 @@ Sleep 500ms
 Show
 
 # The same without an editor.
-Type "ledger-lsp refs specs/001-storage/contracts/api.json" Enter
+Type "speckit-ls refs specs/001-storage/contracts/api.json" Enter
 Sleep 5s

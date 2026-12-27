@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Neovim e2e against tests/fixtures: headless on the host, or in the VHS container (x86_64 Linux hosts only)"
 #MISE depends=["build:server"]
-#USAGE flag "--container" help="Run in the VHS container on NVIM_VERSION (from editors/nvim/test/versions.txt, default newest); the newest also records docs/media/nvim-demo.gif unless LEDGER_RECORD=0"
+#USAGE flag "--container" help="Run in the VHS container on NVIM_VERSION (from editors/nvim/test/versions.txt, default newest); the newest also records docs/media/nvim-demo.gif unless SPECKIT_LS_RECORD=0"
 #USAGE flag "--all-versions" help="With --container: run every version in versions.txt, then report which failed"
 set -euo pipefail
 if [ "${usage_container:-false}" != true ]; then
@@ -11,13 +11,13 @@ if [ "${usage_container:-false}" != true ]; then
   # between runs or stays in the developer's home.
   xdg=$(mktemp -d)
   trap 'rm -rf "$xdg"' EXIT
-  NVIM_APPNAME=nvim.ledger-lsp \
+  NVIM_APPNAME=nvim.speckit-ls \
     XDG_CONFIG_HOME="$xdg/config" XDG_DATA_HOME="$xdg/data" \
     XDG_STATE_HOME="$xdg/state" XDG_CACHE_HOME="$xdg/cache" \
     nvim --headless -u editors/nvim/test/init.lua -l editors/nvim/test/e2e.lua
   exit
 fi
-# The image copies in the host's target/release/ledger-lsp and installs the
+# The image copies in the host's target/release/speckit-ls and installs the
 # x86_64 Neovim build, so the container path needs an x86_64 Linux host. On
 # other hosts, run the headless test (no --container) or let CI run this.
 host="$(uname -s) $(uname -m)"
@@ -34,12 +34,12 @@ run() { # run VERSION: build the image for it and run the e2e inside
   local version=$1 sha record
   sha=$(awk -v v="$version" '$1 == v {print $2}' "$list")
   [ -n "$sha" ] || { echo "Neovim $version is not in $list" >&2; return 1; }
-  record=0  # only the newest version records, and only unless LEDGER_RECORD=0
-  [ "$version" = "$newest" ] && record=${LEDGER_RECORD:-1}
+  record=0  # only the newest version records, and only unless SPECKIT_LS_RECORD=0
+  [ "$version" = "$newest" ] && record=${SPECKIT_LS_RECORD:-1}
   echo "== Neovim $version (record=$record)"
-  docker build -q -f editors/nvim/test/Dockerfile -t "ledger-lsp-nvim:$version" \
+  docker build -q -f editors/nvim/test/Dockerfile -t "speckit-ls-nvim:$version" \
     --build-arg NVIM_VERSION="$version" --build-arg NVIM_SHA256="$sha" . >/dev/null || return 1
-  docker run --rm -e LEDGER_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "ledger-lsp-nvim:$version" || return 1
+  docker run --rm -e SPECKIT_LS_RECORD="$record" -v "$PWD/docs/media:/work/docs/media" "speckit-ls-nvim:$version" || return 1
 }
 
 if [ "${usage_all_versions:-false}" != true ]; then

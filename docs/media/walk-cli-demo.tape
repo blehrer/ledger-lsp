@@ -1,8 +1,8 @@
-# Records `ledger-lsp walk` (spec 005) on this repository's own specs.
+# Records `speckit-ls walk` (spec 005) on this repository's own specs.
 # Run from the repository root: vhs docs/media/walk-cli-demo.tape
 Output docs/media/walk-cli-demo.gif
 
-Require ledger-lsp
+Require speckit-ls
 Set Shell "bash"
 Set FontSize 18
 Set Width 1400
@@ -17,13 +17,13 @@ Type `show() { cut -f1-3 | awk -F'\t' 'NF<2 { print; next } { printf "%s  %-92.9
 Show
 
 # What cites a requirement, and what cites that.
-Type "ledger-lsp walk 002:FR-004 --steps 2 | show" Enter
+Type "speckit-ls walk 002:FR-004 --steps 2 | show" Enter
 Sleep 6s
 
 # What in the other features leans on feature 004.
-Type "ledger-lsp walk 004 | show" Enter
+Type "speckit-ls walk 004 | show" Enter
 Sleep 7s
 
 # And what feature 006 leans on.
-Type "ledger-lsp walk 006 --cites | show" Enter
+Type "speckit-ls walk 006 --cites | show" Enter
 Sleep 7s

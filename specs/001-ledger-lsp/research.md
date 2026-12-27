@@ -1,4 +1,4 @@
-# Research: Ledger LSP
+# Research: speckit-ls
 
 ## Reference syntax for namespaces
 

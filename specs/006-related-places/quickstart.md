@@ -10,8 +10,8 @@ Shapes and names are in [contracts/related.md](./contracts/related.md).
 
 ```bash
 cargo test --test cli related
-ledger-lsp related 001:FR-009
-ledger-lsp related 001 --limit 5
+speckit-ls related 001:FR-009
+speckit-ls related 001 --limit 5
 ```
 
 Expected, on `tests/related`: one test for each of the story's six scenarios
@@ -40,7 +40,7 @@ that it answers each question without first searching for the item.
 
 ```bash
 cargo test --test cli expired
-ledger-lsp related --expired
+speckit-ls related --expired
 ```
 
 Expected: the story's three scenarios. On the corpus, a person marks each
@@ -63,5 +63,5 @@ for an entity and for a feature (SC-004).
 `Cargo.toml` gains no dependency, and the command runs with the network off:
 
 ```bash
-unshare -rn ledger-lsp related 001:FR-009 --prompt
+unshare -rn speckit-ls related 001:FR-009 --prompt
 ```

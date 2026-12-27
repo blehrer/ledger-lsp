@@ -1,6 +1,6 @@
--- Neovim 0.11+ LSP config for ledger-lsp. Override with vim.lsp.config('ledger_lsp', {...}).
+-- Neovim 0.11+ LSP config for speckit-ls. Override with vim.lsp.config('speckit_ls', {...}).
 return {
-  cmd = { vim.g.ledger_lsp_cmd or 'ledger-lsp' },
+  cmd = { vim.g.speckit_ls_cmd or 'speckit-ls' },
   filetypes = { 'markdown' },
   -- The workspace root holds specs/; .specify marks a SpecKit project. specs
   -- itself is a marker so a checkout without .git or .specify still finds
@@ -23,7 +23,7 @@ return {
       if parent == dir then break end
       dir = parent
     end
-    on_dir(vim.fs.root(bufnr, vim.lsp.config.ledger_lsp.root_markers))
+    on_dir(vim.fs.root(bufnr, vim.lsp.config.speckit_ls.root_markers))
   end,
   -- Reference completion with Neovim's built-in client. The list opens on
   -- the server's trigger characters (":", "-" and digits). If you use a
@@ -37,17 +37,17 @@ return {
   -- to the unnamed register, so that p pastes it.
   init_options = { copyPrompt = true },
   commands = {
-    ['ledger-lsp.prompt'] = function(command, ctx)
+    ['speckit-ls.prompt'] = function(command, ctx)
       local client = assert(vim.lsp.get_client_by_id(ctx.client_id))
       local params = { command = command.command, arguments = command.arguments }
       client:request('workspace/executeCommand', params, function(err, text)
         if err or type(text) ~= 'string' then
           local why = err and err.message or 'the item is gone'
-          return vim.notify('ledger-lsp: no prompt copied: ' .. why, vim.log.levels.WARN)
+          return vim.notify('speckit-ls: no prompt copied: ' .. why, vim.log.levels.WARN)
         end
         vim.fn.setreg('"', text)
         if vim.fn.has('clipboard') == 1 then vim.fn.setreg('+', text) end
-        vim.notify('ledger-lsp: prompt copied')
+        vim.notify('speckit-ls: prompt copied')
       end, ctx.bufnr)
     end,
   },

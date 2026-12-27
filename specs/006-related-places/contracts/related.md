@@ -6,8 +6,8 @@ rely on.
 ## The command
 
 ```text
-ledger-lsp related REF|FEATURE [--limit N] [--prompt] [--in FEATURE] [--json]
-ledger-lsp related --expired   [--limit N] [--in FEATURE] [--json]
+speckit-ls related REF|FEATURE [--limit N] [--prompt] [--in FEATURE] [--json]
+speckit-ls related --expired   [--limit N] [--in FEATURE] [--json]
 ```
 
 - `REF`, `FEATURE`, `--in` and the root are as in
@@ -99,8 +99,8 @@ Finding nothing is an acceptable answer.
   citations are those from other features.
 - At most 40 citing items, and 20 places unless `--limit` says otherwise. A line
   over 300 characters is cut. A section that is cut ends with a command that shows all of it:
-  `N more: ledger-lsp walk 001:FR-009 --limit M` or
-  `N more: ledger-lsp related 001:FR-009 --limit M`. Both editors leave `--limit` at 20.
+  `N more: speckit-ls walk 001:FR-009 --limit M` or
+  `N more: speckit-ls related 001:FR-009 --limit M`. Both editors leave `--limit` at 20.
 - An empty section says `Nothing cites it.` or `None found.`
 - The wording may be improved in any release; the sections and their order may not change
   without a note in the release.
@@ -109,7 +109,7 @@ Finding nothing is an acceptable answer.
 
 A client opts in with `initializationOptions: { "copyPrompt": true }`. Then
 `initialize` answers `codeActionProvider: true` and
-`executeCommandProvider: { "commands": ["ledger-lsp.prompt"] }`.
+`executeCommandProvider: { "commands": ["speckit-ls.prompt"] }`.
 
 `textDocument/codeAction` with the range's start in a definition's text, or on
 the title line of a `spec.md`, answers one action: title

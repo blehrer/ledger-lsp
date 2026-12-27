@@ -1,4 +1,4 @@
-# Specification Quality Checklist: ledger-lsp for Agents
+# Specification Quality Checklist: speckit-ls for Agents
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-20

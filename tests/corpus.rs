@@ -7,20 +7,20 @@
 //!   shows up as a reviewable diff; `UPDATE_SNAPSHOTS=1` accepts it.
 //!
 //! Without the corpus, or in a debug build (minutes instead of seconds), these
-//! tests skip, unless `LEDGER_REQUIRE_CORPUS=1`, which `test:corpus` sets.
+//! tests skip, unless `SPECKIT_LS_REQUIRE_CORPUS=1`, which `test:corpus` sets.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use ledger_lsp::check;
-use ledger_lsp::lsp::{Position, Range};
-use ledger_lsp::related;
-use ledger_lsp::syntax::{FileRole, Key, Kind, Role, key_of_id};
-use ledger_lsp::walk::{self, Node};
-use ledger_lsp::workspace::{EntityId, Feature, Resolution, Workspace};
+use speckit_ls::check;
+use speckit_ls::lsp::{Position, Range};
+use speckit_ls::related;
+use speckit_ls::syntax::{FileRole, Key, Kind, Role, key_of_id};
+use speckit_ls::walk::{self, Node};
+use speckit_ls::workspace::{EntityId, Feature, Resolution, Workspace};
 
 fn corpus(name: &str) -> Option<PathBuf> {
-    let required = std::env::var_os("LEDGER_REQUIRE_CORPUS").is_some();
+    let required = std::env::var_os("SPECKIT_LS_REQUIRE_CORPUS").is_some();
     if cfg!(debug_assertions) && !required {
         eprintln!("skipping: debug build; run mise run test:corpus");
         return None;
@@ -44,7 +44,7 @@ fn repos() -> Vec<String> {
 
 fn index(root: &Path) -> Workspace {
     let mut ws = Workspace::new();
-    ledger_lsp::server::scan(&mut ws, root);
+    speckit_ls::server::scan(&mut ws, root);
     ws
 }
 
@@ -99,10 +99,10 @@ fn code_refs(ws: &Workspace, root: &Path) -> Vec<(String, u32, u32, String, Stri
             continue;
         }
         let rel = p.strip_prefix(root).unwrap().display().to_string().replace('\\', "/");
-        let lines: Vec<&str> = ledger_lsp::text::lines(ws.text(p).unwrap()).collect();
+        let lines: Vec<&str> = speckit_ls::text::lines(ws.text(p).unwrap()).collect();
         for r in ws.refs(p) {
             let line = lines[r.range.start.line as usize];
-            let col = |c| ledger_lsp::text::byte_of_col(line, c);
+            let col = |c| speckit_ls::text::byte_of_col(line, c);
             let written = &line[col(r.range.start.character)..col(r.range.end.character)];
             let to = match ws.resolve(p, r) {
                 Resolution::Resolved(d) => d[0].feature.file_name().unwrap().to_string_lossy().into_owned(),
@@ -439,7 +439,7 @@ fn completion_round_trip_resolves_every_entity() {
                     let line = (base + 1 + i) as u32;
                     let at = Position::new(line, (5 + new_text.encode_utf16().count() - 1) as u32);
                     let ok = match ws.hit(doc, at) {
-                        Some(ledger_lsp::workspace::Hit::Ref(r)) => match ws.resolve(doc, r) {
+                        Some(speckit_ls::workspace::Hit::Ref(r)) => match ws.resolve(doc, r) {
                             Resolution::Resolved(d) | Resolution::AmbiguousDefinition(d) => {
                                 d.iter().any(|d| d.feature == *dir && d.def.key == *key)
                             }
@@ -472,7 +472,7 @@ fn completion_round_trip_resolves_every_entity() {
 }
 
 fn text_lines(text: &str) -> usize {
-    ledger_lsp::text::lines(text).count()
+    speckit_ls::text::lines(text).count()
 }
 
 /// SC-003: on lines with no reference or definition, completion at the end
@@ -493,7 +493,7 @@ fn completion_stays_quiet_on_prose() {
                 .map(|r| r.range.start.line)
                 .chain(ws.defs(p).map(|d| d.range.start.line))
                 .collect();
-            for (n, line) in ledger_lsp::text::lines(ws.text(p).unwrap()).enumerate() {
+            for (n, line) in speckit_ls::text::lines(ws.text(p).unwrap()).enumerate() {
                 let n = n as u32;
                 if busy.contains(&n) {
                     continue;
@@ -538,7 +538,7 @@ fn completion_stays_quiet_on_prose() {
 /// answer at the reference's own place.
 #[test]
 fn queries_match_the_server_on_sampled_references() {
-    use ledger_lsp::query;
+    use speckit_ls::query;
     use tower_lsp_server::ls_types::Position;
     for name in repos() {
         let Some(root) = corpus(&name) else { continue };
@@ -553,15 +553,15 @@ fn queries_match_the_server_on_sampled_references() {
         for p in &paths {
             let feature = ws.loc(p).unwrap().feature.clone();
             let text = ws.text(p).unwrap().to_string();
-            let lines: Vec<&str> = ledger_lsp::text::lines(&text).collect();
+            let lines: Vec<&str> = speckit_ls::text::lines(&text).collect();
             for r in ws.refs(p) {
                 if r.role == Role::Parent || (r.namespace.is_none() && feature.is_none()) {
                     continue;
                 }
                 let line = lines[r.range.start.line as usize];
                 let (a, b) = (
-                    ledger_lsp::text::byte_of_col(line, r.range.start.character),
-                    ledger_lsp::text::byte_of_col(line, r.range.end.character),
+                    speckit_ls::text::byte_of_col(line, r.range.start.character),
+                    speckit_ls::text::byte_of_col(line, r.range.end.character),
                 );
                 let pos = Position::new(r.range.start.line, r.range.end.character - 1);
                 let own = (r.range.start.line + 1, r.range.start.character + 1);
@@ -608,7 +608,7 @@ fn queries_match_the_server_on_sampled_references() {
     }
 }
 
-/// `ledger-lsp refs` parses only the code that may cite the id it is asked
+/// `speckit-ls refs` parses only the code that may cite the id it is asked
 /// about. The citations it finds are those of an index of the whole project.
 #[test]
 fn refs_find_the_code_citations_a_whole_index_finds() {
@@ -634,8 +634,8 @@ fn refs_find_the_code_citations_a_whole_index_finds() {
                 .collect();
             defs.sort_by(|a, b| a.0.cmp(&b.0));
             let Some((path, at)) = defs.first() else { continue };
-            let part = ledger_lsp::server::scan_for(&root, &specs, |text| {
-                ledger_lsp::syntax::may_cite(text, &[key.clone()].into())
+            let part = speckit_ls::server::scan_for(&root, &specs, |text| {
+                speckit_ls::syntax::may_cite(text, &[key.clone()].into())
             });
             assert_eq!(
                 part.references(path, *at, true),

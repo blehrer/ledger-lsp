@@ -9,7 +9,7 @@ prove it works on the real artifact; explain the number.
 | --- | --- | --- |
 | Unit (`src/*`) | the parser and resolver through their public functions | definitions, references, ranges, resolutions on small inputs |
 | Grammar coverage (`grammar_rules`) | the BNF files and `src/syntax.rs` | every production has an implementation marker, and every marker names a production |
-| Stdio e2e (`tests/lsp.rs`) | a real `ledger-lsp` process over JSON-RPC | what an editor sees: locations, hover text, diagnostic codes and ranges, edits and watched-file events |
+| Stdio e2e (`tests/lsp.rs`) | a real `speckit-ls` process over JSON-RPC | what an editor sees: locations, hover text, diagnostic codes and ranges, edits and watched-file events |
 | Editors | headless Neovim; VS Code's extension host | the same four features through each real client |
 | Corpus eval (`tests/corpus.rs`) | five pinned public Spec Kit repositories | snapshots of every diagnostic, gold facts about specific lines, the SC-001 invariant |
 | Benchmarks (`benches/lsp.rs`) | a real process on the corpus | p50/p95 per operation, with every response checked |
@@ -35,9 +35,9 @@ runs every job.
 A test that keeps passing when the behavior breaks proves nothing. Two ways
 this is checked:
 
-- **Broken server.** Each editor test is run once with `LEDGER_LSP=/bin/cat`
+- **Broken server.** Each editor test is run once with `SPECKIT_LS=/bin/cat`
   and must fail. Running it that way caught a real fault: VS Code kept a
-  `ledger.serverPath` from an earlier run in its profile, so the test passed
+  `speckit-ls.serverPath` from an earlier run in its profile, so the test passed
   against a broken server. Each run now uses a fresh profile.
 - **Mutation testing.** `mise run eval:mutants` (cargo-mutants) changes the parser
   and resolver one operator at a time and runs the suite. The first run over
@@ -59,7 +59,7 @@ input can reach) or the dead code described above.
 ## Evals
 
 The [agent benchmark](../bench/agents/README.md) is separate: it measures coding
-agents with and without ledger-lsp, runs by hand and is graded against answer keys.
+agents with and without speckit-ls, runs by hand and is graded against answer keys.
 
 The corpus eval is the eval: deterministic checks only, with no model judge,
 and the committed snapshot is the control arm. A change to recognition

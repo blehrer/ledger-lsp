@@ -1,7 +1,7 @@
 # Benchmark Method
 
 `mise run bench` (`benches/lsp.rs`) measures each LSP operation end to end:
-a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
+a fresh `speckit-ls` process, JSON-RPC over stdio, on each repository of the
 [Corpus Eval](Corpus-Eval.md).
 
 - **definition, hover, references**: request → response, on 200 reference
@@ -20,12 +20,12 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
   that picking it copies.
 - **initial index**: `initialize` → the "indexed" log message.
 - **query def, query refs**: the [agent queries](Agent-Setup.md) of spec 004
-  as separate processes, `ledger-lsp def REF --in FEATURE` from the
+  as separate processes, `speckit-ls def REF --in FEATURE` from the
   repository root to exit, on the first 30 sampled references a query can
   ask about (not a task's story marker, not a bare id at the top of
   `specs/`). Process start and indexing are included; a run that does not
   exit 0 counts as an error.
-- **query related, query related feature**: `ledger-lsp related` in the same
+- **query related, query related feature**: `speckit-ls related` in the same
   way, for the same references and for the features they are in. Finding
   nothing is no error.
 - **hook**: the [edit hook](Agent-Setup.md#the-edit-hook-claude-code) as a

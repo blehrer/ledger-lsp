@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.6.0...ledger-lsp-v0.7.0) (2026-12-27)
+
+
+### Features
+
+* copy a question about what a change could affect ([#51](https://github.com/blehrer/ledger-lsp/issues/51)) ([77afe24](https://github.com/blehrer/ledger-lsp/commit/77afe244b34fd2665396eb5ff117cb839af78cdf))
+* follow a specs link to another repository ([#47](https://github.com/blehrer/ledger-lsp/issues/47)) ([528b095](https://github.com/blehrer/ledger-lsp/commit/528b095ff788b19384137affe7d61a6eb73c7010))
+* list the places that may depend on an item without citing it ([#50](https://github.com/blehrer/ledger-lsp/issues/50)) ([14f6eb6](https://github.com/blehrer/ledger-lsp/commit/14f6eb605445d1fa47318c33bfa55f3ed8dfd6ad))
+* read paths to contract files as references ([#52](https://github.com/blehrer/ledger-lsp/issues/52)) ([c3c4811](https://github.com/blehrer/ledger-lsp/commit/c3c48114f83fce8880c18c2b768e36737fbb6eca))
+
 ## [0.6.0](https://github.com/blehrer/ledger-lsp/compare/ledger-lsp-v0.5.2...ledger-lsp-v0.6.0) (2026-12-26)
 
 

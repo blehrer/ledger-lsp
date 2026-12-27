@@ -1,4 +1,4 @@
-# Feature Specification: ledger-lsp for Agents
+# Feature Specification: speckit-ls for Agents
 
 **Feature Branch**: `claude/spec-004-agent-queries-179775429413649`
 
@@ -72,7 +72,7 @@ is told the feature is clean or told nothing.
 1. **Given** the hook is installed, **When** an agent edits a file under `specs/` so that a reference resolves to nothing, **Then** the agent is shown that diagnostic, with file and line, in the same turn.
 2. **Given** the hook is installed, **When** an agent edits a file outside `specs/`, **Then** nothing is checked and nothing is shown.
 3. **Given** an edit that leaves the feature clean, **When** the hook runs, **Then** it adds nothing to the agent's context beyond, at most, one line.
-4. **Given** the ledger-lsp binary is missing, **When** the hook runs, **Then** the edit stands, nothing is added to the agent's context, and the harness reports the hook's failure to the person (research R6).
+4. **Given** the speckit-ls binary is missing, **When** the hook runs, **Then** the edit stands, nothing is added to the agent's context, and the harness reports the hook's failure to the person (research R6).
 
 ---
 
@@ -96,7 +96,7 @@ task, and that each answer can be graded against the task's answer key.
 1. **Given** the task set, **When** a maintainer runs the benchmark for one arm, **Then** each task yields tokens read, tool calls, wall time and the agent's answer.
 2. **Given** a finished run, **When** its answers are graded, **Then** each answer is scored against the answer key written with the task, before any arm was run.
 3. **Given** the task set was frozen before spec 003's implementation began, **When** someone changes a task later, **Then** the change makes a new version of the set, and results from different versions are not compared.
-4. **Given** the arms, **When** results are reported, **Then** they name the tool versions each arm ran (the agent harness, the ledger-lsp versions) and the repository revision.
+4. **Given** the arms, **When** results are reported, **Then** they name the tool versions each arm ran (the agent harness, the speckit-ls versions) and the repository revision.
 
 ### Edge Cases
 
@@ -113,7 +113,7 @@ task, and that each answer can be graded against the task's answer key.
 
 ### Functional Requirements
 
-- **FR-001**: ledger-lsp MUST answer, from the command line, the definition, references and hover text of a reference, the ids a feature defines, and the completions of a partly typed reference.
+- **FR-001**: speckit-ls MUST answer, from the command line, the definition, references and hover text of a reference, the ids a feature defines, and the completions of a partly typed reference.
 - **FR-002**: Each query MUST give the same answer the language server gives for the same reference in the same feature, built from the same index and resolution rules.
 - **FR-003**: A query MUST accept a reference as written in a document (qualified or bare) and, for a bare id, the feature to resolve it in, given by name or number or inferred from a path inside that feature.
 - **FR-004**: Each query MUST print short plain text by default and, on request, structured data whose shape is documented.
@@ -125,7 +125,7 @@ task, and that each answer can be graded against the task's answer key.
 - **FR-010**: The hook MUST be installable in this repository and documented so another SpecKit repository can install it.
 - **FR-011**: The project MUST provide a set of agent tasks framed as real work (for example implementing part of a spec, or analyzing a feature's coverage), each with an answer key, including tasks that need lookups in code.
 - **FR-012**: The task set MUST be frozen, with a recorded revision, before spec 003's implementation begins; later changes make a new version of the set.
-- **FR-013**: The benchmark MUST run the task set under these arms: the agent harness as shipped, the same with a ledger-lsp release without spec 003 and a rule to always use it, once through its commands and once through the harness's own language server support, and the same with ledger-lsp with spec 003.
+- **FR-013**: The benchmark MUST run the task set under these arms: the agent harness as shipped, the same with a speckit-ls release without spec 003 and a rule to always use it, once through its commands and once through the harness's own language server support, and the same with speckit-ls with spec 003.
 - **FR-014**: For each task and arm the benchmark MUST record tokens read, tool calls, wall time and the agent's answer, and every answer MUST be graded against its answer key, by a person or by an agent whose grades a person spot-checks.
 - **FR-015**: Benchmark results MUST name each arm's tool versions, the model and agent harness, and the repository revision.
 - **FR-016**: The server MUST answer a workspace symbol search for an id or entity name, alone or qualified by a feature, with the matching definitions in every feature, so an agent or editor that has only the name needs no position first.
@@ -137,7 +137,7 @@ task, and that each answer can be graded against the task's answer key.
 - **Check hook**: a hook that runs after an agent's edit and passes the strict check's diagnostics for the edited feature back to the agent.
 - **Benchmark task**: a prompt framed as real work, its repository and revision, and its answer key.
 - **Task set**: the frozen collection of benchmark tasks, with a version and the revision it was frozen at.
-- **Arm**: what an agent is given for a run: the harness as shipped, or that plus a given ledger-lsp version and a rule to use it.
+- **Arm**: what an agent is given for a run: the harness as shipped, or that plus a given speckit-ls version and a rule to use it.
 - **Run result**: for one task and arm, the tokens read, tool calls, wall time, answer and grade.
 
 ## Success Criteria *(mandatory)*
@@ -158,7 +158,7 @@ task, and that each answer can be graded against the task's answer key.
 - Only stories 1 and 2 are built first (the thin slice), so the server is used while spec 003 is built; story 3's task set is written and frozen next, and its runs follow spec 003.
 - "Hover text" for a query is the server's hover text as it is now (a definition's first line); showing a definition's whole entry is a follow-up.
 - The agent harness for the benchmark is Claude Code run without an editor; the model is named with the results, and every arm uses the same one.
-- The pre-003 arms use the ledger-lsp release that contains stories 1 and 2, so it can be installed again later by version.
+- The pre-003 arms use the speckit-ls release that contains stories 1 and 2, so it can be installed again later by version.
 - Text search is whatever the pinned agent harness ships; the benchmark neither adds nor removes a search tool.
 - Grading is done against the answer keys by a person, or by an agent with a person checking its close calls and a sample of the rest; it is never part of the fast checks.
 - The edit check is the agent harness's own hook after file edits, which sees every edit under `specs/` whichever command made it. SpecKit's extension hooks, which work with any agent SpecKit supports but run only after its commands, are a follow-up for when another agent needs it.

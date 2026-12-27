@@ -153,7 +153,7 @@ jobs:
     if: needs.changes.outputs.nvim == 'true'
     runs-on: ubuntu-latest
     env:
-      LEDGER_RECORD: ${{ needs.changes.outputs.nvim-demo == 'true' && '1' || '0' }}
+      SPECKIT_LS_RECORD: ${{ needs.changes.outputs.nvim-demo == 'true' && '1' || '0' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -163,7 +163,7 @@ jobs:
           install_args: rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: mise run test:nvim --container --all-versions
-      - if: env.LEDGER_RECORD == '1'
+      - if: env.SPECKIT_LS_RECORD == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nvim-demo
@@ -242,7 +242,7 @@ jobs:
       GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
       GH_REPO: ${{ github.repository }}
       SHA: ${{ github.sha }}
-      BRANCH: release-please--branches--main--components--ledger-lsp
+      BRANCH: release-please--branches--main--components--speckit-ls
     steps:
       - name: Merge the release PR
         run: |
