@@ -21,7 +21,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const serverOptions: ServerOptions = { run: { command }, debug: { command } };
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ scheme: 'file', language: 'markdown' }],
-    synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/*.md') },
+    synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('{**/*.md,**/contracts/**}') },
   };
   client = new LanguageClient('ledger', 'Ledger', serverOptions, clientOptions);
   await client.start();

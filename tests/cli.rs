@@ -930,3 +930,114 @@ fn commands_follow_a_link_named_specs() {
         out.stdout
     );
 }
+
+/// Commands on contracts (specs/008-citable-contracts/contracts/contract-paths.md).
+fn contract(dir: &str, args: &[&str]) -> Out {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/contracts");
+    run_in(&root.join(dir), args, "")
+}
+
+#[test]
+fn contract_refs_are_the_same_from_every_directory() {
+    let api = "specs/001-storage/contracts/api.json";
+    let all = contract("", &["refs", api, "--json"]);
+    assert_eq!(all.code, 0, "{}", all.stderr);
+    let items = &all.json()["items"];
+    assert_eq!(items[0]["kind"], "Contract");
+    assert_eq!(items[0]["id"], api);
+    assert_eq!(items[0]["text"], "{ \"title\": \"001-storage\" }");
+    let mut places = cli_locs(&all.json());
+    places.sort();
+    assert_eq!(
+        places,
+        [
+            "specs/001-storage/contracts/api.json:1:1",
+            "specs/001-storage/contracts/notes.md:3:15",
+            "specs/001-storage/spec.md:3:34",
+            "specs/002-search/plan.md:5:10",
+            "specs/002-search/plan.md:6:11",
+            "specs/002-search/plan.md:7:11",
+            "src/client.ts:1:12",
+            "src/client.ts:2:18",
+            "src/client.ts:3:21",
+        ]
+    );
+    for (dir, args) in [
+        ("", &["refs", "contracts/api.json", "--in", "001", "--json"][..]),
+        ("specs/001-storage", &["refs", "contracts/api.json", "--json"]),
+        ("specs/001-storage/contracts", &["refs", "api.json", "--json"]),
+        ("src", &["refs", "../specs/001-storage/contracts/api.json", "--json"]),
+    ] {
+        assert_eq!(contract(dir, args).stdout, all.stdout, "{dir} {args:?}");
+    }
+}
+
+#[test]
+fn contract_def_and_hover_open_it() {
+    let def = contract("", &["def", "contracts/orders.yaml"]);
+    assert_eq!(
+        (def.code, def.stdout.as_str()),
+        (0, "contracts/orders.yaml:1:1: openapi: 3.0.3\n")
+    );
+    let own = contract("", &["def", "contracts/orders.yaml", "--in", "003"]);
+    // From the working directory first, and then as feature 003 finds it.
+    assert_eq!(own.stdout, def.stdout);
+    let own = contract("specs", &["def", "contracts/orders.yaml", "--in", "003"]);
+    assert!(
+        own.stdout.starts_with("specs/003-billing/contracts/orders.yaml:1:1: "),
+        "{}",
+        own.stdout
+    );
+    let hover = contract("", &["hover", "contracts/notes.md", "--in", "001"]);
+    assert_eq!(
+        hover.stdout,
+        "**specs/001-storage/contracts/notes.md** (contract of 001-storage)\n\nContract: Storage Notes\n"
+    );
+}
+
+#[test]
+fn contract_exit_statuses() {
+    let says = |args: &[&str], code: i32, text: &str| {
+        let out = contract("", args);
+        assert_eq!(out.code, code, "{args:?}: {}{}", out.stdout, out.stderr);
+        let all = out.stdout + &out.stderr;
+        assert!(all.contains(text), "{args:?}: {all}");
+    };
+    let alone = "specs/003-billing/contracts/orders.yaml";
+    says(&["refs", alone], 0, "specs/003-billing/spec.md:3:34");
+    says(
+        &["refs", "specs/002-search/contracts/api.json"],
+        0,
+        "src/client.ts:2:18",
+    );
+    says(&["refs", "contracts/api.json"], 3, "`contracts/api.json` is ambiguous:");
+    says(
+        &["def", "contracts/api.json"],
+        3,
+        "specs/003-billing/contracts/api.json:1:1",
+    );
+    says(
+        &["hover", "contracts/api.json"],
+        3,
+        "- **specs/001-storage/contracts/api.json**",
+    );
+    says(&["refs", "contracts/missing.json"], 2, "leads to no contract");
+    says(&["refs", "src/contracts/types.ts"], 2, "leads to no contract");
+    // An id is still an id.
+    says(&["def", "001:FR-001"], 0, "specs/001-storage/spec.md:3:5");
+}
+
+#[test]
+fn contract_that_nothing_names_is_found() {
+    let root = repo("contract-alone");
+    let file = root.join("contracts/alone.yaml");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "openapi: 3.0.3\n").unwrap();
+    let out = run_in(&root, &["refs", "contracts/alone.yaml"], "");
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert_eq!(
+        out.stdout,
+        "contracts/alone.yaml:1:1: openapi: 3.0.3\nnothing cites contracts/alone.yaml\n"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

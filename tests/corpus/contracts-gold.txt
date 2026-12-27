@@ -4,6 +4,8 @@
 # parser, by the rules of research R2 to R4, before the parser could read a
 # path. 58 of the lines, the 8 in code and 50 chosen at random, were then read
 # by Claude against the files, and each one means the contract named here.
+# Two lines of openelis with a path in bold were added on the same day, when the
+# rule that had left them out was changed (research R2).
 #   repository  path  line  the path as written  contract
 openelis	specs/001-sample-storage/plan.md	1001	contracts/storage-api.json	specs/001-sample-storage/contracts/storage-api.json
 openelis	specs/001-sample-storage/plan.md	1311	specs/001-sample-storage/contracts/storage-api.json	specs/001-sample-storage/contracts/storage-api.json
@@ -24,6 +26,8 @@ openelis	specs/010-sample-management/plan.md	557	contracts/search-samples.openap
 openelis	specs/010-sample-management/plan.md	587	contracts/add-tests.openapi.yml	specs/010-sample-management/contracts/add-tests.openapi.yml
 openelis	specs/010-sample-management/plan.md	610	contracts/create-aliquot.openapi.yml	specs/010-sample-management/contracts/create-aliquot.openapi.yml
 openelis	specs/149-box-plate-hierarchy/checklists/requirements.md	49	contracts/fhir-box-plate-mapping.md	specs/149-box-plate-hierarchy/contracts/fhir-box-plate-mapping.md
+openelis	specs/149-box-plate-hierarchy/checklists/requirements.md	72	contracts/fhir-box-plate-mapping.md	specs/149-box-plate-hierarchy/contracts/fhir-box-plate-mapping.md
+openelis	specs/149-box-plate-hierarchy/checklists/requirements.md	73	contracts/storage-api-updates.json	specs/149-box-plate-hierarchy/contracts/storage-api-updates.json
 openelis	specs/149-box-plate-hierarchy/checklists/requirements.md	117	contracts/fhir-box-plate-mapping.md	specs/149-box-plate-hierarchy/contracts/fhir-box-plate-mapping.md
 openelis	specs/310-turnaround-time/quickstart.md	99	specs/310-turnaround-time/contracts/api-contracts.md	specs/310-turnaround-time/contracts/api-contracts.md
 openelis	specs/310-turnaround-time/tasks.md	4	contracts/api-contracts.md	specs/310-turnaround-time/contracts/api-contracts.md

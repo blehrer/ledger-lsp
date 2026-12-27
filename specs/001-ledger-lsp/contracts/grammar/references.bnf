@@ -44,6 +44,23 @@ markup          ::= "`" | "*"
 /* (US-021-001, FR-001-legacy) and is not a reference.                       */
 id-context      ::= [^-] | "-" [^0-9]
 
+/* A path that names a contract (spec 008). It is a reference only if it     */
+/* leads to a contract; which files are contracts, and where a path is       */
+/* looked for, are in specs/008-citable-contracts/data-model.md.             */
+contract-ref    ::= contract-path | contract-link
+contract-path   ::= (path-part "/")* "contracts" ("/" path-part)+
+path-part       ::= [A-Za-z0-9_.@~+-]+
+contract-link   ::= "[" [^\]\n]* "]" "(" ws* ("<" link-target link-section? ">"
+                    | link-target link-section?) link-title? ")"
+link-target     ::= [^)#<>\n]+
+link-section    ::= "#" [^)>\n]*
+link-title      ::= ws+ [^)\n]*
+/* A path is maximal: no character of path-part or "/" touches it. Letters   */
+/* are those of any script, and closing full stops are not part of it. One   */
+/* that begins with "/" is a path only in Markdown, and not after "*", where */
+/* it is the end of a pattern. "//" after ":" begins a web address.          */
+path-context    ::= [^:*]
+
 /* Every token is matched on word boundaries: the characters on either side  */
 /* must not be letters, digits or "_". Ids compare by kind, numeric value    */
 /* and suffix, so FR-1, FR-01 and FR-001 are one entity, as are US1 and US-1. */

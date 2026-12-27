@@ -10,3 +10,5 @@ graph TD
 ```text
 FR-002 still counts in a text fence
 ```
+
+The album type is in [the contract](contracts/albums.ts).

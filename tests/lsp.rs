@@ -1400,3 +1400,246 @@ fn diagnostics_follow_the_name_a_linked_document_was_opened_by() {
     assert!(c.diagnostics[&uri(&link)].is_empty());
     c.shutdown();
 }
+
+// ---- Contracts (feature 008), on tests/contracts ----
+
+fn contracts_root() -> PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/contracts")
+}
+
+/// `file:line` of each location, from `root` and with lines from 1.
+fn places(root: &std::path::Path, v: &Value) -> Vec<String> {
+    let base = uri(root) + "/";
+    let place = |l: &Value| {
+        let file = l["uri"].as_str().unwrap().strip_prefix(&base).unwrap().to_string();
+        format!("{file}:{}", l["range"]["start"]["line"].as_u64().unwrap() + 1)
+    };
+    let mut out: Vec<String> = v.as_array().into_iter().flatten().map(place).collect();
+    out.sort();
+    out
+}
+
+/// Where definition leads from `needle` in `file`.
+fn leads_to(c: &mut Client, file: &str, needle: &str) -> Vec<String> {
+    let root = contracts_root();
+    let path = root.join(file);
+    let (line, ch) = find(&path, needle);
+    let v = c.definition(&path, line, ch);
+    places(&root, &v)
+}
+
+/// Every place that means the storage API.
+const STORAGE_API: [&str; 7] = [
+    "specs/001-storage/contracts/notes.md:3",
+    "specs/001-storage/spec.md:3",
+    "specs/002-search/plan.md:5",
+    "specs/002-search/plan.md:6",
+    "specs/002-search/plan.md:7",
+    "src/client.ts:1",
+    "src/client.ts:3",
+];
+
+#[test]
+fn contract_references_are_the_same_however_it_is_written() {
+    let root = contracts_root();
+    let mut c = Client::start(&root);
+    for (file, needle) in [
+        ("specs/001-storage/spec.md", "contracts/api.json"),
+        ("specs/001-storage/contracts/notes.md", "the API"),
+        ("specs/002-search/plan.md", "specs/001-storage"),
+        ("specs/002-search/plan.md", "items of"),
+        ("src/client.ts", "../specs/001-storage"),
+    ] {
+        let path = root.join(file);
+        let (line, ch) = find(&path, needle);
+        // The comment outside every feature means any of three, so it counts.
+        let mut expected: Vec<String> = STORAGE_API.map(String::from).into();
+        expected.push("src/client.ts:2".into());
+        expected.sort();
+        assert_eq!(places(&root, &c.references(&path, line, ch, false)), expected, "{file}");
+        expected.push("specs/001-storage/contracts/api.json:1".into());
+        expected.sort();
+        assert_eq!(places(&root, &c.references(&path, line, ch, true)), expected, "{file}");
+    }
+    c.shutdown();
+}
+
+#[test]
+fn contract_definition_follows_every_way_to_write_a_path() {
+    let mut c = Client::start(&contracts_root());
+    let plan = "specs/002-search/plan.md";
+    for (file, needle, to) in [
+        (plan, "contracts/api.json:1", "specs/002-search/contracts/api.json"),
+        // The feature's own copy is nearer than the one at the top.
+        (plan, "contracts/orders.yaml §2", "contracts/orders.yaml"),
+        (plan, "/contracts/orders.yaml.", "contracts/orders.yaml"),
+        (
+            "specs/003-billing/spec.md",
+            "contracts/orders",
+            "specs/003-billing/contracts/orders.yaml",
+        ),
+        (plan, "specs/001-storage", "specs/001-storage/contracts/api.json"),
+        (plan, "items of", "specs/001-storage/contracts/api.json"),
+        (
+            plan,
+            "../001-storage/contracts/api.json",
+            "specs/001-storage/contracts/api.json",
+        ),
+        (
+            plan,
+            "001-storage/contracts/api.json**",
+            "specs/001-storage/contracts/api.json",
+        ),
+        (
+            plan,
+            "../001-storage/contracts/notes.md",
+            "specs/001-storage/contracts/notes.md",
+        ),
+        (
+            "specs/001-storage/spec.md",
+            "an example",
+            "specs/001-storage/contracts/examples/item.json",
+        ),
+        (
+            "src/client.ts",
+            "../specs/001-storage",
+            "specs/001-storage/contracts/api.json",
+        ),
+        ("src/client.ts", "contracts/orders.yaml of", "contracts/orders.yaml"),
+    ] {
+        assert_eq!(leads_to(&mut c, file, needle), [format!("{to}:1")], "{needle}");
+    }
+    c.shutdown();
+}
+
+#[test]
+fn contract_near_misses_are_plain_text() {
+    let root = contracts_root();
+    let mut c = Client::start(&root);
+    let file = root.join("specs/001-storage/near-misses.md");
+    let text = std::fs::read_to_string(&file).unwrap();
+    for (line, text) in (0..).zip(text.lines()) {
+        for ch in 0..text.len() as u32 {
+            let v = c.definition(&file, line, ch);
+            assert_eq!(v, Value::Null, "{line}:{ch} in {text}");
+        }
+    }
+    // A string is never looked for in every feature, a `${...}` cuts a path,
+    // and a package's own folder is none.
+    for needle in ["'contracts/api.json", "/contracts/orders.yaml`", "contracts/types.ts"] {
+        let (line, ch) = find(&root.join("src/client.ts"), needle);
+        let v = c.definition(&root.join("src/client.ts"), line, ch + 3);
+        assert_eq!(v, Value::Null, "{needle}");
+    }
+    c.settle(Duration::from_millis(200));
+    assert!(c.diagnostics.values().all(Vec::is_empty), "{:?}", c.diagnostics);
+    c.shutdown();
+}
+
+#[test]
+fn contract_hover_shows_its_feature_and_how_it_begins() {
+    let root = contracts_root();
+    let mut c = Client::start(&root);
+    let mut hover = |file: &str, needle: &str| {
+        let path = root.join(file);
+        let (line, ch) = find(&path, needle);
+        hover_text(&mut c, &path, line, ch)
+    };
+    let plan = "specs/002-search/plan.md";
+    assert_eq!(
+        hover(plan, "contracts/orders.yaml §2"),
+        "**contracts/orders.yaml**\n\n```yaml\nopenapi: 3.0.3\ninfo:\n  title: Orders API\n  version: 1.0.0\npaths:\n```"
+    );
+    assert_eq!(
+        hover(plan, "../001-storage/contracts/notes.md"),
+        "**specs/001-storage/contracts/notes.md** (contract of 001-storage)\n\nContract: Storage Notes"
+    );
+    // A file that is not text shows its path alone.
+    assert_eq!(
+        hover(plan, "../001-storage/contracts/layout.png"),
+        "**specs/001-storage/contracts/layout.png** (contract of 001-storage)"
+    );
+    // An id in a link's text is still that id.
+    let id = hover("specs/002-search/plan.md", "FR-001");
+    assert!(id.starts_with("**Functional requirement** `FR-001`"), "{id}");
+
+    let any = hover("src/client.ts", "contracts/api.json, and");
+    assert!(any.starts_with("`contracts/api.json` is ambiguous:"), "{any}");
+    for feature in ["001-storage", "002-search", "003-billing"] {
+        assert!(
+            any.contains(&format!("- **specs/{feature}/contracts/api.json**")),
+            "{any}"
+        );
+    }
+    assert_eq!(leads_to(&mut c, "src/client.ts", "contracts/api.json, and").len(), 3);
+    c.shutdown();
+}
+
+#[test]
+fn contract_files_that_come_and_go_are_noticed() {
+    let root = workspace(
+        "contract-files",
+        &[
+            ("specs/001-a/plan.md", "See contracts/new.json and contracts/old.json\n"),
+            ("specs/001-a/contracts/old.json", "{}\n"),
+        ],
+    );
+    let plan = root.join("specs/001-a/plan.md");
+    let (old, new) = (
+        root.join("specs/001-a/contracts/old.json"),
+        root.join("specs/001-a/contracts/new.json"),
+    );
+    let mut c = Client::start(&root);
+    assert_eq!(places(&root, &c.definition(&plan, 0, 6)), [""; 0]);
+    assert_eq!(
+        places(&root, &c.definition(&plan, 0, 30)),
+        ["specs/001-a/contracts/old.json:1"]
+    );
+
+    std::fs::rename(&old, &new).unwrap();
+    c.notify(
+        "workspace/didChangeWatchedFiles",
+        serde_json::json!({ "changes": [{ "uri": uri(&old), "type": 3 }, { "uri": uri(&new), "type": 1 }] }),
+    );
+    assert_eq!(
+        places(&root, &c.definition(&plan, 0, 6)),
+        ["specs/001-a/contracts/new.json:1"]
+    );
+    assert_eq!(places(&root, &c.definition(&plan, 0, 30)), [""; 0]);
+    c.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn contract_paths_in_code_reach_through_a_specs_link() {
+    let (app, plans) = linked_specs("linked-contracts");
+    let write = |path: PathBuf, text: &str| {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write(app.join("contracts/api.json"), "{}\n");
+    write(plans.join("contracts/api.json"), "{}\n");
+    write(plans.join("contracts/shared.json"), "{}\n");
+    write(plans.join("specs/001-a/contracts/a.json"), "{}\n");
+    write(plans.join("specs/001-a/plan.md"), "See contracts/api.json\n");
+    let code = app.join("src/main.ts");
+    write(
+        code.clone(),
+        "// contracts/api.json\n// contracts/shared.json\n// specs/001-a/contracts/a.json\nimport '../specs/001-a/contracts/a.json';\n",
+    );
+    let mut c = Client::start(&app);
+    let top = app.parent().unwrap();
+    for (line, to) in [
+        // Its own repository's copy comes before the one of the specs.
+        (0, "app/contracts/api.json:1"),
+        (1, "plans/contracts/shared.json:1"),
+        (2, "plans/specs/001-a/contracts/a.json:1"),
+        (3, "plans/specs/001-a/contracts/a.json:1"),
+    ] {
+        assert_eq!(places(top, &c.definition(&code, line, 12)), [to]);
+    }
+    // A document in the specs looks only in its own repository.
+    let plan = plans.join("specs/001-a/plan.md");
+    assert_eq!(places(top, &c.definition(&plan, 0, 8)), ["plans/contracts/api.json:1"]);
+    c.shutdown();
+}

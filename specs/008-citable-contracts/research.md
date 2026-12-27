@@ -9,14 +9,14 @@ In code it told comments from strings by a rough test of the line.
 
 | Repository | Contracts | Named by something | Paths and links in Markdown that resolve |
 | --- | --- | --- | --- |
-| openelis | 20 | 17 | 54 |
+| openelis | 20 | 17 | 56 |
 | skills-viewer | 20 | 9 | 20 |
 | speckit-companion | 75 | 32 | 48 |
 | spring-react-demo | 1 | 1 | 2 |
 | traderx | 33 | 33 | 101 |
-| **All** | **149** | **92** | **225** |
+| **All** | **149** | **92** | **227** |
 
-- Of the 225, 187 are found beside the document, 16 in the feature and 22 at
+- Of the 227, 189 are found beside the document, 16 in the feature and 22 at
   the top of the repository. None needed the search in every feature.
 - In TypeScript there are 19 paths: 7 lead to a contract, 3 of them only by
   the search in every feature. The others are mostly strings in tests.
@@ -47,7 +47,9 @@ spelling, ranges and symbol search, and each would need an exception.
 - **Link**: a Markdown link whose target leads to a contract. The reference is
   the whole link, so its text needs no path. An id inside the link's text is
   still that id, and wins when the cursor is on it.
-- **Not a path**: a folder (`contracts/`), anything with `*`, and a web address.
+- **Not a path**: a folder (`contracts/`), a pattern such as `contracts/*.yaml`
+  or `**/contracts/api.yaml`, and a web address. The first draft ruled out any
+  path that touches `*`, but two lines of openelis write one in bold.
 - A section after `#` is ignored. A line after `:` is outside the run.
 - A link without `contracts/` in its target is kept only in a document that is
   itself in a contracts folder. Nowhere else can such a link reach a contract
@@ -172,8 +174,8 @@ It is rare, and one in three would be wrong. The maintainer decided on
 ## R9. Noticing changes
 
 **Decision**: the file watchers of the server and of VS Code add
-`**/contracts/**`. A contract that comes or goes makes the server check the
-documents of its `specs/` root again, as a changed definition does.
+`**/contracts/**`. No document is checked again when a contract comes or goes,
+because no diagnostic depends on one (R8). The next request sees the change.
 
 **Limit**: as for documents, a folder outside the one that is open in the
 editor may not be watched.

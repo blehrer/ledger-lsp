@@ -11,9 +11,9 @@ use tower_lsp_server::jsonrpc::{Error, ErrorCode, Result};
 use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 
 use crate::lsp::*;
-use crate::syntax::{self, FileRole, Key, Kind};
+use crate::syntax::{FileRole, Kind};
 use crate::walk::{self, Item, Node, Step};
-use crate::workspace::{File, Loc, Workspace, classify, classify_with, real_path, specs_root};
+use crate::workspace::{File, Loc, Workspace, classify, classify_with, contract_with, real_path, specs_root};
 
 /// What handlers share. Cloned into the task that runs the first scan.
 #[derive(Clone)]
@@ -88,6 +88,9 @@ impl State {
 /// Indexes `p` from disk as the scan of `roots` would, or drops it if the scan
 /// would not read it. Returns whether that changed any definition.
 fn reload(ws: &mut Workspace, roots: &[PathBuf], p: &Path) -> bool {
+    let contract = contract_with(p, &mut specs_root);
+    let contract = contract.filter(|c| p.is_file() && walks_to(roots, &c.top, p));
+    ws.set_contract(p, contract);
     // Markdown under a `specs/` directory is indexed wherever it is.
     let wanted = |text: &str| match classify(p) {
         Some(loc) if is_code(&loc) => is_stored(&loc, text) && walks_to(roots, &loc.root, p),
@@ -218,17 +221,17 @@ fn walk(root: &Path, target: Option<&Path>) -> impl Iterator<Item = PathBuf> {
 }
 
 /// Whether the scan of `roots` reaches `p`, which ignore files can prevent.
-/// `specs` is the directory that `p` cites, which the scan also reads when it
-/// is outside every root.
-fn walks_to(roots: &[PathBuf], specs: &Path, p: &Path) -> bool {
+/// `home` is the directory of the specs that `p` belongs to, which the scan also
+/// reads when it is outside every root.
+fn walks_to(roots: &[PathBuf], home: &Path, p: &Path) -> bool {
     let mut around = roots
         .iter()
         .map(PathBuf::as_path)
         .filter(|r| p.starts_with(r))
         .peekable();
-    let outside = around.peek().is_none() && p.starts_with(specs);
+    let outside = around.peek().is_none() && p.starts_with(home);
     around
-        .chain(outside.then_some(specs))
+        .chain(outside.then_some(home))
         .any(|r| walk(r, Some(p)).any(|found| found == p))
 }
 
@@ -267,9 +270,17 @@ fn scan_once(ws: &mut Workspace, root: &Path, seen: &mut BTreeSet<Arc<Path>>) ->
             }
             continue;
         }
+        if let Some(contract) = contract_with(&p, &mut root_at) {
+            ws.set_contract(&p, Some(contract));
+        }
         if let Some(loc) = classify_with(&p, &mut root_at) {
             found.push((p, loc));
         }
+    }
+    if root.file_name().is_some_and(|n| n == "specs")
+        && let Some(top) = root.parent()
+    {
+        scan_contracts(ws, top);
     }
     for ((p, loc), file) in found.iter().zip(parse_all(&found)) {
         match file {
@@ -289,6 +300,16 @@ fn scan_once(ws: &mut Workspace, root: &Path, seen: &mut BTreeSet<Arc<Path>>) ->
         }
     }
     failed
+}
+
+/// Notes the contracts beside `top/specs`, which a scan of the `specs/`
+/// directory alone does not pass.
+pub fn scan_contracts(ws: &mut Workspace, top: &Path) {
+    for p in walk(&top.join("contracts"), None) {
+        if let Some(contract) = contract_with(&p, &mut specs_root) {
+            ws.set_contract(&p, Some(contract));
+        }
+    }
 }
 
 /// Reads and parses `files` on every core, in their order: `None` for one that
@@ -320,12 +341,12 @@ fn parse_all(files: &[(PathBuf, Loc)]) -> Vec<std::result::Result<Option<File>, 
 }
 
 /// An index of `specs`, a directory under `project`, and of the code files
-/// outside it that may cite `key`. Those define nothing and only this key is
-/// asked for, so the rest are not worth parsing. The two parts share nothing
-/// until they are joined, so each has a thread.
-pub fn scan_for(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Workspace {
+/// outside it whose text is `wanted`. Those define nothing and only one thing
+/// is asked for, so the rest are not worth parsing. The two parts share
+/// nothing until they are joined, so each has a thread.
+pub fn scan_for(project: &Path, specs: &Path, wanted: impl Fn(&str) -> bool + Sync) -> Workspace {
     std::thread::scope(|s| {
-        let code = s.spawn(|| scan_citing_code(project, specs, keys));
+        let code = s.spawn(|| scan_citing_code(project, specs, &wanted));
         let mut ws = Workspace::new();
         scan(&mut ws, specs);
         ws.add_code(code.join().expect("a file whose parse panics is left out"));
@@ -333,7 +354,9 @@ pub fn scan_for(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Workspace 
     })
 }
 
-pub fn scan_citing_code(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Workspace {
+/// An index of the code files of `project` that cite `specs` and whose text
+/// is `wanted`.
+pub fn scan_citing_code(project: &Path, specs: &Path, wanted: impl Fn(&str) -> bool) -> Workspace {
     let mut ws = Workspace::new();
     let mut known: HashMap<PathBuf, Option<Arc<Path>>> = HashMap::new();
     let mut root_at = |dir: &Path| {
@@ -348,7 +371,7 @@ pub fn scan_citing_code(project: &Path, specs: &Path, keys: &HashSet<Key>) -> Wo
             && *loc.root == *specs
             && let Ok(text) = std::fs::read_to_string(&p)
             && is_stored(&loc, &text)
-            && syntax::may_cite(&text, keys)
+            && wanted(&text)
             && let Err(panic) = guard(|| ws.update(&p, &text))
         {
             eprintln!("ledger-lsp skipped {}: {panic}", p.display());
@@ -447,10 +470,12 @@ impl Backend {
     /// Asks the client to report changes on disk to the files the server indexes.
     async fn watch_files(&self) {
         let opts = DidChangeWatchedFilesRegistrationOptions {
-            watchers: vec![FileSystemWatcher {
-                glob_pattern: GlobPattern::String("**/*.md".into()),
-                kind: None,
-            }],
+            watchers: ["**/*.md", "**/contracts/**"]
+                .map(|glob| FileSystemWatcher {
+                    glob_pattern: GlobPattern::String(glob.into()),
+                    kind: None,
+                })
+                .into(),
         };
         let reg = Registration {
             id: "ledger-md".into(),

@@ -143,11 +143,32 @@ pub enum FileRole {
     Code(Language),
 }
 
+/// A path that may name a contract (spec 008). Whether it does depends on
+/// the files there are, so [`crate::workspace::Workspace::contracts`] says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContractPath {
+    /// The path as written, without a section or closing full stops.
+    pub path: Box<str>,
+    /// The path, or the whole link.
+    pub range: Range,
+    pub place: Place,
+}
+
+/// Where a contract path is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Text,
+    Link,
+    Comment,
+    String,
+}
+
 #[derive(Debug, Default)]
 pub struct Parsed {
     pub defs: Vec<Def>,
     pub refs: Vec<Ref>,
     pub spans: Vec<Span>,
+    pub paths: Vec<ContractPath>,
     pub title: Option<Box<str>>,
     /// Lines inside mermaid fences, as half-open `(start, end)` line spans.
     pub skipped: Vec<(u32, u32)>,
@@ -244,6 +265,24 @@ static DM_HEADING: LazyLock<Regex> = LazyLock::new(|| {
 // grammar: markup
 static RANGE_SEPARATOR: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[`*]*(?:[ \t]*(?:-|–|…|\.\.\.?)[ \t]*|[ \t]+(?:to|through)[ \t]+)[`*]*$").unwrap());
+
+// grammar: contract-ref
+// grammar: contract-path
+// grammar: path-part
+static CONTRACT_PATH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\w.@~+/-]*contracts/[\w.@~+/-]+").unwrap());
+
+// grammar: contract-link
+// grammar: link-target
+// grammar: link-section
+// grammar: link-title
+static LINK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"\[[^\]\n]*\]\([ \t]*",
+        r"(?:<(?P<angled>[^>#\n]+)(?:#[^>\n]*)?>|(?P<bare>[^)\s#<]+)(?:#[^)\s]*)?)",
+        r"(?:[ \t]+[^)\n]*)?\)",
+    ))
+    .unwrap()
+});
 
 /// Strips leading zeros from the digit run of an id, keeping a suffix.
 fn normalize_number(s: &str) -> String {
@@ -659,6 +698,120 @@ pub fn parse_code(masked: &str, text: &str) -> Parsed {
         scan_refs(&mut out, no as u32, line, original, &[]);
     }
     out
+}
+
+/// The contract paths in a Markdown document. `parsed` is what [`parse`] made
+/// of it, and `in_contracts` whether it lies in a contracts folder itself:
+/// only there can a link reach a contract without naming the folder.
+pub fn contract_paths(text: &str, parsed: &Parsed, in_contracts: bool) -> Vec<ContractPath> {
+    let mut out = Vec::new();
+    if !in_contracts && !text.contains("contracts/") {
+        return out;
+    }
+    for (no, line) in (0u32..).zip(text::lines(text)) {
+        let candidate = line.contains("contracts/") || in_contracts && line.contains("](");
+        if !candidate || parsed.is_skipped(no) {
+            continue;
+        }
+        let mut links: Vec<std::ops::Range<usize>> = Vec::new();
+        for c in LINK.captures_iter(line) {
+            let target = c.name("angled").or(c.name("bare")).unwrap().as_str();
+            let path = percent_decoded(target);
+            let web = path.contains("://");
+            if !web && !in_contracts && !names_contracts(&path) {
+                continue;
+            }
+            let whole = c.get(0).unwrap().range();
+            if !web {
+                out.push(ContractPath {
+                    path: path.into(),
+                    range: text::range(no, line, whole.start, whole.end),
+                    place: Place::Link,
+                });
+            }
+            links.push(whole);
+        }
+        for (at, path) in paths_in(line) {
+            if !links.iter().any(|l| l.contains(&at.start)) {
+                out.push(ContractPath {
+                    path: path.into(),
+                    range: text::range(no, line, at.start, at.end),
+                    place: Place::Text,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The contract paths in a code file: `masked` holds only its comments and
+/// strings, with the byte offsets of `text`.
+pub fn contract_paths_in_code(masked: &crate::code::Masked, text: &str) -> Vec<ContractPath> {
+    let mut out = Vec::new();
+    if !masked.text.contains("contracts/") {
+        return out;
+    }
+    let mut start = 0;
+    for (no, line) in (0u32..).zip(masked.text.split('\n')) {
+        for (at, path) in paths_in(line) {
+            // A comment's own `//` may touch the path.
+            let path = if path.starts_with("//") {
+                path.trim_start_matches('/')
+            } else {
+                path
+            };
+            if path.starts_with('/') || !names_contracts(path) {
+                continue;
+            }
+            let from = at.end - path.len();
+            let string = masked.strings.partition_point(|s| s.end <= start + from);
+            let in_string = masked.strings.get(string).is_some_and(|s| s.start <= start + from);
+            out.push(ContractPath {
+                path: path.into(),
+                range: text::range(no, &text[start..start + line.len()], from, at.end),
+                place: if in_string { Place::String } else { Place::Comment },
+            });
+        }
+        start += line.len() + 1;
+    }
+    out
+}
+
+/// The runs in `line` that are paths through a `contracts/` folder, and where.
+fn paths_in(line: &str) -> impl Iterator<Item = (std::ops::Range<usize>, &str)> {
+    // grammar: path-context
+    let found = line.contains("contracts/").then(|| CONTRACT_PATH.find_iter(line));
+    found.into_iter().flatten().filter_map(|m| {
+        let path = m.as_str().trim_end_matches('.');
+        let before = line[..m.start()].chars().next_back();
+        let part_of_more = match before {
+            // `https://host/contracts/x`
+            Some(':') => path.starts_with("//"),
+            // `**/contracts/x` is a pattern, `**contracts/x**` is bold.
+            Some('*') => path.starts_with('/'),
+            _ => false,
+        };
+        (!part_of_more && names_contracts(path)).then(|| (m.start()..m.start() + path.len(), path))
+    })
+}
+
+/// Whether `path` leads through a folder named `contracts` to something in it.
+fn names_contracts(path: &str) -> bool {
+    let mut parts = path.split('/');
+    parts.any(|p| p == "contracts") && !path.ends_with('/') && parts.next().is_some()
+}
+
+/// `target` with its `%20`s read, as a Markdown link writes a space.
+fn percent_decoded(target: &str) -> String {
+    let mut bytes = Vec::with_capacity(target.len());
+    let mut rest = target.as_bytes();
+    while let [first, tail @ ..] = rest {
+        let code = tail.get(..2).filter(|_| *first == b'%');
+        let code = code.and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok());
+        bytes.push(code.unwrap_or(*first));
+        rest = if code.is_some() { &tail[2..] } else { tail };
+    }
+    String::from_utf8(bytes).unwrap_or_else(|_| target.into())
 }
 
 /// Whether `text` holds a reference to one of `keys`, or a range over one,
