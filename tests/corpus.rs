@@ -141,6 +141,27 @@ fn code_snapshots() {
     );
 }
 
+/// Spec 006 SC-005: the items listed as expired, which are the five that the
+/// maintainer judged (research R7). A new one needs judging too.
+#[test]
+fn expired_snapshots() {
+    let mut got = String::new();
+    for name in repos() {
+        let Some(root) = corpus(&name) else { return };
+        let ws = index(&root);
+        for e in related::expired(&ws) {
+            let place = |p: &Path, r: Range| {
+                let rel = p.strip_prefix(&root).unwrap().display().to_string();
+                format!("{}:{}", rel.replace('\\', "/"), r.start.line + 1)
+            };
+            let (at, said) = (place(&e.item.path, e.range), place(e.said.0, e.said.1));
+            got += &format!("{name}\t{at}\t{}\t{said}\n", e.name);
+        }
+    }
+    let changed = compare("expired.txt", &got);
+    assert!(changed.is_none(), "expired items changed: {}", changed.unwrap());
+}
+
 /// Spec 003 SC-002: at least 99% of the hand-checked citations are found, and
 /// no id-shaped text outside a comment or string is.
 #[test]

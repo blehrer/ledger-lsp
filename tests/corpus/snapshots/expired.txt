@@ -1,0 +1,5 @@
+speckit-companion	specs/060-spec-context-tracking/spec.md:147	transitions	specs/664-viewer-library/data-model.md:39
+speckit-companion	specs/060-spec-context-tracking/spec.md:150	transitions	specs/664-viewer-library/data-model.md:39
+speckit-companion	specs/060-spec-context-tracking/spec.md:176	transitions	specs/664-viewer-library/data-model.md:39
+speckit-companion	specs/522-fastpath-overview-capture/spec.md:60	load-living-specs	specs/669-retire-living-specs/tasks.md:116
+speckit-companion	specs/523-install-prompt-telemetry/spec.md:68	workflow.selected	specs/597-activation-funnel/research.md:53

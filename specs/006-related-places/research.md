@@ -141,6 +141,21 @@ wrong. A stricter one, which skips names of a single plain word, found none.
 **What this does not show**: five items from one repository are few. SC-005 is
 judged by a person, not by me, before story 3 is released.
 
+**Judged**: on 2026-12-27 the maintainer read the five and answered that most
+are out of date, so SC-005 holds and the story is built.
+
+**Settled while building**, so that the corpus gives the five that were judged:
+
+- A story counts by its title. By its whole text, four more stories would be
+  listed, for the same names and later lines. They were not judged.
+- A data-model entity counts by its name. The fields in its table have everyday
+  names: `scope` of an entity in 060 was listed because 668 removes a command's
+  input of that name.
+- An item's line that has one of the words itself is skipped. Two items in
+  traderx say that `trade-feed` checks are superseded or deprecated.
+- `removed from `x`` says nothing about `x`.
+- Dates count with the time after them, so two features of one day are ordered.
+
 ## R8. The second set of known lines
 
 **Decision**: the first task writes it down, before any scoring code exists:

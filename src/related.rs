@@ -16,9 +16,10 @@ use regex::Regex;
 
 use crate::lsp::Range;
 use crate::query::id_of;
+use crate::syntax::Kind;
 use crate::text;
 use crate::walk::{Item, Items, Node, Page};
-use crate::workspace::{EntityId, Workspace};
+use crate::workspace::{DefLoc, EntityId, Feature, Workspace};
 
 /// What a word of a citing line weighs, next to 1 for a word of the entity.
 const CITING_WORD: f64 = 0.2;
@@ -661,6 +662,149 @@ pub fn related(ws: &Workspace, start: &Node, limit: usize) -> (Vec<Place>, usize
     (best.into_iter().take(limit).filter_map(place).collect(), total)
 }
 
+/// What says that a name is gone (FR-011).
+const GONE: &str = "(?:legacy|deprecated|retired?|superseded|removed)";
+
+/// `retired node ids (`a`, `b`)`, or `a` with `is`, `are`, `was` or `were` and
+/// one of the words. The names are in the groups, and what is between the word
+/// and the name is in the first (research R7).
+static CALLED_GONE: LazyLock<Regex> = LazyLock::new(|| {
+    let names = "((?:`[^`]+`(?:, and |, | and | or |/)?)+)";
+    let before = format!(r"\b{GONE}((?:\s+[\w-]+){{0,3}})\s+\(?{names}");
+    let after = format!(r"{names}(?:\s+[\w-]+){{0,2}}?\s+(?:is|are|was|were)\s+(?:now\s+)?{GONE}\b");
+    Regex::new(&format!("(?i){before}|{after}")).unwrap()
+});
+
+static SAYS_GONE: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?i)\b{GONE}\b")).unwrap());
+
+/// `never removed`, `not yet deprecated`.
+static DENIED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!(r"(?i)\b(?:never|not|no|cannot|\w+n't)\s+(?:\w+\s+)?{GONE}\b")).unwrap());
+
+/// `removed from `a`` says nothing about `a`.
+const RELATES: [&str; 14] = [
+    "from", "in", "by", "to", "with", "when", "for", "of", "on", "at", "and", "because", "via", "into",
+];
+
+/// The names in backticks on `line`, and where. File names and ids are none.
+fn names(line: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut parts = line.split('`').scan(0, |at, part| {
+        let start = *at;
+        *at += part.len() + 1;
+        Some((start, part))
+    });
+    std::iter::from_fn(move || {
+        parts.next()?;
+        parts.next()
+    })
+    .filter(|(_, n)| {
+        let whole = |r: &Regex| r.find(n).is_some_and(|m| m.end() == n.len());
+        !n.is_empty() && !n.contains('/') && !whole(&FILE_NAME) && !whole(&ID)
+    })
+}
+
+/// The names that `line` calls gone, and where they are.
+fn called_gone(line: &str) -> Vec<(usize, &str)> {
+    // Most lines have no name.
+    if !line.contains('`') || DENIED.is_match(line) {
+        return vec![];
+    }
+    let said = CALLED_GONE.captures_iter(line).filter(|c| {
+        let mut between = c.get(1).map_or("", |m| m.as_str()).split_whitespace();
+        !between.any(|w| RELATES.iter().any(|r| w.eq_ignore_ascii_case(r)))
+    });
+    let said = said.filter_map(|c| c.get(2).or(c.get(3)));
+    said.flat_map(|m| names(m.as_str()).map(move |(at, n)| (m.start() + at, n)))
+        .collect()
+}
+
+/// An item that names something a later feature calls gone (data-model.md,
+/// Expired item).
+pub struct Expired<'a> {
+    pub item: Item,
+    /// Where it has the name.
+    pub range: Range,
+    pub name: &'a str,
+    /// The later line, from the name.
+    pub said: (&'a Path, Range),
+}
+
+/// The requirements, criteria, stories and data-model entities that may have
+/// expired, by place (FR-011). A story is judged by its title and an entity by
+/// its name: the everyday field names in its table mean something else elsewhere.
+pub fn expired(ws: &Workspace) -> Vec<Expired<'_>> {
+    let mut gone: HashMap<&str, Vec<(&Feature, &Path, Range)>> = HashMap::new();
+    for f in ws.features().filter(|f| f.number.is_some()) {
+        for path in ws.files_of(f) {
+            for (no, line) in (0..).zip(text::lines(ws.text(path).unwrap_or(""))) {
+                for (at, name) in called_gone(line) {
+                    let range = text::range(no, line, at, at + name.len());
+                    gone.entry(name).or_default().push((f, path, range));
+                }
+            }
+        }
+    }
+    let mut items = Items::new(ws);
+    let mut out = Vec::new();
+    for f in ws.features() {
+        for d in ws.ids(f) {
+            if matches!(d.def.key.kind, Kind::Task | Kind::Check) {
+                continue;
+            }
+            let first = d.def.range.start.line;
+            let own = match d.def.key.kind {
+                Kind::Story | Kind::Entity => vec![(first, items.line(&d.path, first))],
+                _ => items.lines_at(&d.path, first),
+            };
+            let mut seen = HashSet::new();
+            for (no, line) in own {
+                for (at, name) in named(d, line) {
+                    let later = gone.get(name).into_iter().flatten().filter(|(g, ..)| is_later(g, f));
+                    let Some((_, path, range)) = later.min_by_key(|(g, path, r)| (order(g), *path, r.start)) else {
+                        continue;
+                    };
+                    // It may say itself that the name is gone.
+                    if SAYS_GONE.is_match(line) || !seen.insert(name) {
+                        continue;
+                    }
+                    let at = text::range(no, line, at, at + name.len());
+                    out.extend(items.containing(&d.path, at).map(|item| Expired {
+                        item,
+                        range: at,
+                        name,
+                        said: (path, *range),
+                    }));
+                }
+            }
+        }
+    }
+    out.sort_by(|a, b| (&a.item.path, a.range.start).cmp(&(&b.item.path, b.range.start)));
+    out
+}
+
+/// The names on `line` of `d`. An entity's own name needs no backticks.
+fn named<'a>(d: &DefLoc, line: &'a str) -> Vec<(usize, &'a str)> {
+    if d.def.key.kind != Kind::Entity {
+        return names(line).collect();
+    }
+    let col = |c| text::byte_of_col(line, c);
+    let (from, to) = (col(d.def.range.start.character), col(d.def.range.end.character));
+    vec![(from, &line[from..to])]
+}
+
+/// Where a feature is among those of its root: its number, and for a date the
+/// time after it. `None` if it has no number.
+fn order(f: &Feature) -> Option<(u64, u64)> {
+    let mut parts = f.name.split('-');
+    let is_date = parts.next().is_some_and(|date| date.len() == 8);
+    let time = parts.next().filter(|t| is_date && t.len() == 6);
+    Some((f.number?, time.and_then(|t| t.parse().ok()).unwrap_or(0)))
+}
+
+fn is_later(a: &Feature, b: &Feature) -> bool {
+    a.root == b.root && order(b).is_some_and(|b| order(a).is_some_and(|a| a > b))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -682,6 +826,33 @@ mod tests {
             ["se", "within", "300", "ms", "httpserv"]
         );
         assert_eq!(compared("naïve Größe — ok"), ["naïv", "größ", "ok"]);
+    }
+
+    #[test]
+    fn names_are_called_gone_by_a_word_beside_them() {
+        let gone = |line: &str| -> Vec<String> { called_gone(line).into_iter().map(|(_, n)| n.into()).collect() };
+        for (line, names) in [
+            (
+                "Drop retired node ids (`load-a`, `draft-b`) from `order`",
+                &["load-a", "draft-b"][..],
+            ),
+            (
+                "Legacy files (`transitions`, `active`) go through `f` first",
+                &["transitions", "active"],
+            ),
+            ("remove the picker, retire `workflow.selected`", &["workflow.selected"]),
+            ("`status` is now deprecated", &["status"]),
+            ("The `a` and `b` fields were removed", &["a", "b"]),
+            // Something else is gone, or nothing is.
+            ("The option was removed from `settings`", &[]),
+            ("`journal` is never removed", &[]),
+            ("not yet deprecated: `status`", &[]),
+            ("the removed `old.ts`, `src/old` and `FR-001`", &[]),
+            ("`status` replaces the legacy field", &[]),
+            ("an unclosed ` removed", &[]),
+        ] {
+            assert_eq!(gone(line), names, "{line}");
+        }
     }
 
     #[test]

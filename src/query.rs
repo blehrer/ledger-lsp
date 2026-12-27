@@ -60,6 +60,7 @@ pub fn run(cmd: &str, args: &[String]) -> ExitCode {
     }
     let answered = match cmd {
         "walk" => print!(walk(args)),
+        "related" if args.iter().any(|a| a == "--expired") => print!(expired(args)),
         "related" => print!(related(args)),
         _ => print!(query(cmd, args)),
     };
@@ -205,6 +206,7 @@ fn parse_args(cmd: &str, args: &[String]) -> Result<Args, String> {
     let mut json = false;
     let mut limit = None;
     let mut prompt = false;
+    let mut expired = false;
     let mut walk = WalkArgs { cites: false, steps: 1 };
     let limits = matches!(cmd, "walk" | "related");
     let count = |flag: &str, n: Option<&str>| match n.and_then(|n| n.parse().ok()) {
@@ -218,6 +220,7 @@ fn parse_args(cmd: &str, args: &[String]) -> Result<Args, String> {
             "--in" => feature = Some(it.next().ok_or("--in needs a feature")?.clone()),
             _ if a.starts_with("--in=") => feature = Some(a["--in=".len()..].to_string()),
             "--prompt" if cmd == "related" => prompt = true,
+            "--expired" if cmd == "related" => expired = true,
             "--cites" if cmd == "walk" => walk.cites = true,
             "--steps" if cmd == "walk" => walk.steps = count(a, it.next().map(String::as_str))?,
             "--limit" if limits => limit = Some(count(a, it.next().map(String::as_str))?),
@@ -229,6 +232,12 @@ fn parse_args(cmd: &str, args: &[String]) -> Result<Args, String> {
     }
     if prompt && json {
         return Err("--prompt has no --json form".into());
+    }
+    if expired && (prompt || !positional.is_empty()) {
+        return Err("--expired asks about every feature, or the one of --in; it takes no REF and no --prompt".into());
+    }
+    if expired {
+        positional.push(String::new());
     }
     match positional.as_slice() {
         [arg] => Ok(Args {
@@ -933,6 +942,104 @@ impl RelatedAnswer {
         }
         v
     }
+}
+
+/// What `related --expired` returns (specs/006-related-places/contracts/related.md).
+struct ExpiredAnswer {
+    status: Status,
+    total: usize,
+    items: Vec<ExpiredItem>,
+    note: Option<String>,
+}
+
+struct ExpiredItem {
+    name: String,
+    id: Option<String>,
+    kind: String,
+    feature: Option<String>,
+    /// What it names, where it does, and the later line that calls that gone.
+    gone: String,
+    at: Item,
+    said: Item,
+}
+
+impl ExpiredAnswer {
+    fn print(&self) {
+        if !self.items.is_empty() {
+            println!("suggestions: a later feature calls something these name gone");
+        }
+        let place = |i: &Item| format!("{}:{}:{}: {}", i.path, i.line, i.column, i.text);
+        for i in &self.items {
+            println!("{}\t`{}`\t{}\t{}", i.name, i.gone, place(&i.at), place(&i.said));
+        }
+        if let Some(n) = &self.note {
+            println!("{n}");
+        }
+    }
+
+    fn json(&self) -> Value {
+        let place = |i: &Item| json!({ "path": i.path, "line": i.line, "column": i.column, "text": i.text });
+        let item = |i: &ExpiredItem| {
+            let mut v = place(&i.at);
+            v["name"] = json!(i.name);
+            v["kind"] = json!(i.kind);
+            v["gone"] = json!(i.gone);
+            v["said"] = place(&i.said);
+            for (k, f) in [("id", &i.id), ("feature", &i.feature)] {
+                if let Some(f) = f {
+                    v[k] = json!(f);
+                }
+            }
+            v
+        };
+        let items: Vec<Value> = self.items.iter().map(item).collect();
+        let mut v = json!({
+            "status": self.status.name(), "suggestions": true, "total": self.total, "items": items,
+        });
+        if let Some(n) = &self.note {
+            v["note"] = json!(n);
+        }
+        v
+    }
+}
+
+/// Answers `related --expired`: what names something that a later feature
+/// calls gone.
+fn expired(args: &[String]) -> Result<(ExpiredAnswer, bool), String> {
+    let a = parse_args("related", args)?;
+    let (cwd, root) = place()?;
+    let specs = real_specs(&root.join("specs"));
+    let ws = index(&root, &specs);
+    let only = match &a.feature {
+        Some(_) => home(&ws, &specs, &cwd, a.feature.as_ref())?,
+        None => None,
+    };
+    let mut found = related::expired(&ws);
+    found.retain(|e| only.as_ref().is_none_or(|f| e.item.path.starts_with(f)));
+    let (total, limit) = (found.len(), a.limit.unwrap_or(RELATED_LIMIT));
+    let listed = |e: related::Expired| {
+        let (id, kind, feature) = describe(&ws, &e.item);
+        ExpiredItem {
+            id,
+            kind,
+            feature,
+            gone: e.name.into(),
+            at: item(&ws, &root, &e.item.path, e.range),
+            said: item(&ws, &root, e.said.0, e.said.1),
+            name: e.item.name,
+        }
+    };
+    let answer = ExpiredAnswer {
+        status: if total == 0 { Status::Nothing } else { Status::Found },
+        total,
+        items: found.into_iter().take(limit).map(listed).collect(),
+        note: match total {
+            0 => Some("no item found that names something a later feature calls gone".into()),
+            _ if total > limit => Some(format!("{limit} of {total} items shown (--limit)")),
+            _ => None,
+        },
+    };
+    Ok((answer, a.json))
 }
 
 /// Answers `related`: what may depend on a reference or a feature and does

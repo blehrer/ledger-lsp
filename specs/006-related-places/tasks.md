@@ -78,10 +78,10 @@ description: "Tasks for Related Places"
 
 **Independent Test**: in a repository where one feature requires a field by name and a later one calls it legacy, get the first with the second as evidence.
 
-- [ ] T020 [US3] Before any code, the maintainer reads the five items of research R7 and says which are out of date (SC-005). If fewer than half are, leave this phase out.
-- [ ] T021 [P] [US3] In `tests/cli.rs`, add tests of `--expired`: the story's three scenarios, a denial ("never removed"), and a file name that is not a name.
-- [ ] T022 [US3] In `src/related.rs` and `src/query.rs`, add `--expired` by research R7's rule (FR-011, FR-012).
-- [ ] T023 [US3] In `tests/corpus.rs`, add a snapshot of what it lists. Document it in `docs/Agent-Setup.md`.
+- [x] T020 [US3] Before any code, the maintainer reads the five items of research R7 and says which are out of date (SC-005). If fewer than half are, leave this phase out.
+- [x] T021 [P] [US3] In `tests/cli.rs`, add tests of `--expired`: the story's three scenarios, a denial ("never removed"), and a file name that is not a name.
+- [x] T022 [US3] In `src/related.rs` and `src/query.rs`, add `--expired` by research R7's rule (FR-011, FR-012).
+- [x] T023 [US3] In `tests/corpus.rs`, add a snapshot of what it lists. Document it in `docs/Agent-Setup.md`.
 
 **Checkpoint**: the third pull request.
 

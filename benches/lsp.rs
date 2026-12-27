@@ -347,6 +347,17 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
                 ops.entry(op).or_default().errors += usize::from(!ok);
             }
         }
+        for _ in 0..o.samples.min(30) {
+            let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_speckit-ls"));
+            command.current_dir(root).args(["related", "--expired"]);
+            let t = Instant::now();
+            let out = command.output().expect("run speckit-ls");
+            lat.entry("query expired")
+                .or_default()
+                .push(t.elapsed().as_secs_f64() * 1e3);
+            let ok = matches!(out.status.code(), Some(0 | 1));
+            ops.entry("query expired").or_default().errors += usize::from(!ok);
+        }
         for _ in 0..o.samples.min(30).min(contracts.len() * 10) {
             let (_, _, contract) = &contracts[rng.next(contracts.len())];
             // A command answers for the `specs/` of its working directory.

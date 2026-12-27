@@ -15,7 +15,8 @@ speckit-ls related --expired   [--limit N] [--in FEATURE] [--json]
   that reads as a reference is one, and a feature otherwise.
 - `--limit` is 20 by default and takes a whole number from 1.
 - `--prompt` prints the prompt in place of the list, with `--limit` places. With `--json` it is a usage error.
-- With `--expired`, `--in` keeps only that feature's items.
+- With `--expired`, `--in` keeps only that feature's items. A `REF` or
+  `--prompt` beside it is a usage error.
 
 Exit statuses are 004's: 0 found, 1 nothing, 2 usage error, 3 ambiguous. With
 `--prompt`, a start with no related place still answers 0, since the item and
@@ -62,7 +63,8 @@ NAME	`transitions`	path:line:col: TEXT	path:line:col: LATER TEXT
 ```
 
 An expired item has `"gone": "transitions"` and `"said": { "path", "line", "column", "text" }`
-in place of `to` and `reasons`. The order is the rank. No score is given.
+in place of `to` and `reasons`; the list is ordered by place. For related places the order
+is the rank. No score is given.
 
 ## The prompt
 

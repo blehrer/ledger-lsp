@@ -164,13 +164,18 @@ impl<'a> Items<'a> {
         line.copied().unwrap_or("")
     }
 
-    /// The text of the entity defined on line `start`, without the entities in it.
+    /// The lines of [`Self::lines_at`] without their numbers.
     pub(crate) fn lines_of(&mut self, path: &Path, start: u32) -> Vec<&'a str> {
+        self.lines_at(path, start).into_iter().map(|(_, line)| line).collect()
+    }
+
+    /// The text of the entity defined on line `start`, without the entities in it.
+    pub(crate) fn lines_at(&mut self, path: &Path, start: u32) -> Vec<(u32, &'a str)> {
         let Some(page) = self.page(path) else { return vec![] };
         let Some(d) = page.entity_at(start) else { return vec![] };
         let own = page.extent(d);
         let lines = (own.start.line..=own.end.line).filter(|&l| page.item_line(l) == start);
-        lines.filter_map(|l| page.lines.get(l as usize).copied()).collect()
+        lines.filter_map(|l| Some((l, *page.lines.get(l as usize)?))).collect()
     }
 
     fn entity(&mut self, d: &DefLoc) -> Option<Item> {
