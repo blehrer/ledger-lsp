@@ -1,5 +1,86 @@
 # Lines that depend on an item and do not cite it (spec 006, research R8).
 #
+# The third set, for SC-002: written on 2026-12-27, after the second set missed
+# it by one line and before the score was changed. The spec, plan, research,
+# data model, tasks and quickstart of three features not used before were read,
+# with traderx's requirement, contract and system files, and a line is here when
+# a change to the item would mean reading that line again. Nothing was searched
+# for by word, and no tool ranked these lines. The set is not complete. It is
+# run once, when the score is final.
+#
+# At most one line for each item or section that holds it, because the list
+# shows an item once. A line is found when the list has the item that holds it.
+#   repository  feature  item  path  line
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/spec.md	87
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/spec.md	111
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/spec.md	156
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/spec.md	173
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	61
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	41
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	67
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	71
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	76
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/tasks.md	81
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/plan.md	115
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/data-model.md	91
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/research.md	144
+spring-react-demo	001-llm-perf-analytics	FR-003	specs/001-llm-perf-analytics/quickstart.md	147
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	54
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	160
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	161
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	165
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	175
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	183
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/spec.md	185
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	101
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	111
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	130
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	157
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/tasks.md	206
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/plan.md	70
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/data-model.md	213
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/research.md	161
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/research.md	236
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/quickstart.md	118
+spring-react-demo	001-llm-perf-analytics	US5	specs/001-llm-perf-analytics/quickstart.md	242
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/spec.md	38
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/spec.md	155
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/spec.md	165
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/tasks.md	27
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/tasks.md	38
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/tasks.md	44
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/plan.md	126
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/plan.md	130
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/plan.md	145
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/data-model.md	87
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/research.md	19
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/research.md	34
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/quickstart.md	27
+openelis	372-vector-surveillance-reporting	FR-002	specs/372-vector-surveillance-reporting/quickstart.md	58
+openelis	372-vector-surveillance-reporting	FR-002	specs/roadmaps/vector-surveillance-reporting-roadmap.md	52
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/spec.md	39
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/spec.md	133
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/spec.md	175
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/tasks.md	72
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/plan.md	15
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/plan.md	45
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/data-model.md	55
+openelis	372-vector-surveillance-reporting	SC-002	specs/372-vector-surveillance-reporting/research.md	9
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/spec.md	18
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/spec.md	19
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/spec.md	34
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/spec.md	70
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/tasks.md	10
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/data-model.md	23
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/data-model.md	41
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/requirements/functional-delta.md	14
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/requirements/functional-delta.md	25
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/requirements/nonfunctional-delta.md	27
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/contracts/contract-delta.md	34
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/system/architecture.md	52
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/system/convergence-rationale.md	17
+traderx	009-order-management-matcher	FR-01309	specs/009-order-management-matcher/tests/conformance/README.md	24
+#
 # The second set, for SC-002: written on 2026-12-27, before any code of the
 # feature. The three features' spec, plan, research, data model and tasks were
 # read, and a line is here when a change to the item would mean reading that line
