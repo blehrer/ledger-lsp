@@ -23,6 +23,7 @@ ledger-lsp ids      FEATURE               [--json]   every id the feature define
 ledger-lsp walk     REF|FEATURE [--cites] [--steps N] [--limit N] [--in FEATURE] [--json]
                                                      what cites it, what cites that, and so on
 ledger-lsp related  REF|FEATURE [--limit N] [--prompt] [--in FEATURE] [--json]
+ledger-lsp related  --expired [--limit N] [--in FEATURE] [--json]
                                                      what may depend on it and does not cite it
 ```
 
@@ -118,6 +119,30 @@ it. ledger-lsp asks no model itself. In an editor,
 [a code action](Editor-Setup.md#ask-what-a-change-could-affect) copies the same text.
 
 ![related places of a requirement and of a feature](media/related-demo.gif)
+
+### What may be out of date: `related --expired`
+
+Feature 1 requires a field, and feature 3 calls that field legacy. Nobody goes
+back to feature 1, so an agent reading it builds the wrong thing.
+`related --expired` lists such statements with the later line:
+
+```console
+$ ledger-lsp related --expired --in 060
+suggestions: a later feature calls something these name gone
+060:FR-005 `transitions` MUST be an append-only array ...	`transitions`	specs/060-.../spec.md:150:16: ...	specs/664-.../data-model.md:39:18: - Legacy files (`transitions`, `active`) ...
+```
+
+It looks for a name in backticks right after or before one of the words legacy,
+deprecated, retired, superseded or removed, in a feature with a higher number.
+It checks requirements and success criteria by their text, stories by their
+title and data-model entities by their name. Tasks are left out, because they
+record work that was done. So is a line that says itself that the name is gone.
+
+The list is short and misses a lot: on five real repositories it has five
+items, all in one of them. They are suggestions for a person to judge, and
+`check` never reports them.
+
+![requirements that name what a later feature calls legacy](media/expired-demo.gif)
 
 Each command indexes the repository and exits: about 110 ms on a
 760-file `specs/`, measured in [Benchmark Method](Benchmark-Method.md).

@@ -1146,3 +1146,70 @@ fn contract_that_nothing_names_is_found() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn expired(args: &[&str]) -> Out {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expired");
+    run_in(&root, &[&["related", "--expired"], args].concat(), "")
+}
+
+/// Spec 006 story 3, on `tests/expired`. What is left out, and why: FR-002's
+/// `price` is "never removed"; FR-003 names a file and a folder; FR-004 says
+/// itself that `coupon` is gone; T001 records work; `kind` is an everyday
+/// field name, and OrderLine only lost it; 002:FR-001 names what nobody calls
+/// gone; and `refund_day` is called gone only by the earlier of two features.
+#[test]
+fn expired_lists_what_names_something_a_later_feature_calls_gone() {
+    let v = expired(&["--json"]).json();
+    assert_eq!(
+        (&v["status"], &v["suggestions"], &v["total"]),
+        (&json!("found"), &json!(true), &json!(5))
+    );
+    let text = |v: &Value| v.as_str().unwrap().to_string();
+    let listed = |i: &Value| {
+        let said = format!("{}:{}", text(&i["said"]["path"]), i["said"]["line"]);
+        [text(&i["id"]), text(&i["gone"]), said]
+    };
+    let got: Vec<_> = v["items"].as_array().unwrap().iter().map(listed).collect();
+    let plan = "specs/003-history/plan.md:3";
+    assert_eq!(
+        got,
+        [
+            ["001:ShoppingBasket", "ShoppingBasket", plan],
+            ["001:US1", "csv_v1", "specs/002-export/spec.md:4"],
+            ["001:FR-001", "state_log", plan],
+            ["001:SC-001", "state_log", plan],
+            [
+                "20260101-090000-refunds:FR-001",
+                "ledger_row",
+                "specs/20260101-120000-ledger/spec.md:3"
+            ],
+        ]
+    );
+}
+
+#[test]
+fn expired_says_that_these_are_suggestions() {
+    let out = expired(&["--limit", "2"]);
+    assert_eq!((out.code, out.stderr.as_str()), (0, ""));
+    let story = "001:US1 Download orders as `csv_v1` (Priority: P1)\t`csv_v1`\t\
+                 specs/001-orders/spec.md:3:40: ### User Story 1 - Download orders as `csv_v1` (Priority: P1)\t\
+                 specs/002-export/spec.md:4:31: - **FR-002**: The deprecated `csv_v1` format MUST still open.";
+    let lines: Vec<_> = out.stdout.lines().collect();
+    assert_eq!(lines[0], "suggestions: a later feature calls something these name gone");
+    assert_eq!(lines[2..], [story, "2 of 5 items shown (--limit)"]);
+
+    let one = expired(&["--in", "20260101-090000-refunds"]);
+    assert_eq!((one.code, one.stdout.lines().count()), (0, 2), "{}", one.stdout);
+    let none = expired(&["--in", "003"]);
+    assert_eq!(
+        (none.code, none.stdout.as_str()),
+        (1, "no item found that names something a later feature calls gone\n")
+    );
+    for wrong in [&["001:FR-001"][..], &["--prompt"]] {
+        assert_eq!(expired(wrong).code, 2, "{wrong:?}");
+    }
+    // The strict check says nothing of it (FR-012).
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expired");
+    let check = run_in(&root, &["check", "--strict", "specs"], "");
+    assert_eq!(check.code, 0, "{}", check.stdout);
+}
