@@ -21,7 +21,7 @@ description: "Tasks for Related Places"
 
 - [x] T001 Write the second set of known lines in `tests/corpus/related-gold.txt`, by research R8's rules: three items from openelis and two from skills-viewer, of at least three kinds, found by reading and not by searching for the item's words. Commit it alone, before any code of this feature, so the history shows the order.
 - [x] T002 Add the first set of R8 to the same file, marked as the first. Copy the two features of this repository that it needs, as they were at `a2e894d`, to `tests/related-first/specs/`, leaving out files that hold no known line.
-- [ ] T003 [P] Create the fixture `tests/related/specs/`: small features that hold story 1's six scenarios and the edge cases of a file that many tasks name, an item of common words only and an ambiguous id.
+- [x] T003 [P] Create the fixture `tests/related/specs/`: small features that hold story 1's six scenarios and the edge cases of a file that many tasks name, an item of common words only and an ambiguous id.
 
 ## Phase 2: Foundational (blocks every story)
 
@@ -37,7 +37,7 @@ description: "Tasks for Related Places"
 
 ### Tests for User Story 1
 
-- [ ] T005 [P] [US1] In `tests/cli.rs`, add `related_` tests on `tests/related`: story 1's six scenarios, the edge cases, `--limit`, `--in`, `--json`, the first line that says these are suggestions, and each exit status (contracts/related.md).
+- [x] T005 [P] [US1] In `tests/cli.rs`, add `related_` tests on `tests/related`: story 1's six scenarios, the edge cases, `--limit`, `--in`, `--json`, the first line that says these are suggestions, and each exit status (contracts/related.md).
 - [x] T006 [P] [US1] In `tests/corpus.rs`, check both sets of known lines (SC-001, SC-002), and that no listed place cites its start, for every entity of the corpus (SC-003).
 
 ### Implementation for User Story 1
@@ -46,8 +46,8 @@ description: "Tasks for Related Places"
 - [x] T008 [US1] In `src/related.rs`, add a whole feature as the start (research R4), and measure it on the largest corpus repository before going on (SC-004).
 - [x] T009 [US1] In `src/query.rs` and `src/main.rs`, add `ledger-lsp related` with text and JSON output (FR-006).
 - [x] T010 [US1] Run T006. If fewer than half of the second set's lines are in the first 20 places, stop: record the result in research R8 and ask the maintainer. Do not tune the weights on this set.
-- [ ] T011 [US1] In `benches/lsp.rs`, add rows for `related` on an entity and on a feature (FR-013).
-- [ ] T012 [US1] Document the command in `docs/Agent-Setup.md`, and record a demo of it in `docs/media/`.
+- [x] T011 [US1] In `benches/lsp.rs`, add rows for `related` on an entity and on a feature (FR-013).
+- [x] T012 [US1] Document the command in `docs/Agent-Setup.md`, and record a demo of it in `docs/media/`.
 
 **Checkpoint**: the first pull request. The list is useful to an agent or a person at a terminal.
 

@@ -7,8 +7,10 @@ links one repository to another.
 
 ## R1. What is searched
 
-**Decision**: every line of the Markdown documents under the same `specs/`
-root, one candidate for each line. Lines of fewer than about 25 characters are skipped.
+**Decision**: the Markdown documents under the same `specs/` root, one
+candidate for each list item or paragraph with the lines it wraps to, and for
+each heading and table row. Those of up to 25 bytes are skipped. (The first
+version took each line alone; R11 says why that changed.)
 
 **Rationale**: FR-001 asks for the whole root. The server already knows these
 files. Of the 34 known lines, one is in a `.bnf` file and so cannot be found;
@@ -20,10 +22,11 @@ files (003 finds their citations, but matching words against code was not tried)
 
 ## R2. How a line is scored
 
-**Decision**: BM25, the usual formula for ranking text by shared words. The
+**Decision**: BM25, the usual formula for ranking text by shared words, with
+its length setting at 0.5 in place of the usual 0.75 (R11). The
 query is the entity's own text, and the words of the lines that cite it at a
-fifth of the weight. Names such as `phaseDispatched` are split into words, simple
-endings are cut, ids are dropped, and a short list of everyday words is ignored.
+fifth of the weight. Names such as `phaseDispatched` are split into words,
+endings are cut (R11), ids are dropped, and a short list of everyday words is ignored.
 A shared file name adds half of its rarity. A place in the entity's own
 feature counts one and a half times. A place needs a shared file, or two different
 shared words or numbers.
@@ -78,6 +81,7 @@ rarest words of each entity.
 ## R5. Speed
 
 **Decision**: read and split the documents on every request. No index change.
+The index itself is now built on every core (R11).
 
 **Rationale**: on the largest corpus repository a plain version took 93 ms for
 the words and 38 ms for the file names. One that allocates nothing took 25 ms for the
@@ -203,3 +207,56 @@ made because of this set:
 The set has now been seen, so a change to the score can no longer be judged on it.
 Whether to improve the score and write a third set, or to accept this, is the
 maintainer's decision (tasks.md, T010).
+
+**Decided on 2026-12-27 by the maintainer**: improve the score, then judge it on a third set.
+
+## R11. The third set
+
+**Decision**: three changes to the score, chosen on the first two sets only.
+
+| Score | First set, in 20 / 50 | Second set, in 20 / 50 |
+| --- | --- | --- |
+| as in R10 | 25 / 30 | 35 / 48 |
+| and a wrapped item or paragraph is one candidate | 25 / 30 | 37 / 50 |
+| and a length setting of 0.5 | 27 / 29 | 44 / 53 |
+| and more endings cut, such as "validation" and "validator" (chosen) | 26 / 29 | 45 / 57 |
+
+The third set was committed before any of this (`9689c80`): 69 lines for five
+items, in spring-react-demo and traderx, which no earlier set used, and in one
+OpenELIS feature not read before. The score was committed next (`80cc743`), and
+the set was then run once:
+
+| Known lines | In the first 20 | In the first 50 | Asked for |
+| --- | --- | --- | --- |
+| third set, 69 | 39 | 57 | 35 in the first 20 (SC-002): met |
+
+| Item of the third set | In the first 20 |
+| --- | --- |
+| spring-react-demo 001, requirement 3 (metrics worked out on arrival) | 9 of 14 |
+| spring-react-demo 001, story 5 (sample data) | 9 of 18 |
+| OpenELIS 372, requirement 2 (control samples left out) | 10 of 15 |
+| OpenELIS 372, criterion 2 (how fresh the figures are) | 5 of 8 |
+| traderx 009, requirement 1309 (how orders are filled) | 6 of 14 |
+
+**What this does not show**: how much the changes helped. The score of R10,
+run on the third set afterwards, finds 36 in the first 20 and 53 in the first
+50, so it would have passed too. On lines it was not tuned on, the gain is three, not ten.
+The sets also say nothing about how much of a list is noise.
+
+**Not taken**: adding up all the matching parts of an item (worse in both
+sets), rarer words counting more, other weights for citing lines and for the
+own feature (no clear gain). A rule for "admin" and "administrative" found one
+more line and was left out, since it would only fit that line.
+
+**Speed** (SC-004): the median and the 95th percentile, 5 runs of the
+benchmark on a shared cloud machine with 4 cores:
+
+| | An entity | A whole feature |
+| --- | --- | --- |
+| speckit-companion, the largest | 179 and 221 ms | 203 and 246 ms |
+| OpenELIS | 190 and 225 ms | 239 and 443 ms |
+
+SC-004 asks for 300 ms on the largest repository, so it is met. It was 372 ms.
+Most of the gain is from reading and parsing files on every core, which makes
+the other commands faster too. The 443 ms is one feature with 722 ids,
+which now takes about 380 ms; every other feature there takes less than 260 ms.

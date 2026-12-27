@@ -22,6 +22,9 @@ a fresh `ledger-lsp` process, JSON-RPC over stdio, on each repository of the
   ask about (not a task's story marker, not a bare id at the top of
   `specs/`). Process start and indexing are included; a run that does not
   exit 0 counts as an error.
+- **query related, query related feature**: `ledger-lsp related` in the same
+  way, for the same references and for the features they are in. Finding
+  nothing is no error.
 - **hook**: the [edit hook](Agent-Setup.md#the-edit-hook-claude-code) as a
   separate process, from writing the event on stdin to exit, for edits to the
   files of the first 30 sampled references. Process start and indexing are
