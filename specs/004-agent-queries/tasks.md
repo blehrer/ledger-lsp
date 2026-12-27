@@ -86,7 +86,7 @@ No setup: the plan adds no crate, dependency, task or tool.
 - [ ] T031 [US3] After spec 003 ships, add its arm to `bench/agents/config.json` and `bench/agents/arms/`, and run all arms (FR-013).
 - [x] T032 [US3] Add the arm that uses Claude Code's `LSP` tool: `bench/agents/plugins/ledger-lsp/` and `bench/agents/arms/lsp-tool-pre-003.md`, with every arm out of `--bare` (research R9), checked by `tests/agents/`.
 - [x] T033 Answer `workspace/symbol` in `src/workspace.rs` and `src/server.rs` (FR-016, research R10); test it over stdio in `tests/lsp.rs` and on every definition in `tests/corpus.rs`, and time it in `benches/lsp.rs`.
-- [ ] T034 [US3] Once a release has T033, pin it for the pre-003 arms in `bench/agents/config.json` and tell the agent about `workspaceSymbol` in `bench/agents/arms/lsp-tool-pre-003.md`.
+- [x] T034 [US3] Once a release has T033, pin it for the pre-003 arms in `bench/agents/config.json` and tell the agent about `workspaceSymbol` in `bench/agents/arms/lsp-tool-pre-003.md`.
 
 ## Phase 6: Polish
 
