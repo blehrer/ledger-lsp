@@ -11,7 +11,8 @@ Install the binary as in [Editor Setup](Editor-Setup.md) and put it on `PATH`.
 ## Queries
 
 Run from the repository root or any directory inside it. The root is the
-nearest directory above that holds `specs/`.
+nearest directory above that holds `specs/`, which can be
+[a link to another repository](Editor-Setup.md#specs-in-a-repository-of-their-own).
 
 ```text
 ledger-lsp def      REF    [--in FEATURE] [--json]   where REF is defined, with the line

@@ -740,3 +740,60 @@ fn walk_exit_statuses() {
     }
     std::fs::remove_dir_all(twice).unwrap();
 }
+
+// Specs in a repository of their own.
+
+/// `<name>/app` and, beside it, the specs at `<name>/<specs>`.
+fn apart(name: &str, specs: &str) -> PathBuf {
+    let top = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&top);
+    std::fs::create_dir_all(top.join("app/src")).unwrap();
+    std::fs::create_dir_all(top.join(specs).join("001-a")).unwrap();
+    std::fs::write(top.join("app/src/main.ts"), "// 001:FR-001 and 001:FR-009\n").unwrap();
+    let spec = "- **FR-001**: Stores samples\n\nSee FR-008.\n";
+    std::fs::write(top.join(specs).join("001-a/spec.md"), spec).unwrap();
+    top
+}
+
+const UNDEFINED_IN_CODE: &str = "src/main.ts:1:19: undefined FR-009 is not defined in 001-a\n";
+
+#[test]
+fn check_finds_the_specs_beside_the_directory_it_is_given() {
+    // Windows prints its own separator.
+    let app = apart("specs-beside", "specs").join("app");
+    let out = run_in(&app, &["check", "."], "");
+    assert_eq!(out.stdout.replace('\\', "/"), UNDEFINED_IN_CODE);
+    let out = run_in(&app.join("src"), &["check", ".."], "");
+    assert_eq!(out.stdout.replace('\\', "/"), UNDEFINED_IN_CODE);
+}
+
+#[cfg(unix)]
+#[test]
+fn commands_follow_a_link_named_specs() {
+    let top = apart("specs-linked", "plans/specs");
+    let app = top.join("app");
+    std::os::unix::fs::symlink("../plans/specs", app.join("specs")).unwrap();
+    // A way back must not go round in circles.
+    std::os::unix::fs::symlink("../../app/specs", top.join("plans/specs/specs")).unwrap();
+
+    // The specs' own problems are the business of their repository.
+    assert_eq!(run_in(&app, &["check", "."], "").stdout, UNDEFINED_IN_CODE);
+    let own = "001-a/spec.md:3:5: undefined FR-008 is not defined in 001-a\n";
+    assert_eq!(run_in(&app, &["check", "specs"], "").stdout, own);
+
+    let spec = "specs/001-a/spec.md:1:5: - **FR-001**: Stores samples\n";
+    let code = "src/main.ts:1:4: // 001:FR-001 and 001:FR-009\n";
+    assert_eq!(run_in(&app, &["def", "001:FR-001"], "").stdout, spec);
+    let refs = run_in(&app, &["refs", "001:FR-001"], "").stdout;
+    assert!(refs.contains(spec) && refs.contains(code), "{refs}");
+    let walk = run_in(&app, &["walk", "001:FR-001"], "").stdout;
+    assert!(walk.contains("app/src/main.ts"), "{walk}");
+
+    let event = json!({ "tool_input": { "file_path": app.join("specs/001-a/spec.md") } });
+    let out = run_in(&app, &["hook"], &event.to_string());
+    assert!(
+        out.stdout.contains("specs/001-a/spec.md:3:5: undefined"),
+        "{}",
+        out.stdout
+    );
+}

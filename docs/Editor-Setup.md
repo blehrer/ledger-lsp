@@ -87,6 +87,37 @@ the cursor; the button at its top turns it round to what the item cites
 fresh profile and checks diagnostics, definition, hover, references,
 accepting a completion, finding a symbol and a walk of two steps.
 
+## Specs in a repository of their own
+
+If the code and the specs are two repositories, commit a link named `specs` in
+the code's repository that leads to the specs' `specs/` directory:
+
+```sh
+ln -s ../plans/specs specs   # app/ and plans/ are cloned side by side
+```
+
+![app/specs links to plans/specs; check and find-references join the two](media/specs-link-demo.gif)
+
+- **The link must lead to a directory named `specs`**, not to one of another
+  name.
+- **`ledger-lsp check .`** in the code's repository reports that repository's
+  files only. `ledger-lsp check specs` reports the specs.
+- **Neovim** opens a linked spec by its real path. The bundled config still
+  puts it in the code's project if you start Neovim in the code's repository,
+  or change to it, first. With option 1 above, copy the bundled config instead
+  of the short one.
+- **Run commands from the code's repository.** Inside the linked directory
+  they see the specs alone, and leave out citations in code.
+- **After you update the specs repository** (`git pull`), restart the server
+  if only the code's folder is open in the editor: changes on disk outside
+  that folder may not reach it.
+- **Not in `.gitignore`**: an ignored link is used only if code cites the specs.
+- **On Windows**, Git makes links only with `core.symlinks` on. ledger-lsp's
+  tests of links run on Linux and macOS.
+
+Without a link, a specs repository cloned as `specs/`, inside the code's
+repository or beside it, works too.
+
 ## Follow citations
 
 Before you change something, ask what cites it, then what cites that. Editors

@@ -35,7 +35,8 @@ reported; an undefined end is.
 In TypeScript files (`.ts`, `.mts`, `.cts`, `.tsx`), references count inside
 comments and string literals and nowhere else: not in the `${}` of a template
 string, and not in identifiers or regular expressions. Such a file uses the
-nearest `specs/` directory above it. Outside a feature directory, a bare id
+nearest `specs/` directory above it, which can be
+[a link to another repository](Editor-Setup.md#specs-in-a-repository-of-their-own). Outside a feature directory, a bare id
 resolves only if one feature defines it, so write `002:FR-001`. Code defines
 no entities.
 

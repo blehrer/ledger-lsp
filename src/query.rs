@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use crate::syntax::{self, FileRole, Key, Kind, Ref};
 use crate::text;
 use crate::walk::{self, Node, Reached};
-use crate::workspace::{EntityId, Feature, Resolution, Workspace};
+use crate::workspace::{EntityId, Feature, Resolution, Workspace, real_specs};
 
 /// Name of the unsaved query document; never written to disk.
 const QUERY_DOC: &str = ".query.md";
@@ -290,6 +290,19 @@ fn slashed(path: &Path) -> String {
         .join("/")
 }
 
+/// `path` as an answer shows it: from the project root, also when its
+/// `specs/` is a link to another repository's.
+fn shown(base: &Path, path: &Path) -> String {
+    if let Ok(below) = path.strip_prefix(base) {
+        return slashed(below);
+    }
+    let specs = base.join("specs");
+    match path.strip_prefix(real_specs(&specs)) {
+        Ok(below) => slashed(&Path::new("specs").join(below)),
+        Err(_) => slashed(path),
+    }
+}
+
 /// Relative path and 1-based line and column of a location, with the text
 /// of its line from that column.
 fn item(ws: &Workspace, base: &Path, path: &Path, range: Range) -> Item {
@@ -298,7 +311,7 @@ fn item(ws: &Workspace, base: &Path, path: &Path, range: Range) -> Item {
         .and_then(|t| text::lines(t).nth(range.start.line as usize))
         .unwrap_or("");
     Item {
-        path: slashed(path.strip_prefix(base).unwrap_or(path)),
+        path: shown(base, path),
         line: range.start.line + 1,
         column: range.start.character + 1,
         text: line.trim().to_string(),
@@ -326,7 +339,7 @@ fn home(ws: &Workspace, specs: &Path, cwd: &Path, named: Option<&String>) -> Res
 fn query(cmd: &str, args: &[String]) -> Result<(Answer, bool), String> {
     let a = parse_args(cmd, args)?;
     let (cwd, root) = place()?;
-    let specs = root.join("specs");
+    let specs = real_specs(&root.join("specs"));
     let mut ws = if cmd == "refs" {
         // A bare word is an entity name, which code cites as `001:Album`.
         let parsed = syntax::parse(&a.arg, FileRole::Other).refs;
@@ -384,7 +397,7 @@ pub fn ask(
     cmd: &str,
     arg: &str,
 ) -> Result<Answer, String> {
-    let specs = root.join("specs");
+    let specs = real_specs(&root.join("specs"));
     let doc = feature_dir.unwrap_or(&specs).join(QUERY_DOC);
     let answer = answer(ws, root, &doc, feature_dir.is_some(), cmd, arg);
     ws.remove(&doc);
@@ -399,7 +412,7 @@ fn answer(
     cmd: &str,
     arg: &str,
 ) -> Result<Answer, String> {
-    let specs = root.join("specs");
+    let specs = real_specs(&root.join("specs"));
     let mut answer = Answer {
         cmd: cmd.to_string(),
         status: Status::Found,
@@ -578,7 +591,7 @@ fn walk(args: &[String]) -> Result<(WalkAnswer, bool), String> {
         return Err("the argument must be one line".into());
     }
     let (cwd, root) = place()?;
-    let specs = root.join("specs");
+    let specs = real_specs(&root.join("specs"));
     let (cites, steps) = (a.walk.cites, a.walk.steps);
     // What one step from an id can find in code is known from the id alone,
     // so its scan can run beside the first index, as for `refs`.
@@ -698,10 +711,7 @@ fn id_of(ws: &Workspace, (dir, key): &EntityId) -> String {
 }
 
 fn walk_item(ws: &Workspace, base: &Path, start: &str, r: &Reached) -> WalkItem {
-    let place = |p: &Path, r: Range| {
-        let path = slashed(p.strip_prefix(base).unwrap_or(p));
-        (path, r.start.line + 1, r.start.character + 1)
-    };
+    let place = |p: &Path, r: Range| (shown(base, p), r.start.line + 1, r.start.character + 1);
     let i = &r.found.item;
     let feature = ws.loc(&i.path).and_then(|l| l.feature.as_ref());
     WalkItem {

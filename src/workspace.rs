@@ -158,7 +158,7 @@ pub fn feature_number(name: &str) -> Option<u64> {
 
 /// Where `path` sits, if it is a file the index reads.
 pub fn classify(path: &Path) -> Option<Loc> {
-    classify_with(path, &mut is_specs_root)
+    classify_with(path, &mut specs_root)
 }
 
 /// Whether `dir` is a `specs/` root that code can cite: one of its
@@ -171,16 +171,67 @@ pub fn is_specs_root(dir: &Path) -> bool {
             .any(|e| entries(&e.path()).any(|f| Path::new(&f.file_name()).extension() == Some("md".as_ref())))
 }
 
-/// [`classify`], with the caller's own (memoized) [`is_specs_root`]. Only
+/// The directory that `specs` stands for. Specs can live in a repository of
+/// their own, with a link to its `specs/` in the source repository. The index
+/// knows them by their real place, so that both repositories name the same
+/// files. A link to a directory of another name stays as it is: only
+/// a directory named `specs` holds features.
+pub fn real_specs(specs: &Path) -> PathBuf {
+    let linked = std::fs::symlink_metadata(specs).is_ok_and(|m| m.is_symlink());
+    let target = linked.then(|| specs.canonicalize().ok()).flatten();
+    target
+        .map(without_verbatim)
+        .filter(|t| t.file_name().is_some_and(|n| n == "specs"))
+        .unwrap_or_else(|| specs.to_path_buf())
+}
+
+/// Windows writes a canonical path as `\\?\C:\x`, which no editor sends.
+fn without_verbatim(path: PathBuf) -> PathBuf {
+    let plain = path.to_str().and_then(|p| p.strip_prefix(r"\\?\"));
+    match plain {
+        Some(p) if p.as_bytes().get(1) == Some(&b':') => p.into(),
+        _ => path,
+    }
+}
+
+/// `path`, by its real place if it is reached through a linked `specs/`.
+pub fn real_path(path: &Path) -> PathBuf {
+    let specs = path.ancestors().filter(|d| d.file_name().is_some_and(|n| n == "specs"));
+    for dir in specs {
+        let real = real_specs(dir);
+        if real != dir {
+            return path
+                .strip_prefix(dir)
+                .map_or_else(|_| path.to_path_buf(), |rest| join(&real, rest));
+        }
+    }
+    path.to_path_buf()
+}
+
+/// `dir/rest`, without the `/` that joining an empty path would add.
+fn join(dir: &Path, rest: &Path) -> PathBuf {
+    if rest.as_os_str().is_empty() {
+        dir.into()
+    } else {
+        dir.join(rest)
+    }
+}
+
+/// The real place of `dir`, if it [is a `specs/` directory](is_specs_root).
+pub fn specs_root(dir: &Path) -> Option<Arc<Path>> {
+    is_specs_root(dir).then(|| real_specs(dir).into())
+}
+
+/// [`classify`], with the caller's own (memoized) [`specs_root`]. Only
 /// code files ask it; a Markdown file's place is in its path alone.
-pub fn classify_with(path: &Path, is_root: &mut impl FnMut(&Path) -> bool) -> Option<Loc> {
+pub fn classify_with(path: &Path, root_at: &mut impl FnMut(&Path) -> Option<Arc<Path>>) -> Option<Loc> {
     let language = Language::of(path);
     if language.is_none() && path.extension().is_none_or(|e| e != "md") {
         return None;
     }
     let mut below: Option<&Path> = None;
     for dir in path.ancestors().skip(1) {
-        if dir.file_name().is_some_and(|n| n == "specs") && (language.is_none() || is_root(dir)) {
+        if dir.file_name().is_some_and(|n| n == "specs") && (language.is_none() || root_at(dir).is_some()) {
             let root: Arc<Path> = dir.into();
             let Some(child) = below else {
                 return Some(Loc {
@@ -205,15 +256,14 @@ pub fn classify_with(path: &Path, is_root: &mut impl FnMut(&Path) -> bool) -> Op
                 role,
             });
         }
-        if language.is_some() {
-            let specs = dir.join("specs");
-            if is_root(&specs) {
-                return Some(Loc {
-                    root: specs.into(),
-                    feature: None,
-                    role: FileRole::Code(language?),
-                });
-            }
+        if let Some(l) = language
+            && let Some(root) = root_at(&dir.join("specs"))
+        {
+            return Some(Loc {
+                root,
+                feature: None,
+                role: FileRole::Code(l),
+            });
         }
         below = Some(dir);
     }
