@@ -59,16 +59,16 @@ description: "Tasks for Related Places"
 
 ### Tests for User Story 2
 
-- [ ] T013 [P] [US2] In `tests/cli.rs`, add tests of `--prompt`: its sections in order, what is cut first, the counts, and quoted text that holds a fence or an instruction (research R9).
-- [ ] T014 [P] [US2] In `tests/lsp.rs`, add tests of the action: on each kind of definition and a spec's title, `null` elsewhere and for a client that did not opt in, the same bytes as the command, and hover, definition and references unchanged (FR-002, FR-007).
+- [x] T013 [P] [US2] In `tests/cli.rs`, add tests of `--prompt`: its sections in order, what is cut first, the counts, and quoted text that holds a fence or an instruction (research R9).
+- [x] T014 [P] [US2] In `tests/lsp.rs`, add tests of the action: on each kind of definition and a spec's title, `null` elsewhere and for a client that did not opt in, the same bytes as the command, and hover, definition and references unchanged (FR-002, FR-007).
 
 ### Implementation for User Story 2
 
-- [ ] T015 [US2] In `src/related.rs`, build the prompt (FR-008, FR-009), and print it from the command.
-- [ ] T016 [US2] In `src/server.rs`, add the code action and the `ledger-lsp.prompt` command for clients that opt in. Add the code action to principle IV's list in `.specify/memory/constitution.md`.
-- [ ] T017 [P] [US2] In `editors/nvim/lsp/ledger_lsp.lua`, opt in and copy the prompt. Test it in `editors/nvim/test/e2e.lua`.
-- [ ] T018 [P] [US2] In `editors/vscode/src/extension.ts`, do the same. Test it in `editors/vscode/src/test/e2e.ts`.
-- [ ] T019 [US2] In `benches/lsp.rs`, add a row for offering the action. Update `docs/Editor-Setup.md`, `docs/Agent-Setup.md` and `docs/LSP-Capabilities.md`, and record a demo.
+- [x] T015 [US2] In `src/prompt.rs`, build the prompt (FR-008, FR-009), and print it from the command.
+- [x] T016 [US2] In `src/server.rs`, add the code action and the `ledger-lsp.prompt` command for clients that opt in. Add the code action to principle IV's list in `.specify/memory/constitution.md`.
+- [x] T017 [P] [US2] In `editors/nvim/lsp/ledger_lsp.lua`, opt in and copy the prompt. Test it in `editors/nvim/test/e2e.lua`.
+- [x] T018 [P] [US2] In `editors/vscode/src/extension.ts`, do the same. Test it in `editors/vscode/src/test/e2e.ts`.
+- [x] T019 [US2] In `benches/lsp.rs`, add a row for offering the action. Update `docs/Editor-Setup.md`, `docs/Agent-Setup.md` and `docs/LSP-Capabilities.md`, and record a demo.
 
 **Checkpoint**: the second pull request.
 

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use client_impl::{Client, find, fixture_root, uri};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn spec(rel: &str) -> PathBuf {
     fixture_root().join("specs").join(rel)
@@ -1399,4 +1399,139 @@ fn diagnostics_follow_the_name_a_linked_document_was_opened_by() {
     assert_eq!(c.diagnostics[&real].len(), 1, "back to what is on disk");
     assert!(c.diagnostics[&uri(&link)].is_empty());
     c.shutdown();
+}
+
+/// The code action of spec 006 at a place, as a person asks for it.
+fn action(c: &mut Client, path: &std::path::Path, (line, ch): (u32, u32), context: Value) -> Value {
+    let at = json!({ "line": line, "character": ch });
+    let params = json!({
+        "textDocument": { "uri": uri(path) }, "range": { "start": at, "end": at }, "context": context,
+    });
+    c.request("textDocument/codeAction", params)
+}
+
+fn asked() -> Value {
+    json!({ "diagnostics": [], "triggerKind": 1 })
+}
+
+/// What the action at `needle` copies.
+fn copied(c: &mut Client, path: &std::path::Path, needle: &str) -> String {
+    let actions = action(c, path, find(path, needle), asked());
+    assert_eq!(actions.as_array().map(Vec::len), Some(1), "{needle}: {actions}");
+    let action = &actions[0];
+    assert_eq!(action["title"], "What could a change here affect?");
+    assert!(action.get("edit").is_none() && action.get("kind").is_none(), "{action}");
+    let text = c.request("workspace/executeCommand", action["command"].clone());
+    text.as_str().unwrap_or_else(|| panic!("{needle}: {text}")).to_string()
+}
+
+#[test]
+fn the_action_gives_the_prompt_the_command_prints() {
+    let root = fixture_root();
+    let (mut c, answer) = Client::start_with(&root, json!({ "copyPrompt": true }));
+    assert_eq!(answer["capabilities"]["codeActionProvider"], true);
+    assert_eq!(
+        answer["capabilities"]["executeCommandProvider"]["commands"],
+        json!(["ledger-lsp.prompt"])
+    );
+    c.wait_indexed();
+    let printed = |arg: &str| {
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"));
+        let out = cmd
+            .args(["related", arg, "--prompt"])
+            .current_dir(&root)
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let (sp, tasks) = (spec("001-photo-albums/spec.md"), spec("001-photo-albums/tasks.md"));
+    let list = spec("001-photo-albums/checklists/requirements.md");
+    // T002 is cited in code too.
+    for (path, needle, arg) in [
+        (&sp, "**FR-002**", "001:FR-002"),
+        (&sp, "**SC-001**", "001:SC-001"),
+        (&sp, "User Story 1", "001:US1"),
+        (&tasks, "T002", "001:T002"),
+        (&sp, "**Album**", "001:Album"),
+        (&list, "CHK001", "001:CHK001"),
+        (&sp, "# ", "001"),
+    ] {
+        let text = copied(&mut c, path, needle);
+        assert_eq!(text, printed(arg), "{needle}");
+        assert!(text.starts_with("What could a change to 001"), "{text}");
+    }
+    assert!(copied(&mut c, &tasks, "T002").contains("code/sample.ts:"));
+    // Album is defined in the data model and in the spec.
+    let album = copied(&mut c, &sp, "**Album**");
+    assert!(
+        album.contains("data-model.md:3\n```\n") && album.contains("```\nspecs/001-photo-albums/spec.md:25\n```\n"),
+        "{album}"
+    );
+
+    // An unsaved edit counts, and so does one that takes the item away.
+    let text = std::fs::read_to_string(&sp).unwrap();
+    let fr = action(&mut c, &sp, find(&sp, "**FR-002**"), asked())[0]["command"].clone();
+    c.open(&sp);
+    c.change(&sp, 2, &text.replace("**FR-002**:", "**FR-002**: Unsaved words."));
+    let now = c.request("workspace/executeCommand", fr.clone());
+    assert!(now.as_str().unwrap().contains("Unsaved words."), "{now}");
+    c.change(&sp, 3, "Nothing left.\n");
+    assert_eq!(c.request("workspace/executeCommand", fr), Value::Null);
+}
+
+#[test]
+fn the_action_is_offered_only_where_and_when_someone_asks() {
+    let (mut c, _) = Client::start_with(&fixture_root(), json!({ "copyPrompt": true }));
+    c.wait_indexed();
+    let sp = spec("001-photo-albums/spec.md");
+    let at = find(&sp, "**FR-002**");
+    assert!(action(&mut c, &sp, at, asked()).is_array());
+    for context in [
+        json!({ "diagnostics": [], "only": ["quickfix"] }),
+        json!({ "diagnostics": [], "triggerKind": 2 }),
+    ] {
+        assert_eq!(action(&mut c, &sp, at, context.clone()), Value::Null, "{context}");
+    }
+    // A heading that defines nothing, a title that is no spec's, and code.
+    let heading = find(&sp, "## ");
+    let title = find(&spec("001-photo-albums/tasks.md"), "# ");
+    for (path, at) in [
+        (sp.clone(), heading),
+        (spec("001-photo-albums/tasks.md"), title),
+        (code("sample.ts"), (0, 0)),
+    ] {
+        assert_eq!(action(&mut c, &path, at, asked()), Value::Null, "{}", path.display());
+    }
+
+    // A client that did not say it can copy is offered nothing, and the other
+    // answers are the same for both.
+    let (mut plain, answer) = Client::start_with(&fixture_root(), Value::Null);
+    plain.wait_indexed();
+    for provider in ["codeActionProvider", "executeCommandProvider"] {
+        assert!(answer["capabilities"].get(provider).is_none(), "{answer}");
+    }
+    assert_eq!(action(&mut plain, &sp, at, asked()), Value::Null);
+    let (l, ch) = find(&sp, "FR-002");
+    assert_eq!(c.hover(&sp, l, ch), plain.hover(&sp, l, ch));
+    assert_eq!(c.definition(&sp, l, ch), plain.definition(&sp, l, ch));
+    assert_eq!(c.references(&sp, l, ch, true), plain.references(&sp, l, ch, true));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_prompt_names_files_from_the_project_that_links_its_specs() {
+    let (app, plans) = linked_specs("linked-prompt");
+    let (mut c, _) = Client::start_with(&app, json!({ "copyPrompt": true }));
+    c.wait_indexed();
+    let text = copied(&mut c, &plans.join("specs/001-a/spec.md"), "FR-001");
+    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_ledger-lsp"));
+    let out = cmd
+        .args(["related", "001:FR-001", "--prompt"])
+        .current_dir(&app)
+        .output();
+    assert_eq!(text, String::from_utf8(out.unwrap().stdout).unwrap());
+    assert!(
+        text.contains("\tspecs/001-a/tasks.md:1: ") && text.contains("\tsrc/main.ts:1: "),
+        "{text}"
+    );
 }

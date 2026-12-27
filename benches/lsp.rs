@@ -156,7 +156,8 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
     let mut index_ms = Vec::new();
     for run in 0..o.runs {
         let t = Instant::now();
-        let mut c = Client::start(root);
+        let (mut c, _) = Client::start_with(root, json!({ "copyPrompt": true }));
+        c.wait_indexed();
         index_ms.push(t.elapsed().as_secs_f64() * 1e3);
         c.settle(std::time::Duration::from_millis(300));
         let mut rng = Lcg(42);
@@ -193,6 +194,21 @@ fn bench_repo(name: &str, root: &Path, o: &Opts) -> (BTreeMap<&'static str, Op>,
             let Node::Entity(id) = &starts[0].node else {
                 unreachable!()
             };
+            // The code action where the entity is defined, and picking it.
+            let (def, at) = (&starts[0].path, starts[0].selection.start);
+            let params = json!({
+                "textDocument": { "uri": uri(def) }, "range": { "start": at, "end": at },
+                "context": { "diagnostics": [], "triggerKind": 1 },
+            });
+            let (ms, actions) = timed(&mut c, |c| c.request("textDocument/codeAction", params));
+            ops.entry("code action").or_default().errors +=
+                usize::from(actions.as_array().is_none_or(|a| a.len() != 1));
+            lat.entry("code action").or_default().push(ms);
+            let command = actions[0]["command"].clone();
+            let (ms, text) = timed(&mut c, |c| c.request("workspace/executeCommand", command));
+            ops.entry("copy prompt").or_default().errors += usize::from(!text.is_string());
+            lat.entry("copy prompt").or_default().push(ms);
+
             let from = walk::definition(&ws, id, &starts[0].path, starts[0].selection.start.line).unwrap();
             for (method, op, want) in [
                 ("incomingCalls", "walk incoming", walk::citing(&ws, id).len()),

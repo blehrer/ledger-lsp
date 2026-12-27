@@ -27,6 +27,7 @@ before relying on a detail.
 | `hoverProvider` | Yes, Markdown |
 | `callHierarchyProvider` | Yes: what cites the item at the cursor (incoming calls) and what it cites (outgoing calls), step by step ([spec 005](../specs/005-citation-walk/spec.md)) |
 | `workspaceSymbolProvider` | Yes: definitions in every feature, by id (`FR-003`, `001:FR-003`), by any part of an entity's name, or by feature (`001`); at most 200 ([spec 004](../specs/004-agent-queries/spec.md), FR-016) |
+| `codeActionProvider`, `executeCommandProvider` | Only for a client that sends `copyPrompt` in its initialization options: "What could a change here affect?" copies a prompt ([spec 006](../specs/006-related-places/spec.md)) |
 | Diagnostics | Pushed with `textDocument/publishDiagnostics`, which needs no capability |
 | `workspace/didChangeWatchedFiles` | Registered after `initialized`, when the client supports it |
 | `completionProvider` | Yes: references, triggered by `:`, `-` and digits; documentation on `completionItem/resolve` ([spec 002](../specs/002-reference-completion/spec.md)) |
@@ -57,8 +58,7 @@ before relying on a detail.
 | Capability | What it does | For ledger-lsp |
 | --- | --- | --- |
 | `renameProvider` | Renames a symbol and every reference to it | Rename an entity across features; the riskiest to get right |
-| `codeActionProvider` | Quick fixes and refactors | Rewrite an `ambiguous` reference with the full directory name |
-| `executeCommandProvider` | Commands the client asks the server to run | Only together with code actions or lenses |
+| More code actions | Quick fixes and refactors | Rewrite an `ambiguous` reference with the full directory name |
 | `documentFormattingProvider`, `documentRangeFormattingProvider`, `documentOnTypeFormattingProvider` | Formatting | Not ours; Markdown formatters do it |
 | `foldingRangeProvider` | Foldable regions | Editors already fold Markdown headings |
 | `selectionRangeProvider`, `linkedEditingRangeProvider` | Expand selection; edit several ranges together | No fit |

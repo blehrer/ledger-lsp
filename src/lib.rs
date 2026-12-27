@@ -2,6 +2,7 @@
 
 pub mod check;
 pub mod code;
+pub mod prompt;
 pub mod query;
 pub mod related;
 pub mod server;

@@ -11,9 +11,10 @@ use tower_lsp_server::jsonrpc::{Error, ErrorCode, Result};
 use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 
 use crate::lsp::*;
+use crate::prompt::prompt;
 use crate::syntax::{self, FileRole, Key, Kind};
 use crate::walk::{self, Item, Node, Step};
-use crate::workspace::{File, Loc, Workspace, classify, classify_with, real_path, specs_root};
+use crate::workspace::{File, Loc, Workspace, classify, classify_with, real_path, real_specs, specs_root};
 
 /// What handlers share. Cloned into the task that runs the first scan.
 #[derive(Clone)]
@@ -37,6 +38,8 @@ struct State {
     watch_dynamic: bool,
     /// The client shows `CompletionItem.labelDetails`.
     label_details: bool,
+    /// The client can copy the prompt it gets from [`PROMPT`].
+    copy_prompt: bool,
     /// Set once the first scan has been swapped in. Until then no diagnostics
     /// are published: a partial index would report unread definitions as missing.
     scanned: bool,
@@ -44,6 +47,9 @@ struct State {
     /// builds a fresh index off-lock, so these are re-read after the swap.
     dirty: HashSet<PathBuf>,
 }
+
+/// The command behind the code action (specs/006-related-places/contracts/related.md).
+const PROMPT: &str = "ledger-lsp.prompt";
 
 /// Which files an index change can have given new diagnostics (research R9).
 #[derive(Default)]
@@ -82,6 +88,20 @@ impl State {
         let mut files: Vec<PathBuf> = self.ws.paths().map(Path::to_path_buf).collect();
         files.extend(dirty.into_iter().filter(|p| self.ws.text(p).is_none()));
         files
+    }
+
+    /// The directory that holds `specs`, as `ledger-lsp related` finds it: the
+    /// one with the link, when a workspace folder is in the code's repository.
+    fn project<'a>(&'a self, specs: &'a Path) -> &'a Path {
+        let mut around = self.roots.iter().flat_map(|r| r.ancestors());
+        let linked = around.find(|d| real_specs(&d.join("specs")) == specs);
+        linked.or(specs.parent()).unwrap_or(specs)
+    }
+
+    /// What the code action at `line` of `p` asks about. Nothing before the
+    /// first scan is done: the answer would leave out what is not read yet.
+    fn asked_at(&self, p: &Path, line: u32) -> Option<Item> {
+        self.scanned.then(|| walk::defined_at(&self.ws, p, line)).flatten()
     }
 }
 
@@ -494,6 +514,8 @@ impl Backend {
 
 impl LanguageServer for Backend {
     async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
+        let options = params.initialization_options.as_ref();
+        let copy_prompt = options.is_some_and(|o| o["copyPrompt"] == true);
         let configure = || {
             let mut roots: Vec<PathBuf> = params
                 .workspace_folders
@@ -507,6 +529,7 @@ impl LanguageServer for Backend {
             }
             let mut st = write(&self.state);
             st.roots = roots;
+            st.copy_prompt = copy_prompt;
             st.watch_dynamic = params
                 .capabilities
                 .workspace
@@ -540,6 +563,13 @@ impl LanguageServer for Backend {
                             .to_vec(),
                     ),
                     resolve_provider: Some(true),
+                    ..Default::default()
+                }),
+                // LSP has no request that copies text, so only a client that
+                // says it does so is offered the action (research R6).
+                code_action_provider: copy_prompt.then_some(CodeActionProviderCapability::Simple(true)),
+                execute_command_provider: copy_prompt.then(|| ExecuteCommandOptions {
+                    commands: vec![PROMPT.into()],
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -757,6 +787,44 @@ impl LanguageServer for Backend {
                 })
             };
             Some(steps.into_iter().flatten().filter_map(call).collect())
+        })
+        .await
+    }
+
+    async fn code_action(&self, params: CodeActionParams) -> Result<Option<CodeActionResponse>> {
+        let (uri, at, context) = (params.text_document.uri, params.range.start, params.context);
+        // The action is of no kind, and shows only when someone looks for one.
+        let automatic = context.trigger_kind == Some(CodeActionTriggerKind::AUTOMATIC);
+        let Some(p) = path_of(&uri).filter(|_| context.only.is_none() && !automatic) else {
+            return Ok(None);
+        };
+        self.answer("textDocument/codeAction", |st| {
+            st.asked_at(&p, at.line).filter(|_| st.copy_prompt)?;
+            let title = "What could a change here affect?";
+            Some(vec![CodeActionOrCommand::CodeAction(CodeAction {
+                title: title.into(),
+                command: Some(Command {
+                    title: title.into(),
+                    command: PROMPT.into(),
+                    arguments: Some(vec![serde_json::json!(uri), serde_json::json!(at)]),
+                }),
+                ..Default::default()
+            })])
+        })
+        .await
+    }
+
+    async fn execute_command(&self, params: ExecuteCommandParams) -> Result<Option<LSPAny>> {
+        if params.command != PROMPT {
+            return Err(Error::invalid_params(format!("unknown command {}", params.command)));
+        }
+        let args = serde_json::from_value(params.arguments.into());
+        let (uri, at): (Uri, Position) = args.map_err(|e| Error::invalid_params(e.to_string()))?;
+        let Some(p) = path_of(&uri) else { return Ok(None) };
+        self.answer("workspace/executeCommand", |st| {
+            let start = st.asked_at(&p, at.line)?;
+            let base = st.project(&st.ws.loc(&p)?.root);
+            Some(prompt(&st.ws, base, &start.node, None).into())
         })
         .await
     }

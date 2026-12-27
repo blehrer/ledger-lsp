@@ -82,7 +82,8 @@ specs/006-related-places/
 
 ```text
 src/
-├── related.rs              # new: the score, the prompt, expired items
+├── related.rs              # new: the score, expired items
+├── prompt.rs               # new: the prompt
 ├── query.rs                # the related subcommand's answer
 ├── server.rs               # code action, and the command behind it
 └── main.rs                 # dispatch
