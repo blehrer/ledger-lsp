@@ -11,6 +11,8 @@
 ### Session 2026-12-26
 
 - Q: Are related places only for requirements? → A: No. Anything that can start a citation walk (005:FR-001 and 005:FR-013) can be asked about, a whole feature included.
+- Q: May one item fill several places of the list? (Raised by the plan, research R2 and R3.) → A: No. An item is listed once, at its best line, and items in the asked entity's own feature count for more. Both came from trying the list on known lines.
+- Q: Is "What could a change here affect?" offered as a code lens or a code action? → A: A code action, which shows only when the person opens the menu (research R6).
 
 **Input**: User description: "Suggest places related to a requirement that don't cite it, because SpecKit doesn't enforce citation enough to depend on it. ledger-lsp finds candidates by shared files and distinctive words, marks them as suggestions, and hands a prompt with them to the person's own agent, which judges what depends on the requirement and what could go wrong. It is invoked on demand, as a code lens, not as an every-time response to a lookup. ledger-lsp never calls an LLM itself."
 
@@ -76,7 +78,8 @@ entities that may no longer hold: ones that still rely on something by name
 that a later feature calls legacy, retired or removed. Each comes with the later line, so a person can decide.
 
 **Why this priority**: In our trials the most useful finding was of this kind.
-It ranks last because the rule has found only one name so far.
+It ranks last because it is rare: in five real repositories the rule finds
+three such names, all in one of them (research R7).
 
 **Independent Test**: In a repository where feature 1 requires a field by name
 and feature 2 calls that field legacy, ask for expired items and get
@@ -104,8 +107,8 @@ the first with the second as evidence.
 
 - **FR-001**: ledger-lsp MUST list, on request, places related to an entity of any kind that do not cite it, in every feature of the same `specs/` root, best first. For a whole feature it MUST list the places outside it that relate to any entity in it.
 - **FR-002**: Related places MUST always be marked as suggestions. They MUST never appear in answers to definition, references or hover, in diagnostics, or in the citation walk (005:FR-008).
-- **FR-003**: Each place MUST name the item that contains it, by the rule of 005:FR-004, and give the reason it is listed: the shared file, words or numbers.
-- **FR-004**: Candidates MUST come from two signals: naming a file that the entity or an item citing it names, and sharing distinctive words or numbers with the entity's text. Rarer names and words MUST count for more.
+- **FR-003**: Each place MUST name the item that contains it, by the rule of 005:FR-004, and give the reason it is listed: the shared file, words or numbers. An item MUST be listed once, at its best line.
+- **FR-004**: Candidates MUST come from two signals: naming a file that the entity or an item citing it names, and sharing distinctive words or numbers with the entity's text. Rarer names and words MUST count for more, and so MUST places in the entity's own feature. A single shared word or number MUST NOT be enough.
 - **FR-005**: A line that cites the entity, or that lies in the entity's own text, MUST NOT be listed.
 - **FR-006**: The command MUST show 20 places by default and any number on request, say how many it left out, and use the output forms and exit statuses of 004:FR-004 and 004:FR-005.
 - **FR-007**: On the definition of an entity of any kind, and on the title of a feature's spec, the editor MUST offer an action that produces the prompt. It MUST run only when picked.
@@ -127,7 +130,7 @@ the first with the second as evidence.
 
 ### Measurable Outcomes
 
-- **SC-001**: On the 34 known uncited lines of the first trial, at least 19 are in the first 20 places and at least 29 in the first 50, the result plain word matching already gave.
+- **SC-001**: On the 34 known uncited lines of the first trial, at least 19 are in the first 20 places and at least 29 in the first 50, the result plain word matching gave when it searched only the features the lines are in. The list searches the whole `specs/` root. A known line counts as found when the item that contains it is listed.
 - **SC-002**: On a second set, from a repository not used in the trial and written down before the feature is tried on it, at least half of the known lines are in the first 20 places.
 - **SC-003**: For every entity in the corpus, no listed place cites it.
 - **SC-004**: Listing related places answers within the budget of 004:SC-002, at the 95th percentile on the largest corpus repository.
