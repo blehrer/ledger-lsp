@@ -741,6 +741,139 @@ fn walk_exit_statuses() {
     std::fs::remove_dir_all(twice).unwrap();
 }
 
+fn related(args: &[&str]) -> Out {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/related");
+    run_in(&root, &[&["related"], args].concat(), "")
+}
+
+/// `(id, reasons)` of each place, best first, and what the first one says it
+/// relates to. A reason is `file x`, `word x` or `number x`.
+fn related_places(arg: &str) -> Vec<(String, Vec<String>)> {
+    let v = related(&[arg, "--json"]).json();
+    let reason = |r: &Value| {
+        let (kind, what) = r.as_object().unwrap().iter().next().unwrap();
+        format!("{kind} {}", what.as_str().unwrap())
+    };
+    let place = |i: &Value| {
+        let reasons = i["reasons"].as_array().unwrap().iter().map(reason).collect();
+        (i["id"].as_str().unwrap().to_string(), reasons)
+    };
+    v["items"].as_array().unwrap().iter().map(place).collect()
+}
+
+fn reasons<'a>(places: &'a [(String, Vec<String>)], id: &str) -> &'a [String] {
+    let found = places.iter().find(|(i, _)| i == id);
+    &found.unwrap_or_else(|| panic!("no {id} in {places:?}")).1
+}
+
+#[test]
+fn related_lists_what_shares_words_or_files_and_does_not_cite() {
+    let places = related_places("001:FR-001");
+    // The task that builds it and does not say so, across a wrapped line.
+    assert_eq!(places[0].0, "001:T002");
+    assert_eq!(
+        places[0].1,
+        ["word second", "word Refuse", "number 90", "word fingerprint"]
+    );
+    // The file that the citing task names, in a task of another feature.
+    assert!(reasons(&places, "002:T001").contains(&"file journal.ts".into()));
+    // The same number with another meaning is listed with the number.
+    assert_eq!(reasons(&places, "003:FR-001"), ["number 90", "word seconds"]);
+    // What cites it is not listed, and neither is the start.
+    for cites in ["001:T001", "002:FR-002", "001:FR-001"] {
+        assert!(places.iter().all(|(id, _)| id != cites), "{places:?}");
+    }
+}
+
+#[test]
+fn related_from_a_task_ranks_a_file_that_many_name_lower() {
+    let places = related_places("002:T001");
+    assert_eq!(places[0].0, "001:T001");
+    assert!(places[0].1.contains(&"file journal.ts".into()), "{places:?}");
+    let places = related_places("001:T003");
+    assert_eq!(places[0].0, "002:T002");
+    assert!(places[0].1.contains(&"file money.ts".into()), "{places:?}");
+    assert!(reasons(&places, "002:T004").contains(&"file index.ts".into()));
+}
+
+#[test]
+fn related_from_a_feature_names_the_item_each_place_relates_to() {
+    let v = related(&["001", "--json"]).json();
+    let items = v["items"].as_array().unwrap();
+    assert!(items.iter().all(|i| i["feature"] != "001-billing"), "{v}");
+    let to = |id: &str| &items.iter().find(|i| i["id"] == id).unwrap()["to"];
+    assert_eq!(
+        (to("002:T001"), to("002:T002"), to("003:FR-001")),
+        (&json!("001:T001"), &json!("001:T003"), &json!("001:FR-001"))
+    );
+    assert!(items.iter().all(|i| i["id"] != "002:FR-002"), "cites the feature: {v}");
+}
+
+#[test]
+fn related_says_that_these_are_suggestions() {
+    let out = related(&["001:FR-001", "--limit", "1"]);
+    assert_eq!((out.code, out.stderr.as_str()), (0, ""));
+    let line = "001:T002 Refuse a second card charge when the\t\
+                shares: second, Refuse, 90, fingerprint\t\
+                specs/001-billing/tasks.md:5:3: fingerprint was seen in the last 90 seconds";
+    let total = related_places("001:FR-001").len();
+    assert_eq!(
+        out.stdout.lines().collect::<Vec<_>>(),
+        [
+            "suggestions: these share words or files with 001:FR-001 and do not cite it",
+            line,
+            &format!("1 of {total} items shown (--limit)"),
+        ]
+    );
+    let file = related(&["001"]).stdout;
+    let line = "\trelates to 001:T001\tnames the same file: journal.ts; shares: ";
+    assert!(file.contains(line), "{file}");
+
+    let v = related(&["FR-001", "--in", "001", "--limit=1", "--json"]).json();
+    assert_eq!(
+        v,
+        json!({
+            "status": "found", "suggestions": true, "total": total,
+            "items": [{
+                "name": "001:T002 Refuse a second card charge when the",
+                "id": "001:T002", "kind": "Task", "feature": "001-billing", "to": "001:FR-001",
+                "reasons": [{ "word": "second" }, { "word": "Refuse" }, { "number": "90" }, { "word": "fingerprint" }],
+                "path": "specs/001-billing/tasks.md", "line": 5, "column": 3,
+                "text": "fingerprint was seen in the last 90 seconds",
+            }],
+            "note": format!("1 of {total} items shown (--limit)"),
+        })
+    );
+}
+
+#[test]
+fn related_exit_statuses() {
+    let says = |args: &[&str], code: i32, text: &str| {
+        let out = related(args);
+        assert_eq!(out.code, code, "{args:?}: {} {}", out.stdout, out.stderr);
+        let said = if code == 2 { &out.stderr } else { &out.stdout };
+        assert!(said.contains(text), "{args:?}: {said}");
+    };
+    // Words nothing else has, and everyday words alone.
+    says(&["001:FR-002"], 1, "no related place found for 001:FR-002");
+    says(&["001:FR-003"], 1, "no related place found for 001:FR-003");
+    // One shared word is not enough.
+    says(&["001:FR-004"], 1, "no related place found for 001:FR-004");
+    says(&["001:FR-900"], 1, "FR-900");
+    says(&["FR-001"], 1, "needs a feature (--in); defined in 001-billing");
+    says(&["nonsense"], 2, "nonsense is not a reference or a feature");
+    says(
+        &["001:FR-001", "--limit", "0"],
+        2,
+        "--limit needs a whole number from 1",
+    );
+    says(&["001:FR-001", "--steps", "2"], 2, "--steps");
+    says(&[], 2, "missing argument");
+    says(&["007:FR-001"], 3, "`007-exports`, `007-imports`");
+    let v = related(&["007:FR-001", "--json"]).json();
+    assert_eq!((&v["status"], &v["items"]), (&json!("ambiguous"), &json!([])));
+}
+
 // Specs in a repository of their own.
 
 /// `<name>/app` and, beside it, the specs at `<name>/<specs>`.

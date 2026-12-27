@@ -3,6 +3,7 @@
 pub mod check;
 pub mod code;
 pub mod query;
+pub mod related;
 pub mod server;
 pub mod syntax;
 pub mod text;

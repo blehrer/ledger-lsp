@@ -22,6 +22,8 @@ ledger-lsp complete PREFIX [--in FEATURE] [--json]   what a partly typed referen
 ledger-lsp ids      FEATURE               [--json]   every id the feature defines, in id order
 ledger-lsp walk     REF|FEATURE [--cites] [--steps N] [--limit N] [--in FEATURE] [--json]
                                                      what cites it, what cites that, and so on
+ledger-lsp related  REF|FEATURE [--limit N] [--in FEATURE] [--json]
+                                                     what may depend on it and does not cite it
 ```
 
 - `REF` is written as in a document: `001:FR-003`, `002-sharing:Album`, or a
@@ -84,8 +86,31 @@ says when it leaves something out. An empty walk means that nothing *cites*
 the item, not that nothing depends on it. The shapes are in the
 [contract](../specs/005-citation-walk/contracts/walk.md).
 
+### What nobody cited: `related`
+
+Much of what a change reaches never cites it. `related` lists the items that
+share words, numbers or file names with an item and do not cite it, best first,
+with the reason:
+
+```console
+$ ledger-lsp related 003:FR-002 --limit 2 | cut -f1,2
+suggestions: these share words or files with 003:FR-002 and do not cite it
+003 data-model.md, Language	shares: Java, Script, SQL, XML, Terraform
+003 spec.md, Feature Specification: Entity References in Code and Config Files	shares: Kotlin, Java, YAML, template, Script
+2 of 670 items shown (--limit)
+```
+
+These are suggestions to read and judge, not citations: on lines we knew to
+depend on an item, a little over half were in the first 20, and other places on
+the list are unrelated. A feature's number or name starts from all of it and
+says which of its items each place relates to. The shapes are in the
+[contract](../specs/006-related-places/contracts/related.md).
+
+![related places of a requirement and of a feature](media/related-demo.gif)
+
 Each command indexes the repository and exits: about 110 ms on a
 760-file `specs/`, measured in [Benchmark Method](Benchmark-Method.md).
+`related` also reads every document again, and takes about 180 ms there.
 
 ## The edit hook (Claude Code)
 
