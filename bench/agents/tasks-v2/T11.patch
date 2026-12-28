@@ -1,0 +1,149 @@
+diff --git a/apps/vscode/src/features/spec-viewer/__tests__/documentScanner.test.ts b/apps/vscode/src/features/spec-viewer/__tests__/documentScanner.test.ts
+index 69c1ab3..c6de036 100644
+--- a/apps/vscode/src/features/spec-viewer/__tests__/documentScanner.test.ts
++++ b/apps/vscode/src/features/spec-viewer/__tests__/documentScanner.test.ts
+@@ -235 +235 @@ describe("a project's added step in the rail", () => {
+-    it('opens the document the step declared it writes (FR-004)', async () => {
++    it('opens the document the step declared it writes (FR-005)', async () => {
+diff --git a/apps/vscode/src/features/spec-viewer/__tests__/stateDerivation.test.ts b/apps/vscode/src/features/spec-viewer/__tests__/stateDerivation.test.ts
+index 8d1e1be..ab9b19e 100644
+--- a/apps/vscode/src/features/spec-viewer/__tests__/stateDerivation.test.ts
++++ b/apps/vscode/src/features/spec-viewer/__tests__/stateDerivation.test.ts
+@@ -321 +321 @@ describe('deriveViewerState', () => {
+-        it('counts the added steps toward the timing denominator (FR-010)', () => {
++        it('counts the added steps toward the timing denominator (FR-011)', () => {
+diff --git a/apps/vscode/src/features/specs/__tests__/customWorkflowProgress.test.ts b/apps/vscode/src/features/specs/__tests__/customWorkflowProgress.test.ts
+index 91e350f..75f9732 100644
+--- a/apps/vscode/src/features/specs/__tests__/customWorkflowProgress.test.ts
++++ b/apps/vscode/src/features/specs/__tests__/customWorkflowProgress.test.ts
+@@ -317 +317 @@ describe("a Companion pipeline carrying the project's added step", () => {
+-    it('is still classified built-in, so progression stays history-driven (FR-009)', () => {
++    it('is still classified built-in, so progression stays history-driven (FR-010)', () => {
+diff --git a/apps/vscode/src/features/workflows/__tests__/pipelineResolution.test.ts b/apps/vscode/src/features/workflows/__tests__/pipelineResolution.test.ts
+index 9666ed6..4bbcd57 100644
+--- a/apps/vscode/src/features/workflows/__tests__/pipelineResolution.test.ts
++++ b/apps/vscode/src/features/workflows/__tests__/pipelineResolution.test.ts
+@@ -49 +49 @@ describe('resolveCompanionSteps', () => {
+-    it('gives an added step its own command, and a document when it declares one (FR-004)', () => {
++    it('gives an added step its own command, and a document when it declares one (FR-005)', () => {
+@@ -137 +137 @@ describe('resolveSpecPipeline', () => {
+-    it('leaves a stock SpecKit spec untouched (FR-008)', async () => {
++    it('leaves a stock SpecKit spec untouched (FR-009)', async () => {
+diff --git a/apps/vscode/src/features/workflows/__tests__/projectSteps.test.ts b/apps/vscode/src/features/workflows/__tests__/projectSteps.test.ts
+index b115066..f84a508 100644
+--- a/apps/vscode/src/features/workflows/__tests__/projectSteps.test.ts
++++ b/apps/vscode/src/features/workflows/__tests__/projectSteps.test.ts
+@@ -56 +56 @@ describe('readProjectSteps', () => {
+-    it('reads a malformed order file as unplaced rather than throwing (FR-007)', () => {
++    it('reads a malformed order file as unplaced rather than throwing (FR-008)', () => {
+diff --git a/apps/vscode/src/features/workflows/pipelineResolution.ts b/apps/vscode/src/features/workflows/pipelineResolution.ts
+index c850c81..e2d1a65 100644
+--- a/apps/vscode/src/features/workflows/pipelineResolution.ts
++++ b/apps/vscode/src/features/workflows/pipelineResolution.ts
+@@ -7 +7 @@
+- * makes FR-006 structural rather than a convention.
++ * makes FR-007 structural rather than a convention.
+diff --git a/apps/vscode/src/features/workflows/projectSteps.ts b/apps/vscode/src/features/workflows/projectSteps.ts
+index 7f93e29..d6e5fa6 100644
+--- a/apps/vscode/src/features/workflows/projectSteps.ts
++++ b/apps/vscode/src/features/workflows/projectSteps.ts
+@@ -11 +11 @@
+- * empty list or omits just that entry (FR-007).
++ * empty list or omits just that entry (FR-008).
+diff --git a/specs/603-custom-step-viewer-rail/contracts/project-steps.ts b/specs/603-custom-step-viewer-rail/contracts/project-steps.ts
+index eb6fcd8..a528b0c 100644
+--- a/specs/603-custom-step-viewer-rail/contracts/project-steps.ts
++++ b/specs/603-custom-step-viewer-rail/contracts/project-steps.ts
+@@ -56 +56 @@ export interface ProjectStep {
+- * omits just that entry (FR-007). Directories whose name collides with a
++ * omits just that entry (FR-008). Directories whose name collides with a
+@@ -74 +74 @@ export declare function resolveCompanionSteps(root: string | undefined): Workflo
+- * The single resolution FR-006 requires: the ordered pipeline for one spec, as
++ * The single resolution FR-007 requires: the ordered pipeline for one spec, as
+@@ -79 +79 @@ export declare function resolveCompanionSteps(root: string | undefined): Workflo
+- * pipeline is returned untouched (FR-008). Read-only: it never creates or
++ * pipeline is returned untouched (FR-009). Read-only: it never creates or
+diff --git a/specs/603-custom-step-viewer-rail/data-model.md b/specs/603-custom-step-viewer-rail/data-model.md
+index e15cdf1..e9e1684 100644
+--- a/specs/603-custom-step-viewer-rail/data-model.md
++++ b/specs/603-custom-step-viewer-rail/data-model.md
+@@ -18 +18 @@ One step a project added, as it is read off `.specify/companion/nodes/<step>/`.
+-A directory is skipped, silently, when any of these hold. Skipping one never stops the others being read (FR-007).
++A directory is skipped, silently, when any of these hold. Skipping one never stops the others being read (FR-008).
+@@ -40 +40 @@ A `ProjectStep` becomes an ordinary `WorkflowStepConfig` — the type every surf
+-| `untimed` | never set — an added step is expected to record a duration (FR-010) |
++| `untimed` | never set — an added step is expected to record a duration (FR-011) |
+@@ -46 +46 @@ The ordered `WorkflowStepConfig[]` a spec travels. Today it is `COMPANION_WORKFL
+-- The splice applies only when the resolved workflow is the Companion pipeline. A spec recorded against stock SpecKit or a user-defined workflow gets its list unchanged (FR-008).
++- The splice applies only when the resolved workflow is the Companion pipeline. A spec recorded against stock SpecKit or a user-defined workflow gets its list unchanged (FR-009).
+@@ -52 +52 @@ The ordered `WorkflowStepConfig[]` a spec travels. Today it is `COMPANION_WORKFL
+-None added. Which steps are done still comes from the recorded `history[]` in `.spec-context.json`, and an added step is journaled by the same writer as a shipped one — the Python side already accepts it, because `known_steps()` reads the same step directory. File presence is not, and does not become, evidence (FR-009).
++None added. Which steps are done still comes from the recorded `history[]` in `.spec-context.json`, and an added step is journaled by the same writer as a shipped one — the Python side already accepts it, because `known_steps()` reads the same step directory. File presence is not, and does not become, evidence (FR-010).
+diff --git a/specs/603-custom-step-viewer-rail/plan.md b/specs/603-custom-step-viewer-rail/plan.md
+index 6278592..c84f2c1 100644
+--- a/specs/603-custom-step-viewer-rail/plan.md
++++ b/specs/603-custom-step-viewer-rail/plan.md
+@@ -12 +12 @@ The approach is to read the project's step directories in TypeScript and splice
+-Three guards that already exist for other reasons would misfire once the Companion pipeline stops being a fixed literal, and they are part of this change: the built-in-workflow detector in `customWorkflowProgress.ts` would classify a spliced pipeline as user-defined and switch it to file-presence progression (which FR-009 forbids), and the two hardcoded lifecycle-step sets in `messageHandlers.ts` and `specCommands.ts` would refuse to record a start for the added step.
++Three guards that already exist for other reasons would misfire once the Companion pipeline stops being a fixed literal, and they are part of this change: the built-in-workflow detector in `customWorkflowProgress.ts` would classify a spliced pipeline as user-defined and switch it to file-presence progression (which FR-010 forbids), and the two hardcoded lifecycle-step sets in `messageHandlers.ts` and `specCommands.ts` would refuse to record a start for the added step.
+@@ -37 +37 @@ tests/                         # or src/features/**/__tests__ — follow the nei
+-**Structure Decision**: The reading and the splicing live under `src/features/workflows/`, which is where the pipeline is already defined and validated, rather than in either consuming surface. That is what makes FR-006 structural instead of a convention: neither provider can derive its own list because neither one holds the code any more.
++**Structure Decision**: The reading and the splicing live under `src/features/workflows/`, which is where the pipeline is already defined and validated, rather than in either consuming surface. That is what makes FR-007 structural instead of a convention: neither provider can derive its own list because neither one holds the code any more.
+diff --git a/specs/603-custom-step-viewer-rail/research.md b/specs/603-custom-step-viewer-rail/research.md
+index 18ea86c..ab32c13 100644
+--- a/specs/603-custom-step-viewer-rail/research.md
++++ b/specs/603-custom-step-viewer-rail/research.md
+@@ -7 +7 @@
+-**Rationale**: The pipeline builder already gets its structure from `pipeline-graph.py`, and the rule against a second source is real. But the builder reads it once, when a panel opens, and can afford a 30-second Python timeout. The rail resolves a pipeline every time a spec opens and every time the sidebar renders a row. Spawning `python3` on that path would put a process launch behind every tree refresh, and it would make the rail fail to draw on a machine without Python — which FR-007 forbids. What the viewer needs is three fields per step (`after:`, the frame's `description:`, a node's `writes:`), not the whole graph.
++**Rationale**: The pipeline builder already gets its structure from `pipeline-graph.py`, and the rule against a second source is real. But the builder reads it once, when a panel opens, and can afford a 30-second Python timeout. The rail resolves a pipeline every time a spec opens and every time the sidebar renders a row. Spawning `python3` on that path would put a process launch behind every tree refresh, and it would make the rail fail to draw on a machine without Python — which FR-008 forbids. What the viewer needs is three fields per step (`after:`, the frame's `description:`, a node's `writes:`), not the whole graph.
+@@ -31 +31 @@
+-**Rationale**: That module switches a pipeline to file-presence progression when it does not recognise the step sequence, because a user-defined workflow records no history. A Companion pipeline with an added step no longer matches the literal signature, so without this it would silently start inferring completion from files on disk — precisely what FR-009 rules out. Matching on the command family is what actually distinguishes the two cases: a pipeline dispatching Companion commands is one that captures.
++**Rationale**: That module switches a pipeline to file-presence progression when it does not recognise the step sequence, because a user-defined workflow records no history. A Companion pipeline with an added step no longer matches the literal signature, so without this it would silently start inferring completion from files on disk — precisely what FR-010 rules out. Matching on the command family is what actually distinguishes the two cases: a pipeline dispatching Companion commands is one that captures.
+diff --git a/specs/603-custom-step-viewer-rail/spec.md b/specs/603-custom-step-viewer-rail/spec.md
+index 8e8c33f..d75ffa7 100644
+--- a/specs/603-custom-step-viewer-rail/spec.md
++++ b/specs/603-custom-step-viewer-rail/spec.md
+@@ -97,7 +97,8 @@ The added step takes part in the run's timing summary on the same terms as a shi
+-- **FR-004**: An added step that declares a document it produces MUST offer that document from the rail; one that declares none MUST render as an action-only step.
+-- **FR-005**: The viewer's forward action MUST offer and dispatch an added step when it is the next step in the pipeline.
+-- **FR-006**: Every surface that describes a spec's pipeline — rail, sidebar, footer, timing summary — MUST derive it from one shared resolution, so no two surfaces can disagree about which steps exist.
+-- **FR-007**: An unreadable, malformed, or absent project step directory MUST fall back to the shipped Companion pipeline, and MUST NOT prevent a spec from opening.
+-- **FR-008**: A spec recorded against the stock SpecKit pipeline MUST be unaffected by the project's Companion steps.
+-- **FR-009**: A run's recorded history MUST remain the source of which steps are done; adding a step MUST NOT introduce file-presence as evidence that a step completed.
+-- **FR-010**: An added step MUST count toward the run's timing phase coverage on the same terms as a shipped step.
++- **FR-004**: An added step that is omitted from the rail MUST be reported in the output channel, naming the step and the reason.
++- **FR-005**: An added step that declares a document it produces MUST offer that document from the rail; one that declares none MUST render as an action-only step.
++- **FR-006**: The viewer's forward action MUST offer and dispatch an added step when it is the next step in the pipeline.
++- **FR-007**: Every surface that describes a spec's pipeline — rail, sidebar, footer, timing summary — MUST derive it from one shared resolution, so no two surfaces can disagree about which steps exist.
++- **FR-008**: An unreadable, malformed, or absent project step directory MUST fall back to the shipped Companion pipeline, and MUST NOT prevent a spec from opening.
++- **FR-009**: A spec recorded against the stock SpecKit pipeline MUST be unaffected by the project's Companion steps.
++- **FR-010**: A run's recorded history MUST remain the source of which steps are done; adding a step MUST NOT introduce file-presence as evidence that a step completed.
++- **FR-011**: An added step MUST count toward the run's timing phase coverage on the same terms as a shipped step.
+diff --git a/specs/603-custom-step-viewer-rail/tasks.md b/specs/603-custom-step-viewer-rail/tasks.md
+index 40d2ddc..6cb7da1 100644
+--- a/specs/603-custom-step-viewer-rail/tasks.md
++++ b/specs/603-custom-step-viewer-rail/tasks.md
+@@ -25 +25 @@ Blocks every story. Nothing consumes these yet, so this phase produces no visibl
+-- [x] **T003** [P] Unit-test the reader against the fixtures: label fallback, `writes:` pickup, directory-name ordering, and every skip rule returning the remaining steps rather than throwing (FR-007) · `src/features/workflows/__tests__/projectSteps.test.ts`
++- [x] **T003** [P] Unit-test the reader against the fixtures: label fallback, `writes:` pickup, directory-name ordering, and every skip rule returning the remaining steps rather than throwing (FR-008) · `src/features/workflows/__tests__/projectSteps.test.ts`
+@@ -32 +32 @@ Blocks every story. Nothing consumes these yet, so this phase produces no visibl
+-- [x] **T005** [P] Unit-test the resolver: no step directory returns `COMPANION_WORKFLOW.steps` unchanged (SC-003); a step placed after `implement` lands before `mark-complete`; a step placed after `specify` lands between specify and plan; an unplaced step and one naming a step outside `PLACEABLE_AFTER` are omitted (FR-003); two steps on the same `after` appear in directory-name order and are stable across calls; a stock-SpecKit and a user-defined pipeline come back untouched (FR-008); `COMPANION_WORKFLOW` is never mutated · `src/features/workflows/__tests__/pipelineResolution.test.ts`
++- [x] **T005** [P] Unit-test the resolver: no step directory returns `COMPANION_WORKFLOW.steps` unchanged (SC-003); a step placed after `implement` lands before `mark-complete`; a step placed after `specify` lands between specify and plan; an unplaced step and one naming a step outside `PLACEABLE_AFTER` are omitted (FR-003); two steps on the same `after` appear in directory-name order and are stable across calls; a stock-SpecKit and a user-defined pipeline come back untouched (FR-009); `COMPANION_WORKFLOW` is never mutated · `src/features/workflows/__tests__/pipelineResolution.test.ts`
+@@ -48 +48 @@ Blocks every story. Nothing consumes these yet, so this phase produces no visibl
+-- [x] **T008** [P] [US1] Add a `customWorkflowProgress` test that a Companion pipeline carrying an added step is still classified built-in, so progression stays history-driven and never falls back to file presence (FR-009) · `src/features/specs/__tests__/customWorkflowProgress.test.ts`
++- [x] **T008** [P] [US1] Add a `customWorkflowProgress` test that a Companion pipeline carrying an added step is still classified built-in, so progression stays history-driven and never falls back to file presence (FR-010) · `src/features/specs/__tests__/customWorkflowProgress.test.ts`
+@@ -60 +60 @@ Blocks every story. Nothing consumes these yet, so this phase produces no visibl
+-**Checkpoint**: the rail, the sidebar and the footer all draw the project's placed step, from one resolution (FR-001, FR-006). Steps are clickable but an added step's document does not open yet.
++**Checkpoint**: the rail, the sidebar and the footer all draw the project's placed step, from one resolution (FR-001, FR-007). Steps are clickable but an added step's document does not open yet.
+@@ -78 +78 @@ Blocks every story. Nothing consumes these yet, so this phase produces no visibl
+-- [x] **T013** [US2] Make the document lookup use the resolved step's `file` rather than a shipped-step name, so an added step's declared document opens and an absent one reports not-yet-produced (FR-004) · `src/features/spec-viewer/specViewerProvider.ts`
++- [x] **T013** [US2] Make the document lookup use the resolved step's `file` rather than a shipped-step name, so an added step's declared document opens and an absent one reports not-yet-produced (FR-005) · `src/features/spec-viewer/specViewerProvider.ts`
+@@ -104 +104 @@ Blocks every story. Nothing consumes these yet, so this phase produces no visibl
+-**Checkpoint**: the run walks through the added step end to end — offered, dispatched, journaled, and read back as completed (FR-005, FR-009).
++**Checkpoint**: the run walks through the added step end to end — offered, dispatched, journaled, and read back as completed (FR-006, FR-010).
+@@ -116 +116 @@ Blocks every story. Nothing consumes these yet, so this phase produces no visibl
+-- [x] **T018** [US4] Add tests that the timing denominator counts the added step and that an unrecorded added step yields partial coverage with no invented duration (FR-010) · `src/features/spec-viewer/__tests__/phaseCalculation.test.ts`
++- [x] **T018** [US4] Add tests that the timing denominator counts the added step and that an unrecorded added step yields partial coverage with no invented duration (FR-011) · `src/features/spec-viewer/__tests__/phaseCalculation.test.ts`
+@@ -124 +124 @@ Blocks every story. Nothing consumes these yet, so this phase produces no visibl
+-**Checkpoint**: every surface named in FR-006 — rail, sidebar, footer, timing summary — reports the same step count (SC-002).
++**Checkpoint**: every surface named in FR-007 — rail, sidebar, footer, timing summary — reports the same step count (SC-002).

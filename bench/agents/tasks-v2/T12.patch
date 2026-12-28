@@ -1,0 +1,53 @@
+diff --git a/specs/602-loud-malformed-config/spec.md b/specs/602-loud-malformed-config/spec.md
+index 93373b1..323180a 100644
+--- a/specs/602-loud-malformed-config/spec.md
++++ b/specs/602-loud-malformed-config/spec.md
+@@ -24 +24 @@ Someone writing their project's companion config reaches for an ordinary YAML co
+-### User Story 2 - Every other unreadable shape fails the same way (Priority: P1)
++### User Story 3 - Every other unreadable shape fails the same way (Priority: P1)
+@@ -39 +39 @@ The anchor is one instance of a broader failure: whenever the reader meets synta
+-### User Story 3 - Configs that work today keep working, byte for byte (Priority: P1)
++### User Story 2 - Configs that work today keep working, byte for byte (Priority: P1)
+diff --git a/specs/602-loud-malformed-config/tasks.md b/specs/602-loud-malformed-config/tasks.md
+index a280901..239260f 100644
+--- a/specs/602-loud-malformed-config/tasks.md
++++ b/specs/602-loud-malformed-config/tasks.md
+@@ -47 +47 @@ Blocks every story: the reader cannot name a line it does not know the number of
+-## Phase 4: User Story 2 — every other unreadable shape fails the same way (Priority: P1)
++## Phase 4: User Story 3 — every other unreadable shape fails the same way (Priority: P1)
+@@ -57,4 +57,4 @@ Blocks every story: the reader cannot name a line it does not know the number of
+-- [x] **T009** [US2] Add a test that a config indented with tabs is rejected rather than collapsed to the top level · `speckit-extension/tests/test_config.py`
+-- [x] **T010** [US2] Add a test that a block scalar value is rejected rather than read as its indicator · `speckit-extension/tests/test_config.py`
+-- [x] **T011** [US2] Add a test pinning the already-present rejection of a document separator · `speckit-extension/tests/test_config.py`
+-- [x] **T012** [US2] Add a test that a file the parser stops short of finishing is rejected, naming the first unread line · `speckit-extension/tests/test_config.py`
++- [x] **T009** [US3] Add a test that a config indented with tabs is rejected rather than collapsed to the top level · `speckit-extension/tests/test_config.py`
++- [x] **T010** [US3] Add a test that a block scalar value is rejected rather than read as its indicator · `speckit-extension/tests/test_config.py`
++- [x] **T011** [US3] Add a test pinning the already-present rejection of a document separator · `speckit-extension/tests/test_config.py`
++- [x] **T012** [US3] Add a test that a file the parser stops short of finishing is rejected, naming the first unread line · `speckit-extension/tests/test_config.py`
+@@ -68,2 +68,2 @@ Blocks every story: the reader cannot name a line it does not know the number of
+-- [x] **T013** [P] [US2] Teach the guard to reject a tab character in a line's leading whitespace · `speckit-extension/scripts/companion_config.py`
+-- [x] **T014** [P] [US2] Teach the guard to reject an unquoted value that is exactly a block-scalar indicator, with its optional chomping marker or indentation digit · `speckit-extension/scripts/companion_config.py`
++- [x] **T013** [P] [US3] Teach the guard to reject a tab character in a line's leading whitespace · `speckit-extension/scripts/companion_config.py`
++- [x] **T014** [P] [US3] Teach the guard to reject an unquoted value that is exactly a block-scalar indicator, with its optional chomping marker or indentation digit · `speckit-extension/scripts/companion_config.py`
+@@ -73 +73 @@ Blocks every story: the reader cannot name a line it does not know the number of
+-- [x] **T015** [US2] Reject any file the parser did not read to its last line, naming that line — the general guarantee that no partial config is ever returned · `speckit-extension/scripts/companion_config.py`
++- [x] **T015** [US3] Reject any file the parser did not read to its last line, naming that line — the general guarantee that no partial config is ever returned · `speckit-extension/scripts/companion_config.py`
+@@ -75 +75 @@ Blocks every story: the reader cannot name a line it does not know the number of
+-**Checkpoint**: All four shapes plus the general case fail loudly. Story 2 is independently functional and testable.
++**Checkpoint**: All four shapes plus the general case fail loudly. Story 3 is independently functional and testable.
+@@ -77 +77 @@ Blocks every story: the reader cannot name a line it does not know the number of
+-## Phase 5: User Story 3 — configs that work today keep working (Priority: P1)
++## Phase 5: User Story 2 — configs that work today keep working (Priority: P1)
+@@ -87,3 +87,3 @@ Blocks every story: the reader cannot name a line it does not know the number of
+-- [x] **T016** [P] [US3] Add a regression test loading this repository's own `.specify/companion.yml`, asserting no warnings and 6 resolved hooks for implement and 1 each for specify, plan, and tasks · `speckit-extension/tests/test_config.py`
+-- [x] **T017** [P] [US3] Add a test that values merely containing the marker characters — a shell command joining two parts, a redirect, a quoted glob — still parse as ordinary values · `speckit-extension/tests/test_config.py`
+-- [x] **T018** [P] [US3] Add a test that a marker inside a comment or inside a quoted value does not cause a rejection · `speckit-extension/tests/test_config.py`
++- [x] **T016** [P] [US2] Add a regression test loading this repository's own `.specify/companion.yml`, asserting no warnings and 6 resolved hooks for implement and 1 each for specify, plan, and tasks · `speckit-extension/tests/test_config.py`
++- [x] **T017** [P] [US2] Add a test that values merely containing the marker characters — a shell command joining two parts, a redirect, a quoted glob — still parse as ordinary values · `speckit-extension/tests/test_config.py`
++- [x] **T018** [P] [US2] Add a test that a marker inside a comment or inside a quoted value does not cause a rejection · `speckit-extension/tests/test_config.py`
+@@ -91 +91 @@ Blocks every story: the reader cannot name a line it does not know the number of
+-**Checkpoint**: The change is proven to widen reporting without narrowing acceptance. Story 3 is independently verified.
++**Checkpoint**: The change is proven to widen reporting without narrowing acceptance. Story 2 is independently verified.
+@@ -108 +108 @@ Phase 2 (Foundational) blocks everything: T001 gives the reader line identity, T
+-Wave summary: Foundational T001 → T002. Story 1: tests T003–T007 → T008. Story 2: tests T009–T012 → T013/T014 in parallel → T015. Story 3: T016–T018 in parallel, no implementation of its own — it is the proof the earlier phases did not narrow anything. Polish: T019/T020 in parallel → T021.
++Wave summary: Foundational T001 → T002. Story 1: tests T003–T007 → T008. Story 3: tests T009–T012 → T013/T014 in parallel → T015. Story 2: T016–T018 in parallel, no implementation of its own — it is the proof the earlier phases did not narrow anything. Polish: T019/T020 in parallel → T021.

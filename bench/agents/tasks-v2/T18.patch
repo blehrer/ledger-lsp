@@ -1,0 +1,34 @@
+diff --git a/specs/692-worktree-specs-sidebar/spec.md b/specs/692-worktree-specs-sidebar/spec.md
+index 2f089db..1a301e1 100644
+--- a/specs/692-worktree-specs-sidebar/spec.md
++++ b/specs/692-worktree-specs-sidebar/spec.md
+@@ -64,0 +65 @@ The developer adds or removes a worktree. The sidebar follows without a reload.
++- **FR-008**: The site page MUST say that worktree specs are read-only.
+diff --git a/specs/692-worktree-specs-sidebar/tasks.md b/specs/692-worktree-specs-sidebar/tasks.md
+index 666fdef..9ebe347 100644
+--- a/specs/692-worktree-specs-sidebar/tasks.md
++++ b/specs/692-worktree-specs-sidebar/tasks.md
+@@ -40,11 +40 @@ Files: `apps/vscode/src/features/specs/specExplorerProvider.ts`, `apps/vscode/sr
+-## Phase 4: User Story 3 - Worktrees come and go (P2)
+-
+-Files: `apps/vscode/src/features/fileWatchers.ts`
+-
+-### Implementation
+-
+-- [x] **T009** [US3] FR-005: per-worktree `RelativePattern` watchers on spec records and markdown, and one on the git common dir's `worktrees/*/HEAD`; a list change rebuilds them; every event refreshes the Specs tree · apps/vscode/src/features/fileWatchers.ts
+-
+-**Checkpoint**: adding or removing a worktree updates the list.
+-
+-## Phase 5: Polish
++## Phase 4: Polish
+@@ -56,2 +46,2 @@ Files: `apps/website/src/content/docs/docs/navigate/viewer-and-sidebar.mdx`, `CH
+-- [x] **T010** [P] FR-007: one paragraph on worktree specs · apps/website/src/content/docs/docs/navigate/viewer-and-sidebar.mdx
+-- [x] **T011** [P] Changelog line under [Unreleased] · CHANGELOG.md
++- [x] **T009** [P] FR-007/FR-008: one paragraph on worktree specs · apps/website/src/content/docs/docs/navigate/viewer-and-sidebar.mdx
++- [x] **T010** [P] Changelog line under [Unreleased] · CHANGELOG.md
+@@ -61 +51 @@ Files: `apps/website/src/content/docs/docs/navigate/viewer-and-sidebar.mdx`, `CH
+-- [x] **T012** Validate against Success Criteria: typecheck and jest
++- [x] **T011** Validate against Success Criteria: typecheck and jest
+@@ -65 +55 @@ Files: `apps/website/src/content/docs/docs/navigate/viewer-and-sidebar.mdx`, `CH
+-Foundational (T001–T002, then T003–T004, then T005) blocks every story. Phase 3 (T006–T008) and Phase 4 (T009) touch different files and can run in either order. Polish (T010–T011 together, then T012) runs last.
++Foundational (T001–T002, then T003–T004, then T005) blocks every story. Phase 3 (T006–T008) comes next. Polish (T009–T010 together, then T011) runs last.
